@@ -1,0 +1,81 @@
+{% load cash_denominations static l10n %}
+{# Versión con imágenes de billetes y monedas (apertura y cierre de caja). #}
+<style>
+  .cash-den-label{display:flex;align-items:center;gap:.6rem;margin:0;font-weight:600;cursor:pointer}
+  .cash-den-img{display:block;object-fit:contain;flex:0 0 auto}
+  .cash-den-billete{width:104px;height:auto;border-radius:4px}
+  .cash-den-moneda{width:44px;height:44px;margin:0 30px}
+  @media (max-width:575.98px){.cash-den-billete{width:72px}.cash-den-moneda{width:36px;height:36px;margin:0 18px}}
+</style>
+<div class="cash-arqueo text-start" data-cash-arqueo {% if es_cierre %}data-esperado="{{ esperado|unlocalize }}"{% endif %}>
+  {% if es_cierre %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <label class="form-label fw-semibold" for="{{ form_arqueo.modo_arqueo.id_for_label }}">{{ form_arqueo.modo_arqueo.label }}</label>
+      {{ form_arqueo.modo_arqueo }}
+    </div>
+    <div class="col-md-6" data-arqueo-total-directo {% if not form_arqueo.es_directo %}hidden{% endif %}>
+      <label class="form-label fw-semibold" for="{{ form_arqueo.total_efectivo.id_for_label }}">{{ form_arqueo.total_efectivo.label }}</label>
+      {{ form_arqueo.total_efectivo }}
+    </div>
+  </div>
+  {% endif %}
+  <fieldset data-arqueo-denominaciones {% if es_cierre and form_arqueo.es_directo %}hidden disabled{% endif %}>
+  {# $200.000 aún no circula: el servidor exige todas las denominaciones, se envía fijo en 0 #}
+  <input type="hidden" name="cantidad_200000" value="0">
+  <div class="row g-3">
+    <div class="col-12 col-md-6"><div class="card h-100 border-0 shadow-sm">
+      <div class="card-header fw-semibold"><i class="bi bi-cash-stack me-2"></i>BILLETES</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Denominación</th><th>Cantidad</th><th class="text-end">Subtotal</th></tr></thead><tbody>
+      <tr><td><label for="{{ prefijo }}_cantidad_100000" class="cash-den-label"><img src="{% static 'img/cash/billete_100000.png' %}" alt="Billete de 100 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$100.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_100000" name="cantidad_100000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:100000 }}" class="form-control form-control-sm" data-denominacion="100000" aria-label="Cantidad de $100.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="100000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_50000" class="cash-den-label"><img src="{% static 'img/cash/billete_50000.png' %}" alt="Billete de 50 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$50.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_50000" name="cantidad_50000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:50000 }}" class="form-control form-control-sm" data-denominacion="50000" aria-label="Cantidad de $50.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="50000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_20000" class="cash-den-label"><img src="{% static 'img/cash/billete_20000.png' %}" alt="Billete de 20 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$20.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_20000" name="cantidad_20000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:20000 }}" class="form-control form-control-sm" data-denominacion="20000" aria-label="Cantidad de $20.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="20000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_10000" class="cash-den-label"><img src="{% static 'img/cash/billete_10000.png' %}" alt="Billete de 10 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$10.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_10000" name="cantidad_10000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:10000 }}" class="form-control form-control-sm" data-denominacion="10000" aria-label="Cantidad de $10.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="10000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_5000" class="cash-den-label"><img src="{% static 'img/cash/billete_5000.png' %}" alt="Billete de 5 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$5.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_5000" name="cantidad_5000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:5000 }}" class="form-control form-control-sm" data-denominacion="5000" aria-label="Cantidad de $5.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="5000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_2000" class="cash-den-label"><img src="{% static 'img/cash/billete_2000.png' %}" alt="Billete de 2 mil pesos" class="cash-den-img cash-den-billete" loading="lazy"><span>$2.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_2000" name="cantidad_2000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:2000 }}" class="form-control form-control-sm" data-denominacion="2000" aria-label="Cantidad de $2.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="2000">$0</td></tr>
+      </tbody></table></div></div></div>
+    <div class="col-12 col-md-6"><div class="card h-100 border-0 shadow-sm">
+      <div class="card-header fw-semibold"><i class="bi bi-coin me-2"></i>MONEDAS</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Denominación</th><th>Cantidad</th><th class="text-end">Subtotal</th></tr></thead><tbody>
+      <tr><td><label for="{{ prefijo }}_cantidad_1000" class="cash-den-label"><img src="{% static 'img/cash/moneda_1000.png' %}" alt="Moneda de mil pesos" class="cash-den-img cash-den-moneda" loading="lazy"><span>$1.000</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_1000" name="cantidad_1000" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:1000 }}" class="form-control form-control-sm" data-denominacion="1000" aria-label="Cantidad de $1.000" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="1000">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_500" class="cash-den-label"><img src="{% static 'img/cash/moneda_500.png' %}" alt="Moneda de 500 pesos" class="cash-den-img cash-den-moneda" loading="lazy"><span>$500</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_500" name="cantidad_500" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:500 }}" class="form-control form-control-sm" data-denominacion="500" aria-label="Cantidad de $500" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="500">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_200" class="cash-den-label"><img src="{% static 'img/cash/moneda_200.png' %}" alt="Moneda de 200 pesos" class="cash-den-img cash-den-moneda" loading="lazy"><span>$200</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_200" name="cantidad_200" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:200 }}" class="form-control form-control-sm" data-denominacion="200" aria-label="Cantidad de $200" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="200">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_100" class="cash-den-label"><img src="{% static 'img/cash/moneda_100.png' %}" alt="Moneda de 100 pesos" class="cash-den-img cash-den-moneda" loading="lazy"><span>$100</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_100" name="cantidad_100" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:100 }}" class="form-control form-control-sm" data-denominacion="100" aria-label="Cantidad de $100" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="100">$0</td></tr>
+      <tr><td><label for="{{ prefijo }}_cantidad_50" class="cash-den-label"><img src="{% static 'img/cash/moneda_50.png' %}" alt="Moneda de 50 pesos" class="cash-den-img cash-den-moneda" loading="lazy"><span>$50</span></label></td>
+      <td><input id="{{ prefijo }}_cantidad_50" name="cantidad_50" type="number" min="0" max="999999999" step="1" inputmode="numeric" required value="{{ form_arqueo|cantidad_arqueo:50 }}" class="form-control form-control-sm" data-denominacion="50" aria-label="Cantidad de $50" style="min-width:64px;max-width:96px"></td>
+      <td class="text-end small text-nowrap" data-subtotal="50">$0</td></tr>
+      </tbody></table></div></div></div>
+  </div>
+  </fieldset>
+  <div class="card mt-3 border-0 bg-body-tertiary"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center"><strong>{{ titulo_total|default:"TOTAL EFECTIVO" }}</strong><strong class="fs-4 text-success" data-arqueo-total>$0</strong></div>
+    <input type="hidden" id="{{ total_id|default:'id_saldo_inicial' }}" name="saldo_inicial" value="0" data-arqueo-total-input>
+    {% if es_cierre %}
+    <div class="d-flex justify-content-between border-top mt-2 pt-2"><span>EFECTIVO ESPERADO</span><strong data-arqueo-esperado>$0</strong></div>
+    <div class="d-flex justify-content-between"><span>DIFERENCIA <small>(contado − esperado)</small></span><strong data-arqueo-diferencia>$0</strong></div>
+    <small class="text-muted">Negativo: faltante. Positivo: sobrante.</small>
+    {% endif %}
+  </div></div>
+</div>

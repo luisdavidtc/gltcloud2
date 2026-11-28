@@ -1,0 +1,5 @@
+<span class="tw-rounded-full tw-px-3 tw-py-1 tw-text-xs tw-font-semibold
+{% if cot.estado == 'pendiente' %}tw-bg-amber-100 tw-text-amber-800
+{% elif cot.estado == 'aprobada' %}tw-bg-emerald-100 tw-text-emerald-800
+{% elif cot.estado == 'rechazada' %}tw-bg-red-100 tw-text-red-800
+{% else %}tw-bg-sky-100 tw-text-sky-800{% endif %}">{{ cot.get_estado_display }}</span>

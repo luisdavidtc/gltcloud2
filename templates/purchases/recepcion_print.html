@@ -1,0 +1,11 @@
+{% extends 'purchases/_doc_print_base.html' %}
+{% block titulo %}Recepción {{ rec.numero }}{% endblock %}
+{% block cabecera %}<h1>RECEPCIÓN DE MERCANCÍA</h1><strong>{{ rec.numero }}</strong><br>{{ rec.fecha|date:'d/m/Y H:i' }}<br>Estado: {{ rec.get_estado_display }}{% endblock %}
+{% block cuerpo %}
+<p><strong>Orden:</strong> {{ rec.orden.numero }} · <strong>Proveedor:</strong> {{ rec.orden.proveedor.razon_social }} — NIT {{ rec.orden.proveedor.nit }}<br>
+<strong>Bodega:</strong> {{ rec.bodega|default:'Bodega principal' }} · <strong>Remisión:</strong> {{ rec.numero_remision|default:'—' }}</p>
+<table><thead><tr><th>Código</th><th>Producto</th><th class="r">Pedido</th><th class="r">Recibido aquí</th><th class="r">Costo unit.</th></tr></thead><tbody>
+{% for it in items %}<tr><td>{{ it.item_orden.producto.codigo }}</td><td>{{ it.item_orden.producto.nombre }}</td><td class="r">{{ it.item_orden.cantidad }}</td><td class="r">{{ it.cantidad }}</td><td class="r">${{ it.item_orden.costo_unitario|floatformat:2 }}</td></tr>{% endfor %}
+</tbody></table>
+<div class="firmas"><div>Recibió: {{ rec.recibido_por|default:'' }}</div><div>Entregó (proveedor)</div></div>
+{% endblock %}

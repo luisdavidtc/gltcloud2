@@ -1,0 +1,4 @@
+<a class="tv-logo" href="{% url 'tienda_publica:catalogo' slug %}">
+    {% if config.logo %}<img src="{{ config.logo.url }}" alt="{{ config.nombre_visible }}" height="44" style="max-height:44px;width:auto">
+    {% else %}<span class="tv-logo__nombre">{{ config.nombre_visible }}</span>{% endif %}
+</a>

@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-box-seam"></i> Inventario</li>
+        <li class="breadcrumb-item active" aria-current="page">Kardex</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-journal-text me-1"></i> Kardex · {{ empresa.nombre_comercial }}
+        {% if pe %}<span class="text-muted fs-6">· {{ pe.producto.codigo }} — {{ pe.producto.nombre }}</span>{% endif %}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'inventory:kardex_exportar' 'xlsx' %}?{{ querystring }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a href="{% url 'inventory:kardex_exportar' 'pdf' %}?{{ querystring }}" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+        <a href="{% url 'inventory:movimiento_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right"></i> Movimientos</a>
+    </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3 erp-animate-in" id="kardexFiltros">
+    <input type="hidden" name="producto" id="kardexProductoId" value="{{ filtros.producto }}">
+    <div class="row g-2 align-items-end">
+        {% if sucursales|length > 1 %}
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Sucursal</label>
+            <select name="sucursal" class="form-select form-select-sm" onchange="document.getElementById('kardexProductoId').value='';this.form.submit()">
+                {% for s in sucursales %}<option value="{{ s.pk }}" {% if filtros.sucursal == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nombre_comercial }}</option>{% endfor %}
+            </select></div>
+        {% else %}<input type="hidden" name="sucursal" value="{{ empresa.pk }}">{% endif %}
+        <div class="col-12 col-md-3 position-relative"><label class="form-label small mb-1">Producto</label>
+            <input type="search" id="kardexProductoBuscar" autocomplete="off" class="form-control form-control-sm"
+                   placeholder="Buscar por nombre o código…" value="{% if pe %}{{ pe.producto.codigo }} — {{ pe.producto.nombre }}{% else %}{{ filtros.q }}{% endif %}">
+            <input type="hidden" name="q" id="kardexQ" value="{{ filtros.q }}">
+            <div id="kardexSugerencias" class="list-group position-absolute w-100 shadow-sm" style="z-index:20;display:none"></div></div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Bodega</label>
+            <select name="bodega" class="form-select form-select-sm" {% if not pe %}disabled{% endif %}><option value="">Todas</option>
+                {% for b in bodegas %}<option value="{{ b.pk }}" {% if filtros.bodega == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}</select></div>
+        {% if pe %}
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Tipo</label>
+            <select name="tipo" class="form-select form-select-sm"><option value="">Todos</option>
+                {% for v, n in tipos %}<option value="{{ v }}" {% if filtros.tipo == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-1"><label class="form-label small mb-1">Desde</label>
+            <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm"></div>
+        <div class="col-6 col-md-1"><label class="form-label small mb-1">Hasta</label>
+            <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm"></div>
+        {% else %}
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Estado</label>
+            <select name="estado" class="form-select form-select-sm"><option value="">Todos</option>
+                {% for v, n in estados %}<option value="{{ v }}" {% if filtros.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="col-6 col-md-1 d-grid"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i></button></div>
+        {% if pe %}<div class="col-6 col-md-1 d-grid"><a href="{% url 'inventory:kardex' %}?sucursal={{ empresa.pk }}" class="btn btn-sm btn-outline-secondary" title="Quitar producto">Todos</a></div>{% endif %}
+    </div>
+</form>
+
+{% if pe %}
+    {# ---------- Kardex de un producto ---------- #}
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3"><div class="erp-card p-3 h-100"><div class="small text-muted">Saldo de apertura</div>
+            <div class="fs-5 fw-semibold">{{ res.apertura_unidades|floatformat:"-3" }} {{ pe.producto.unidad_medida }}</div><div class="small text-muted">$ {{ res.apertura_valor|floatformat:"2g" }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="erp-card p-3 h-100"><div class="small text-muted">Entradas / Salidas</div>
+            <div class="fs-5 fw-semibold"><span class="text-success">+{{ res.total_entradas|floatformat:"-3" }}</span> / <span class="text-danger">−{{ res.total_salidas|floatformat:"-3" }}</span></div>
+            <div class="small text-muted">$ {{ res.valor_entradas|floatformat:"2g" }} / $ {{ res.valor_salidas|floatformat:"2g" }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="erp-card p-3 h-100"><div class="small text-muted">Saldo al cierre</div>
+            <div class="fs-5 fw-semibold">{{ res.cierre_unidades|floatformat:"-3" }} {{ pe.producto.unidad_medida }}</div><div class="small text-muted">$ {{ res.cierre_valor|floatformat:"2g" }} · prom. $ {{ res.cierre_costo|floatformat:"2g" }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="erp-card p-3 h-100 {% if conc.cuadrado %}border-success{% else %}border-danger{% endif %}">
+            <div class="small text-muted">Inventario real</div>
+            <div class="fs-5 fw-semibold">{{ conc.unidades_real }} u <span class="small text-muted">· $ {{ conc.valor_real|floatformat:"2g" }}</span></div>
+            {% if conc.cuadrado %}<div class="small text-success"><i class="bi bi-check-circle"></i> El Kardex coincide con el inventario</div>
+            {% else %}<div class="small text-danger"><i class="bi bi-exclamation-triangle"></i>
+                {% if conc.estado == 'sin_historial' %}Existencias sin historial de movimientos
+                {% elif conc.dif_unidades %}Diferencia de {{ conc.dif_unidades|stringformat:"+d" }} u frente al Kardex
+                {% else %}Diferencia de valor/costo frente al Kardex{% endif %}</div>
+            {% if puede_conciliar %}
+            <form method="post" action="{% url 'inventory:kardex_conciliar' %}?sucursal={{ empresa.pk }}&producto={{ filtros.producto }}" class="mt-1">{% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger py-0" onclick="return confirm('Se registrará un movimiento de conciliación (no cambia el stock ni modifica movimientos anteriores). ¿Continuar?')">Conciliar</button></form>
+            {% endif %}{% endif %}
+            {% for b in conc.bodegas_descuadradas %}<div class="small text-danger">Bodega {{ b.bodega.nombre }}: kardex {{ b.kardex }} ≠ real {{ b.real }}</div>{% endfor %}
+        </div></div>
+    </div>
+
+    <div class="erp-card p-0 erp-animate-in">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Documento</th><th>Tipo</th><th class="text-end">Entradas</th><th class="text-end">Salidas</th>
+                    <th class="text-end">Costo unit.</th><th class="text-end">Costo prom.</th><th class="text-end">Saldo (u)</th><th class="text-end">Saldo valorizado</th></tr></thead>
+                <tbody>
+                <tr class="table-light"><td colspan="6" class="small fw-semibold">Saldo de apertura</td>
+                    <td class="text-end small">{{ res.apertura_costo|floatformat:"2g" }}</td>
+                    <td class="text-end fw-semibold">{{ res.apertura_unidades|floatformat:"-3" }}</td><td class="text-end fw-semibold">{{ res.apertura_valor|floatformat:"2g" }}</td></tr>
+                {% for f in pagina %}
+                    {% if f.salto %}<tr class="table-warning"><td colspan="9" class="small"><i class="bi bi-exclamation-triangle"></i>
+                        Antes de este movimiento el stock cambió {{ f.salto|stringformat:"+d" }} u sin movimiento registrado (flujo ajeno al Kardex).</td></tr>{% endif %}
+                    <tr>
+                        <td class="small text-nowrap">{{ f.fecha|date:"d/m/Y H:i" }}</td>
+                        <td class="small">{% if f.mov.ajuste_id %}<a href="{% url 'inventory:ajuste_detail' f.mov.ajuste_id %}">{{ f.documento }}</a>{% else %}{{ f.documento|default:"—" }}{% endif %}
+                            {% if f.detalle %}<div class="text-muted">{{ f.detalle }}</div>{% endif %}
+                            {% if f.bodega %}<div class="text-muted"><i class="bi bi-building"></i> {{ f.bodega }}</div>{% endif %}</td>
+                        <td><span class="badge text-bg-light border">{{ f.tipo_label }}</span></td>
+                        <td class="text-end text-success">{% if f.entrada %}{{ f.entrada|floatformat:"-3" }}{% endif %}</td>
+                        <td class="text-end text-danger">{% if f.salida %}{{ f.salida|floatformat:"-3" }}{% endif %}</td>
+                        <td class="text-end small">{{ f.costo_unitario|floatformat:"2g" }}</td>
+                        <td class="text-end small">{{ f.costo_promedio|floatformat:"2g" }}{% if f.estimado %}<span title="Costo de apertura reconstruido (movimiento anterior al histórico exacto)">*</span>{% endif %}</td>
+                        <td class="text-end fw-semibold">{{ f.saldo_unidades|floatformat:"-3" }}</td>
+                        <td class="text-end fw-semibold">{{ f.saldo_valor|floatformat:"2g" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No hay movimientos con estos filtros.</td></tr>
+                {% endfor %}
+                </tbody>
+                <tfoot><tr class="table-light fw-semibold"><td colspan="3">Totales del período</td>
+                    <td class="text-end text-success">{{ res.total_entradas|floatformat:"-3" }}</td><td class="text-end text-danger">{{ res.total_salidas|floatformat:"-3" }}</td>
+                    <td></td><td class="text-end">{{ res.cierre_costo|floatformat:"2g" }}</td>
+                    <td class="text-end">{{ res.cierre_unidades|floatformat:"-3" }}</td><td class="text-end">{{ res.cierre_valor|floatformat:"2g" }}</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+{% else %}
+    {# ---------- Existencias valorizadas y estado de conciliación ---------- #}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="small text-muted">Selecciona un producto para ver su Kardex. Valor total del inventario: <strong>$ {{ total_valor|floatformat:"2g" }}</strong>
+            {% if n_descuadres %}· <span class="text-danger">{{ n_descuadres }} producto(s) con descuadre o sin historial</span>{% endif %}</div>
+        {% if puede_conciliar and n_descuadres %}
+        <form method="post" action="{% url 'inventory:kardex_conciliar' %}?sucursal={{ empresa.pk }}">{% csrf_token %}<input type="hidden" name="todos" value="1">
+            <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Se registrará saldo inicial / conciliación para los productos con descuadre (no cambia el stock ni modifica movimientos anteriores). ¿Continuar?')">Conciliar todos</button></form>
+        {% endif %}
+    </div>
+    <div class="erp-card p-0 erp-animate-in">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Producto</th><th class="text-end">Stock real</th><th class="text-end">Costo prom.</th><th class="text-end">Valor</th><th class="text-end">Mov.</th><th>Kardex</th><th></th></tr></thead>
+                <tbody>
+                {% for f in pagina %}
+                    <tr><td>{{ f.producto.nombre }}<div class="small text-muted">{{ f.producto.codigo }}</div></td>
+                        <td class="text-end">{{ f.stock|floatformat:"-3" }}</td><td class="text-end">{{ f.costo_promedio|floatformat:"2g" }}</td>
+                        <td class="text-end">{{ f.valor|floatformat:"2g" }}</td><td class="text-end small">{{ f.n_mov|default:0 }}</td>
+                        <td>{% if f.estado_kardex == 'ok' %}<span class="badge text-bg-success">Cuadrado</span>
+                            {% elif f.estado_kardex == 'descuadre' %}<span class="badge text-bg-danger">Descuadre</span>
+                            {% elif f.estado_kardex == 'sin_historial' %}<span class="badge text-bg-warning">Sin historial</span>
+                            {% else %}<span class="badge text-bg-secondary">Sin movimientos</span>{% endif %}</td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-primary py-0" href="{% url 'inventory:kardex' %}?sucursal={{ empresa.pk }}&producto={{ f.producto_id }}">Ver kardex</a></td></tr>
+                {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No hay productos.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
+{% if pagina.paginator.num_pages > 1 %}
+<nav class="mt-3"><ul class="pagination pagination-sm justify-content-center">
+    {% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.previous_page_number }}">«</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+    {% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.next_page_number }}">»</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+
+<script>
+(function () {
+    var box = document.getElementById('kardexProductoBuscar'), lista = document.getElementById('kardexSugerencias');
+    var pid = document.getElementById('kardexProductoId'), q = document.getElementById('kardexQ'), t = null;
+    var sucursal = (document.querySelector('[name=sucursal]') || {}).value || '';
+    function ocultar() { lista.style.display = 'none'; lista.innerHTML = ''; }
+    box.addEventListener('input', function () {
+        q.value = box.value; pid.value = ''; clearTimeout(t);
+        if (box.value.trim().length < 2) { ocultar(); return; }
+        t = setTimeout(function () {
+            fetch("{% url 'inventory:kardex_producto_search' %}?sucursal=" + encodeURIComponent(sucursal) + "&q=" + encodeURIComponent(box.value.trim()))
+                .then(function (r) { return r.json(); }).then(function (d) {
+                    lista.innerHTML = '';
+                    d.resultados.forEach(function (p) {
+                        var a = document.createElement('button'); a.type = 'button';
+                        a.className = 'list-group-item list-group-item-action small';
+                        a.textContent = p.codigo + ' — ' + p.nombre + ' (stock ' + p.stock + ')';
+                        a.addEventListener('click', function () {
+                            pid.value = p.id; q.value = ''; box.value = p.codigo + ' — ' + p.nombre; ocultar();
+                            document.getElementById('kardexFiltros').submit();
+                        });
+                        lista.appendChild(a);
+                    });
+                    lista.style.display = d.resultados.length ? 'block' : 'none';
+                });
+        }, 250);
+    });
+    document.addEventListener('click', function (e) { if (!lista.contains(e.target) && e.target !== box) ocultar(); });
+})();
+</script>
+{% endblock %}

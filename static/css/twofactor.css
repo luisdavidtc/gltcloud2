@@ -1,0 +1,70 @@
+/* ===========================================================
+   Panel Seguridad / 2FA (accounts) — estilos exclusivos.
+   Reutiliza los tokens de design-system.css / security.css; este
+   archivo solo agrega lo específico de estas pantallas.
+   =========================================================== */
+
+.erp-2fa-status-icon {
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+}
+
+.erp-2fa-status-icon.is-on {
+    background: rgba(25, 135, 84, 0.12);
+    color: #198754;
+}
+
+.erp-2fa-status-icon.is-off {
+    background: rgba(220, 53, 69, 0.1);
+    color: #dc3545;
+}
+
+.erp-2fa-info-box {
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-lg, 0.75rem);
+    padding: 1rem 1.1rem;
+}
+
+.erp-2fa-qr {
+    max-width: 190px;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-md, 0.5rem);
+    padding: 10px;
+    background: #fff;
+}
+
+.erp-2fa-secret-box {
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    font-size: 1.05rem;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px dashed var(--erp-card-border, #cbd5e1);
+    border-radius: var(--erp-radius-md, 0.5rem);
+    padding: 0.6rem 0.9rem;
+    word-break: break-all;
+}
+
+.erp-2fa-recovery-code {
+    font-family: 'Courier New', monospace;
+    font-weight: 700;
+    font-size: 1rem;
+    text-align: center;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-md, 0.5rem);
+    padding: 0.55rem 0.4rem;
+    letter-spacing: 0.04em;
+}
+
+@media print {
+    .card-header, .btn, .alert { display: none !important; }
+    .erp-2fa-recovery-code { border-color: #000; }
+}

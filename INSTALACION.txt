@@ -1,0 +1,45 @@
+CONTABILIDAD — ENTREGA FINAL (producción)
+=========================================
+
+Módulos incluidos (todos funcionales, datos reales):
+  • Plan de cuentas (PUC Colombia)
+  • Configuración contable (períodos, impuestos, numeración)
+  • Asientos contables (partida doble, anulación con reverso)
+  • Comprobantes (ingreso/egreso/diario/nota → asiento)
+  • Bancos / tesorería (existente)
+  • Conciliación bancaria (extractos + auto-conciliar)
+  • Diario general, Libro mayor, Balance de prueba
+  • Balance general, Estado de resultados
+  • Cuentas por cobrar (cartera clientes + 13xx)
+  • Cuentas por pagar (compras a crédito + 22xx/23xx)
+
+INSTALACIÓN
+-----------
+1. Copia las carpetas accounting/, templates/accounting/, static/css/
+   y los privilegios sobre tu proyecto (sobrescribe).
+
+2. Migraciones:
+   python manage.py makemigrations accounting
+   python manage.py migrate accounting
+   python manage.py check
+
+3. Primera vez por empresa:
+   Contabilidad → Plan de cuentas → Cargar PUC base
+   Contabilidad → Configuración → verificar período del mes
+
+4. Operación:
+   Asientos o Comprobantes → Contabilizar
+   Los libros y estados se actualizan solos (solo asientos CONTABILIZADOS).
+
+INTEGRIDAD
+----------
+- Partida doble obligatoria (Σ débitos = Σ créditos)
+- Solo cuentas auxiliares (acepta_movimiento)
+- Período abierto si está configurado
+- Origen idempotente evita asientos duplicados automáticos
+- Anulación genera asiento reverso
+- KPIs del dashboard = cifras reales (activos, utilidad, CxC, CxP, asientos, movimientos)
+- Sin datos ficticios ni módulos de demostración
+
+No modifica ventas, compras ni caja; se integra leyendo sus carteras
+y ofreciendo registrar_asiento_desde_origen() para enganches futuros.

@@ -1,0 +1,37 @@
+{% if p.resumen %}
+<div class="row g-3 mb-3">
+    {% for et, valor, ic in p.resumen %}<div class="col-sm-4"><div class="card"><div class="card-body d-flex align-items-center gap-3"><i class="bi {{ ic }} portal-icono-grande"></i><div><div class="fw-bold">{{ valor }}</div><small class="text-muted">{{ et }}</small></div></div></div></div>{% endfor %}
+</div>
+{% endif %}
+{% if p.buscable %}
+<form method="get" class="mb-3" role="search"><div class="input-group">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar..." maxlength="80" aria-label="Buscar">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
+</div></form>
+{% endif %}
+{% if p.boton_nuevo %}<button type="button" class="btn btn-primary mb-3" data-demo-accion="Funcionalidad en desarrollo: no se registró ningún reclamo."><i class="bi bi-plus-lg"></i> {{ p.boton_nuevo }}</button>{% endif %}
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+            {% if p.seleccionable %}<th style="width:40px"></th>{% endif %}
+            {% for col in p.columnas %}<th class="text-nowrap">{{ col }}</th>{% endfor %}
+            {% if accion_etiqueta %}<th class="text-end">Acción</th>{% endif %}
+        </tr></thead>
+        <tbody>
+            {% for f in filas %}
+            <tr>
+                {% if p.seleccionable %}<td><input class="form-check-input" type="checkbox" aria-label="Seleccionar obligación de muestra" checked></td>{% endif %}
+                {% for c in f.celdas %}<td class="{% if c.der %}text-end text-nowrap{% endif %}">{% if c.color %}<span class="badge text-bg-{{ c.color }}">{{ c.v }}</span>{% else %}{{ c.v }}{% endif %}</td>{% endfor %}
+                {% if accion_etiqueta %}<td class="text-end">
+                    {% if f.url %}<a class="btn btn-sm btn-outline-primary" href="{{ f.url }}">{{ accion_etiqueta }}</a>
+                    {% else %}<button type="button" class="btn btn-sm btn-outline-secondary" data-demo-accion="Funcionalidad en desarrollo: la descarga aún no está disponible.">{{ accion_etiqueta }}</button>{% endif %}
+                </td>{% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ p.columnas|length|add:2 }}" class="text-center text-muted py-4">Sin resultados en los datos de muestra.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% if p.nota %}<p class="small text-muted mt-2"><i class="bi bi-info-circle"></i> {{ p.nota }}</p>{% endif %}
+{% if siguiente_url %}<div class="mt-3 text-end"><a class="btn btn-primary" href="{{ siguiente_url }}">{{ siguiente_etiqueta }} <i class="bi bi-arrow-right"></i></a></div>{% endif %}

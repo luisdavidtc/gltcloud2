@@ -1,0 +1,18 @@
+{% if config.email_contacto or redes or whatsapp_numero %}
+<section class="tv-newsletter" aria-labelledby="tv-newsletter-title">
+    <div>
+        <h2 id="tv-newsletter-title">Novedades de la tienda</h2>
+        <p>Entérate de nuevos productos y promociones.</p>
+    </div>
+    <div class="tv-newsletter__links">
+        {% if config.email_contacto %}
+        <a class="btn btn-tienda" href="mailto:{{ config.email_contacto }}?subject=Quiero%20recibir%20novedades%20de%20la%20tienda"><i class="bi bi-envelope" aria-hidden="true"></i> Solicitar novedades por correo</a>
+        {% elif whatsapp_numero %}
+        <a class="btn btn-tienda" href="https://wa.me/{{ whatsapp_numero }}?text=Quiero%20recibir%20novedades%20de%20la%20tienda"><i class="bi bi-whatsapp" aria-hidden="true"></i> Consultar por WhatsApp</a>
+        {% endif %}
+        {% for nombre, icono, url in redes %}
+        <a class="tv-icon-link" href="{{ url }}" aria-label="{{ nombre }}"><i class="bi {{ icono }}" aria-hidden="true"></i></a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}

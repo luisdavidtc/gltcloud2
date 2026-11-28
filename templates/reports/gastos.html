@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Gastos - Reportes{% endblock %}
+{% block page_title %}Gastos{% endblock %}
+
+{% block content %}
+{% url 'reports:gastos_excel' as url_excel %}
+{% url 'reports:gastos_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Gastos</h4>
+        <p class="text-muted mb-0">Gastos de caja por fecha y categoría.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start py-2">
+    <i class="bi bi-info-circle mt-1"></i>
+    <div class="small">Categoría = campo "Concepto" con el que se registra el gasto en Caja (el módulo de Caja no tiene un campo de categoría independiente).</div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Usuario</label>
+                <select name="usuario" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for u in usuarios %}
+                    <option value="{{ u.id }}" {% if filtros.usuario_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Categoría (concepto)</label>
+                <input type="text" name="categoria" value="{{ filtros.categoria }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Total de gastos</div>
+            <div class="card-body text-center">
+                <p class="fs-3 fw-bold text-danger mb-0">$ {{ total_gastos|floatformat:0 }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Por categoría</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light"><tr><th>Categoría</th><th class="text-end">Cantidad</th><th class="text-end">Total</th></tr></thead>
+                    <tbody>
+                        {% for c in por_categoria %}
+                        <tr><td>{{ c.concepto }}</td><td class="text-end">{{ c.cantidad }}</td><td class="text-end">$ {{ c.total|floatformat:0 }}</td></tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">Sin gastos registrados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">Detalle de gastos</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    {% include 'reports/_th_orden.html' with campo='fecha' etiqueta='Fecha' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='concepto' etiqueta='Categoría' filtros=filtros %}
+                    <th>Usuario</th>
+                    <th>Sesión</th>
+                    {% include 'reports/_th_orden.html' with campo='valor' etiqueta='Valor' filtros=filtros extra_class='text-end' %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in gastos %}
+                <tr>
+                    <td>{{ g.fecha_hora|date:'d/m/Y H:i' }}</td>
+                    <td>{{ g.concepto }}</td>
+                    <td>{{ g.usuario.get_full_name|default:g.usuario.username }}</td>
+                    <td>{{ g.sesion.numero }}</td>
+                    <td class="text-end text-danger">$ {{ g.valor|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No hay gastos para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

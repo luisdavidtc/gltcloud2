@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Reportes - GLT Cloud{% endblock %}
+{% block page_title %}Reportes{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Módulo de Reportes</h4>
+    <p class="text-muted mb-0">Indicadores y reportes exportables a Excel y PDF, con filtros por fecha, usuario y método de pago.</p>
+</div>
+
+<div class="row g-3">
+    {% comment %} Tarjetas de reportes (una por módulo) {% endcomment %}
+    {% include 'reports/_index_card.html' with url='reports:dashboard' icono='bi-speedometer2' color='#2563eb' titulo='Reportes de gestión' descripcion='Indicadores de ventas, cobros, IVA, ganancias, caja, compras e inventario.' %}
+    {% include 'reports/_index_card.html' with url='reports:ventas_dia' icono='bi-cart-check' color='#16a34a' titulo='Ventas del día' descripcion='Total de ventas, facturas, productos vendidos, utilidad y método de pago.' %}
+    {% include 'reports/_index_card.html' with url='reports:ventas_rango' icono='bi-calendar-range' color='#0891b2' titulo='Ventas por rango de fechas' descripcion='Mismos indicadores que Ventas del día, para cualquier período.' %}
+    {% include 'reports/_index_card.html' with url='reports:top_productos' icono='bi-trophy' color='#ca8a04' titulo='Productos más vendidos' descripcion='Ranking de productos por unidades, total vendido y utilidad.' %}
+    {% include 'reports/_index_card.html' with url='reports:inventario' icono='bi-box-seam' color='#9333ea' titulo='Inventario' descripcion='Stock actual, productos con bajo stock y productos agotados.' %}
+    {% include 'reports/_index_card.html' with url='reports:clientes' icono='bi-people' color='#2563eb' titulo='Clientes' descripcion='Clientes con más compras e historial de compras.' %}
+    {% include 'reports/_index_card.html' with url='reports:proveedores' icono='bi-truck' color='#ea580c' titulo='Proveedores y compras' descripcion='Listado de proveedores registrados (módulo de Compras en fase posterior).' %}
+    {% include 'reports/_index_card.html' with url='reports:caja' icono='bi-cash-coin' color='#16a34a' titulo='Caja' descripcion='Aperturas, cierres, ingresos, gastos y saldos por sesión.' %}
+    {% include 'reports/_index_card.html' with url='reports:gastos' icono='bi-receipt-cutoff' color='#dc2626' titulo='Gastos' descripcion='Gastos de caja por fecha y categoría (concepto).' %}
+    {% include 'reports/_index_card.html' with url='reports:reparaciones' icono='bi-tools' color='#0891b2' titulo='Servicio técnico' descripcion='Órdenes ingresadas, entregadas, pendientes y por técnico.' %}
+</div>
+{% endblock %}

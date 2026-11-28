@@ -1,0 +1,294 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-up me-1"></i> Registrar gasto</h5>
+    <a href="{% url 'ingresos_egresos:gasto_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history"></i> Historial</a>
+</div>
+{% if corrige %}<div class="alert alert-info small">Estás corrigiendo el gasto anulado <strong>{{ corrige.numero }}</strong> ({{ corrige.descripcion }}, $ {{ corrige.valor|floatformat:0 }}). Al guardar quedará enlazado a él.</div>{% endif %}
+<form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button[type=submit]').disabled = true;">{% csrf_token %}
+<input type="hidden" name="referencia" value="{{ referencia }}">
+{% if corrige %}<input type="hidden" name="corrige" value="{{ corrige.pk }}">{% endif %}
+<div class="erp-card p-3 p-md-4"><div class="row g-3">
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">Categoría *</label>
+    <div class="input-group">
+      <select name="categoria" id="categoria" class="form-select" required><option value="">Selecciona...</option>
+        {% for c in categorias %}<option value="{{ c.pk }}" {% if datos.categoria == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
+      <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalCategoria"><i class="bi bi-plus-lg"></i> Agregar categoría</button>
+    </div>
+  </div>
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">Descripción *</label>
+    <input type="text" name="descripcion" class="form-control" maxlength="200" value="{{ datos.descripcion }}" required></div>
+  {% if nomina_activa %}
+  <div class="col-12" id="bloqueNomina" style="display:none;">
+    <div class="alert alert-info small py-2 mb-2">Categoría de nómina detectada: selecciona el empleado para vincular el egreso a su historial.</div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold mb-1">Empleado</label>
+        <input type="hidden" name="empleado" id="empleadoId" value="{{ empleado_inicial.pk|default:'' }}">
+        <div class="input-group">
+          <input type="text" id="empleadoNombre" class="form-control" readonly placeholder="Buscar empleado…"
+                 value="{% if empleado_inicial %}{{ empleado_inicial.nombre_completo }} · {{ empleado_inicial.documento }}{% endif %}">
+          <button type="button" id="btnQuitarEmpleado" class="btn btn-outline-secondary" title="Quitar" {% if not empleado_inicial %}style="display:none;"{% endif %}><i class="bi bi-x-lg"></i></button>
+          <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEmpleado"><i class="bi bi-search"></i> Buscar</button>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold mb-1">Tipo de pago a empleado</label>
+        <select name="tipo_gasto_nomina" id="tipoGastoNomina" class="form-select">
+          <option value="">—</option>
+          <option value="anticipo" {% if datos.tipo_gasto_nomina == 'anticipo' %}selected{% endif %}>Anticipo de nómina</option>
+          <option value="adelanto" {% if datos.tipo_gasto_nomina == 'adelanto' %}selected{% endif %}>Adelanto de nómina</option>
+          <option value="otro" {% if datos.tipo_gasto_nomina == 'otro' %}selected{% endif %}>Otro pago a empleado</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Valor *</label>
+    <input type="number" name="valor" class="form-control" min="1" step="0.01" value="{{ datos.valor }}" required></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Fecha *</label>
+    <input type="date" name="fecha" class="form-control" max="{{ hoy|date:'Y-m-d' }}" value="{{ datos.fecha|default:hoy|date:'Y-m-d' }}" required>
+    <div class="form-text">Efectivo: siempre la fecha de la caja abierta (hoy).</div></div>
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">Método de pago *</label>
+    <select name="metodo_pago" class="form-select" required><option value="">Selecciona...</option>
+      {% for m in metodos %}<option value="{{ m.pk }}" {% if datos.metodo_pago == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select>
+    <div class="form-text">Efectivo sale de tu caja abierta; los demás, del saldo del método.</div></div>
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">Proveedor (opcional)</label>
+    <input type="hidden" name="proveedor" id="proveedorId" value="{{ proveedor_inicial.pk|default:'' }}">
+    <div class="input-group">
+      <input type="text" id="proveedorNombre" class="form-control" readonly placeholder="Sin proveedor" value="{% if proveedor_inicial %}{{ proveedor_inicial }}{% if proveedor_inicial.nit %} · NIT {{ proveedor_inicial.nit }}{% endif %}{% endif %}">
+      <button type="button" id="btnQuitarProveedor" class="btn btn-outline-secondary" title="Registrar sin proveedor" {% if not proveedor_inicial %}style="display:none;"{% endif %}><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalProveedor"><i class="bi bi-search"></i> Buscar proveedor</button>
+      {% if request|puede:'proveedores.crear' %}
+      <button type="button" class="btn erp-btn-accent" title="Crear proveedor nuevo" data-bs-toggle="modal" data-bs-target="#modalNuevoProveedor"><i class="bi bi-plus-lg"></i></button>
+      {% endif %}
+    </div></div>
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">N.º de comprobante / factura</label>
+    <input type="text" name="numero_comprobante" class="form-control" maxlength="60" value="{{ datos.numero_comprobante }}"></div>
+  <div class="col-md-6"><label class="form-label small fw-semibold mb-1">Comprobante (PDF, JPG, PNG o WEBP · máx. 5 MB)</label>
+    <input type="file" name="comprobante" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
+  <div class="col-12"><label class="form-label small fw-semibold mb-1">Observaciones</label>
+    <textarea name="observaciones" class="form-control" rows="2">{{ datos.observaciones }}</textarea></div>
+  <div class="col-12 text-end"><button type="submit" class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Registrar gasto</button></div>
+</div></div>
+</form>
+
+{% if request|puede:'proveedores.crear' %}{% include 'providers/_modal_nuevo_proveedor.html' %}{% endif %}
+
+<!-- Modal: nueva categoría (se guarda en la base de datos de la empresa y aparece al instante en el selector) -->
+<div class="modal fade" id="modalCategoria" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Agregar categoría</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <label class="form-label small fw-semibold">Nombre de la categoría</label>
+      <input type="text" id="categoriaNombre" class="form-control" maxlength="80" placeholder="Ej: Vale Luis Torres" autocomplete="off">
+      <div id="categoriaError" class="text-danger small mt-2"></div>
+      <div class="form-text">Puedes crear todas las que necesites. Si ya existe una con ese nombre, se selecciona sin duplicarla.</div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="button" id="categoriaGuardar" class="btn erp-btn-accent">Guardar categoría</button></div>
+  </div></div>
+</div>
+
+<!-- Modal: buscar proveedor (búsqueda dinámica; no se carga la lista completa) -->
+<div class="modal fade" id="modalProveedor" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Buscar proveedor</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="text" id="proveedorBuscar" class="form-control mb-2" placeholder="Nombre, razón social o NIT (mínimo 2 caracteres)..." autocomplete="off">
+      <div id="proveedorResultados" class="list-group" style="max-height:320px;overflow:auto;"><div class="list-group-item small text-muted">Escribe para buscar…</div></div>
+    </div>
+    <div class="modal-footer justify-content-between"><button type="button" id="proveedorSinProveedor" class="btn btn-outline-secondary">Registrar sin proveedor</button>
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+  </div></div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+{% if request|puede:'proveedores.crear' %}<script src="{% static 'js/providers_modal.js' %}"></script>{% endif %}
+<script>
+(function () {
+  const csrf = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+  const urlCategoria = "{% url 'ingresos_egresos:categoria_crear' %}";
+  const urlProveedor = "{% url 'ingresos_egresos:proveedor_buscar' %}";
+  const modalCat = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCategoria'));
+  const modalProv = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProveedor'));
+
+  // ---- Categorías ----
+  const catSel = document.getElementById('categoria'), catInput = document.getElementById('categoriaNombre');
+  const catError = document.getElementById('categoriaError'), catBtn = document.getElementById('categoriaGuardar');
+  document.getElementById('modalCategoria').addEventListener('shown.bs.modal', () => { catInput.value = ''; catError.textContent = ''; catInput.focus(); });
+  async function guardarCategoria() {
+    catError.textContent = '';
+    catBtn.disabled = true;
+    try {
+      const fd = new FormData(); fd.append('nombre', catInput.value); fd.append('csrfmiddlewaretoken', csrf);
+      const r = await fetch(urlCategoria, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json();
+      if (!d.ok) { catError.textContent = d.error || 'No se pudo crear la categoría.'; return; }
+      let op = Array.from(catSel.options).find(o => o.value === String(d.id));
+      if (!op) {
+        op = new Option(d.nombre, d.id);
+        // mantener el selector en orden alfabético
+        const lugar = Array.from(catSel.options).slice(1).find(o => o.text.localeCompare(d.nombre, 'es') > 0);
+        catSel.add(op, lugar || null);
+      }
+      catSel.value = String(d.id);
+      modalCat.hide();
+    } catch (e) { catError.textContent = 'No se pudo conectar con el servidor. Intenta de nuevo.'; }
+    finally { catBtn.disabled = false; }
+  }
+  catBtn.addEventListener('click', guardarCategoria);
+  catInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); guardarCategoria(); } });
+
+  // ---- Proveedores (búsqueda dinámica) ----
+  const provId = document.getElementById('proveedorId'), provNombre = document.getElementById('proveedorNombre');
+  const provQuitar = document.getElementById('btnQuitarProveedor'), provBuscar = document.getElementById('proveedorBuscar');
+  const provLista = document.getElementById('proveedorResultados');
+  let timer = null, seq = 0;
+  function fijarProveedor(p) {
+    provId.value = p ? p.id : '';
+    provNombre.value = p ? (p.nombre + (p.nit ? ' · NIT ' + p.nit : '')) : '';
+    provQuitar.style.display = p ? '' : 'none';
+  }
+  provQuitar.addEventListener('click', () => fijarProveedor(null));
+  // Alta rápida: el proveedor recién creado queda seleccionado en el gasto.
+  if (window.ProveedoresModal) ProveedoresModal.init({ onSuccess: p => fijarProveedor(p) });
+  document.getElementById('proveedorSinProveedor').addEventListener('click', () => { fijarProveedor(null); modalProv.hide(); });
+  document.getElementById('modalProveedor').addEventListener('shown.bs.modal', () => { provBuscar.value = ''; provLista.innerHTML = '<div class="list-group-item small text-muted">Escribe para buscar…</div>'; provBuscar.focus(); });
+  provBuscar.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = provBuscar.value.trim();
+    if (q.length < 2) { provLista.innerHTML = '<div class="list-group-item small text-muted">Escribe al menos 2 caracteres…</div>'; return; }
+    timer = setTimeout(async () => {
+      const mi = ++seq;
+      try {
+        const r = await fetch(urlProveedor + '?q=' + encodeURIComponent(q));
+        const d = await r.json();
+        if (mi !== seq) return;
+        provLista.innerHTML = '';
+        d.resultados.forEach(p => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'list-group-item list-group-item-action';
+          const n = document.createElement('div'); n.className = 'fw-semibold'; n.textContent = p.nombre;
+          const s = document.createElement('div'); s.className = 'small text-muted'; s.textContent = (p.razon_social !== p.nombre ? p.razon_social + ' · ' : '') + (p.nit ? 'NIT ' + p.nit : 'Sin NIT');
+          b.appendChild(n); b.appendChild(s);
+          b.addEventListener('click', () => { fijarProveedor(p); modalProv.hide(); });
+          provLista.appendChild(b);
+        });
+        if (!d.resultados.length) provLista.innerHTML = '<div class="list-group-item small text-muted">Sin resultados.</div>';
+      } catch (e) { if (mi === seq) provLista.innerHTML = '<div class="list-group-item small text-danger">No se pudo buscar. Reintenta.</div>'; }
+    }, 250);
+  });
+})();
+
+{% if nomina_activa %}
+// --- Integración Nómina: mostrar bloque y buscar empleados ---
+(function () {
+  const catSelect = document.getElementById('categoria');
+  const bloque = document.getElementById('bloqueNomina');
+  const NOMINA_NOMBRES = ['nómina y honorarios', 'nomina y honorarios', 'nómina', 'nomina'];
+  function esNomina() {
+    const opt = catSelect.options[catSelect.selectedIndex];
+    if (!opt || !opt.text) return false;
+    const t = opt.text.trim().toLowerCase();
+    return NOMINA_NOMBRES.some(n => t === n || t.includes('nómina') || t.includes('nomina'));
+  }
+  function toggleNomina() {
+    if (!bloque) return;
+    bloque.style.display = esNomina() ? '' : 'none';
+    if (!esNomina()) {
+      document.getElementById('empleadoId').value = '';
+      document.getElementById('empleadoNombre').value = '';
+      document.getElementById('btnQuitarEmpleado').style.display = 'none';
+      document.getElementById('tipoGastoNomina').value = '';
+    }
+  }
+  catSelect.addEventListener('change', toggleNomina);
+  toggleNomina();
+
+  const empId = document.getElementById('empleadoId');
+  const empNombre = document.getElementById('empleadoNombre');
+  const empQuitar = document.getElementById('btnQuitarEmpleado');
+  const empBuscar = document.getElementById('empleadoBuscar');
+  const empLista = document.getElementById('empleadoResultados');
+  const urlEmp = '{% url "nomina:empleado_buscar" %}';
+  let timerE = null, seqE = 0;
+  function fijarEmpleado(e) {
+    empId.value = e ? e.id : '';
+    empNombre.value = e ? e.texto : '';
+    empQuitar.style.display = e ? '' : 'none';
+    if (e && !document.getElementById('tipoGastoNomina').value) {
+      document.getElementById('tipoGastoNomina').value = 'anticipo';
+    }
+  }
+  empQuitar.addEventListener('click', () => fijarEmpleado(null));
+  const modalEmpEl = document.getElementById('modalEmpleado');
+  if (modalEmpEl) {
+    const modalEmp = bootstrap.Modal.getOrCreateInstance(modalEmpEl);
+    modalEmpEl.addEventListener('shown.bs.modal', () => {
+      empBuscar.value = '';
+      empLista.innerHTML = '<div class="list-group-item small text-muted">Escribe para buscar…</div>';
+      empBuscar.focus();
+    });
+    empBuscar.addEventListener('input', () => {
+      clearTimeout(timerE);
+      const q = empBuscar.value.trim();
+      if (q.length < 2) {
+        empLista.innerHTML = '<div class="list-group-item small text-muted">Escribe al menos 2 caracteres…</div>';
+        return;
+      }
+      timerE = setTimeout(async () => {
+        const mi = ++seqE;
+        try {
+          const r = await fetch(urlEmp + '?q=' + encodeURIComponent(q));
+          const d = await r.json();
+          if (mi !== seqE) return;
+          empLista.innerHTML = '';
+          (d.resultados || []).forEach(e => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'list-group-item list-group-item-action';
+            const n = document.createElement('div'); n.className = 'fw-semibold'; n.textContent = e.texto;
+            const s = document.createElement('div'); s.className = 'small text-muted'; s.textContent = e.cargo || '';
+            b.appendChild(n); b.appendChild(s);
+            b.addEventListener('click', () => { fijarEmpleado(e); modalEmp.hide(); });
+            empLista.appendChild(b);
+          });
+          if (!(d.resultados || []).length) {
+            empLista.innerHTML = '<div class="list-group-item small text-muted">Sin resultados.</div>';
+          }
+        } catch (err) {
+          if (mi === seqE) empLista.innerHTML = '<div class="list-group-item small text-danger">No se pudo buscar.</div>';
+        }
+      }, 250);
+    });
+  }
+})();
+{% endif %}
+</script>
+
+{% if nomina_activa %}
+<div class="modal fade" id="modalEmpleado" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Buscar empleado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="empleadoBuscar" class="form-control mb-2" placeholder="Nombre o documento…" autocomplete="off">
+        <div id="empleadoResultados" class="list-group"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+

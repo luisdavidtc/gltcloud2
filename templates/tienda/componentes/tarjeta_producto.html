@@ -1,0 +1,41 @@
+<article class="tv-card{% if pe.disponibilidad == 'agotado' %} is-agotado{% endif %}{% if pe.imagen_alterna %} tv-card--alt{% endif %}">
+    <a class="tv-card__img" href="{{ pe.url_producto }}" tabindex="-1" aria-hidden="true">
+        {% if pe.producto.imagen %}<img src="{{ pe.producto.imagen.url }}" alt="" loading="lazy" width="400" height="400" class="producto-img">
+        {% else %}<div class="producto-img tv-sinfoto"><i class="bi bi-image" aria-hidden="true"></i></div>{% endif %}
+        {% if pe.imagen_alterna %}<img src="{{ pe.imagen_alterna }}" alt="" loading="lazy" width="400" height="400" class="producto-img tv-card__alt">{% endif %}
+        <span class="tv-etiquetas">
+            {% if pe.disponibilidad == 'agotado' %}<span class="tv-etiqueta tv-etiqueta--agotado">Agotado</span>
+            {% elif es_destacado %}<span class="tv-etiqueta tv-etiqueta--destacado">Destacado</span>
+            {% elif pe.es_nuevo %}<span class="tv-etiqueta tv-etiqueta--nuevo">Nuevo</span>{% endif %}
+        </span>
+    </a>
+    <div class="tv-card__cuerpo">
+        {% if pe.producto.marca %}<div class="tv-card__marca">{{ pe.producto.marca }}{% if pe.producto.modelo %} {{ pe.producto.modelo }}{% endif %}</div>{% endif %}
+        <h3 class="tv-card__titulo"><a href="{{ pe.url_producto }}">{{ pe.producto.nombre }}</a></h3>
+        <div class="tv-card__precio">${{ pe.precio_venta|floatformat:0 }}</div>
+        <div class="tv-card__disp tv-disp--{{ pe.disponibilidad }}">
+            {% if pe.disponibilidad == 'agotado' %}Agotado{% elif pe.disponibilidad == 'pocas' %}En stock · Pocas unidades{% else %}En stock{% endif %}
+        </div>
+        {% if clase == 'tv-merchandising' %}
+        <details class="tv-card__quick">
+            <summary><i class="bi bi-eye" aria-hidden="true"></i> Vista rápida<span class="visually-hidden"> de {{ pe.producto.nombre }}</span></summary>
+            <div>
+                {% if pe.producto.descripcion %}<p>{{ pe.producto.descripcion|truncatechars:140 }}</p>{% endif %}
+                <a href="{{ pe.url_producto }}">Ver ficha del producto <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </div>
+        </details>
+        {% endif %}
+        <div class="tv-card__accion">
+        {% if modo_previa %}
+            <button type="button" class="btn btn-tienda btn-sm w-100" disabled>Añadir al carrito</button>
+        {% elif pe.disponibilidad == 'agotado' %}
+            <a class="btn btn-contorno btn-sm w-100" href="{{ pe.url_producto }}">Ver detalles</a>
+        {% else %}
+            <form method="post" action="{{ pe.url_agregar }}">
+                {% csrf_token %}<input type="hidden" name="cantidad" value="1">
+                <button type="submit" class="btn btn-tienda btn-sm w-100" aria-label="Añadir {{ pe.producto.nombre }} al carrito"><i class="bi bi-bag-plus" aria-hidden="true"></i> Añadir al carrito</button>
+            </form>
+        {% endif %}
+        </div>
+    </div>
+</article>

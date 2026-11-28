@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orden {{ orden.numero_orden }} · {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+    <link href="{% static 'vendor/ui/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/ui/bootstrap-icons.css' %}" rel="stylesheet">
+    <link href="{% static 'css/repair_tracking.css' %}" rel="stylesheet">
+</head>
+<body class="tracking-page">
+<header class="tracking-header">
+    <div class="tracking-shell tracking-brand">
+        {% if branding.logo_principal %}
+        <img src="{{ branding.logo_principal.url }}" alt="" class="tracking-logo">
+        {% else %}
+        <span class="tracking-brand-icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
+        {% endif %}
+        <div>
+            <strong>{{ empresa.nombre_comercial|default:'Servicio Técnico' }}</strong>
+            <span>Centro de servicio</span>
+        </div>
+    </div>
+</header>
+
+<main class="tracking-shell tracking-main">
+    <section class="tracking-hero" aria-labelledby="tituloOrden">
+        <div>
+            <p class="tracking-eyebrow">Seguimiento de servicio</p>
+            <h1 id="tituloOrden">{{ orden.numero_orden }}</h1>
+            <p class="tracking-device">{{ orden.equipo }}{% if orden.marca %} · {{ orden.marca }}{% endif %}{% if orden.modelo_equipo %} {{ orden.modelo_equipo }}{% endif %}</p>
+        </div>
+        <div class="tracking-current">
+            <span>Estado actual</span>
+            <strong class="tracking-state tracking-state--{{ orden.estado }}"><i class="bi bi-circle-fill" aria-hidden="true"></i> {{ orden.get_estado_display }}</strong>
+        </div>
+    </section>
+
+    <div class="tracking-grid">
+        <section class="tracking-card tracking-dates" aria-labelledby="tituloEntrega">
+            <div class="tracking-heading">
+                <span class="tracking-heading-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span>
+                <h2 id="tituloEntrega">Fechas del servicio</h2>
+            </div>
+            <dl class="tracking-milestones">
+                <div>
+                    <dt>Recepción</dt>
+                    <dd><time datetime="{{ orden.fecha_recepcion|date:'c' }}">{{ orden.fecha_recepcion|date:'d/m/Y' }}</time></dd>
+                </div>
+                {% if orden.fecha_entrega %}
+                <div>
+                    <dt>Entregado</dt>
+                    <dd><time datetime="{{ orden.fecha_entrega|date:'c' }}">{{ orden.fecha_entrega|date:'d/m/Y' }}</time></dd>
+                </div>
+                {% elif orden.fecha_entrega_prevista %}
+                <div>
+                    <dt>Entrega prevista</dt>
+                    <dd><time datetime="{{ orden.fecha_entrega_prevista|date:'Y-m-d' }}">{{ orden.fecha_entrega_prevista|date:'d/m/Y' }}</time>{% if orden.hora_entrega_prevista %} · <time>{{ orden.hora_entrega_prevista|time:"H:i" }}</time>{% endif %}</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </section>
+
+        <section class="tracking-card tracking-signature" aria-labelledby="tituloFirma">
+            <div class="tracking-heading">
+                <span class="tracking-heading-icon"><i class="bi bi-pen" aria-hidden="true"></i></span>
+                <h2 id="tituloFirma">Firma de recepción</h2>
+            </div>
+            {% if orden.firma_fecha %}
+            <div class="tracking-signed">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                <div><strong>Firma registrada</strong><p>Guardada el {{ orden.firma_fecha|date:"d/m/Y" }}.</p></div>
+            </div>
+            {% else %}
+            <form method="post" id="firmaServicio">
+                {% csrf_token %}
+                {% if error_firma %}<p class="alert alert-danger" role="alert">{{ error_firma }}</p>{% endif %}
+                <label for="firmaNombre" class="form-label">Nombre de quien firma</label>
+                <input class="form-control" id="firmaNombre" name="firma_nombre" maxlength="150" autocomplete="name" value="{{ request.POST.firma_nombre }}" required>
+                <div class="tracking-pad-header">
+                    <p id="firmaInstrucciones">Dibuja tu firma con el dedo, lápiz o mouse.</p>
+                    <button class="tracking-clear" type="button" id="firmaLimpiar"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Borrar</button>
+                </div>
+                <div class="tracking-pad">
+                    <canvas id="firmaLienzo" class="repair-signature-pad" width="800" height="300" aria-label="Área de firma" aria-describedby="firmaInstrucciones"></canvas>
+                </div>
+                <input type="hidden" name="firma" id="firmaDatos">
+                <p id="firmaError" class="tracking-error" role="alert"></p>
+                <label class="tracking-consent" for="firmaAcepta">
+                    <input type="checkbox" id="firmaAcepta" class="form-check-input" name="acepta_firma" required>
+                    <span>Confirmo la recepción de esta orden de servicio con mi firma.</span>
+                </label>
+                <button class="btn tracking-save" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Guardar firma</button>
+                <noscript><p class="mt-2 mb-0">Activa JavaScript para dibujar la firma.</p></noscript>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="tracking-card tracking-photos" aria-labelledby="tituloFotos">
+            <div class="tracking-heading">
+                <span class="tracking-heading-icon"><i class="bi bi-images" aria-hidden="true"></i></span>
+                <h2 id="tituloFotos">Fotos de tu reparación</h2>
+            </div>
+            {% if evidencias %}
+            <ul class="tracking-gallery">
+                {% for foto in evidencias %}
+                <li><a href="{{ foto.imagen.url }}" target="_blank" rel="noopener" aria-label="Ampliar foto {{ forloop.counter }}"><img src="{{ foto.imagen.url }}" alt="Foto {{ forloop.counter }} de la reparación" loading="lazy"></a></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="tracking-empty">Todavía no hay fotos disponibles.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <footer class="tracking-support">
+        <i class="bi bi-headset" aria-hidden="true"></i>
+        <span>¿Tienes dudas sobre tu reparación? {% if empresa.telefono %}<a href="tel:{{ empresa.telefono }}">Llama al {{ empresa.telefono }}</a>{% else %}Comunícate con el centro de servicio.{% endif %}</span>
+    </footer>
+</main>
+{% if not orden.firma_fecha %}<script src="{% static 'js/repair_signature.js' %}" defer></script>{% endif %}
+</body>
+</html>

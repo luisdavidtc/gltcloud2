@@ -1,0 +1,36 @@
+{# Pop-up de mensajes de plataforma. En el ERP usa `avisos_pendientes` (context processor); en la vista previa del superadmin se pasa `preview_mensaje`. #}
+{% if avisos_pendientes or preview_mensaje %}
+{% for m in avisos_pendientes %}{% include 'platform_admin/_mensaje_modal.html' with m=m %}{% endfor %}
+{% if preview_mensaje %}{% include 'platform_admin/_mensaje_modal.html' with m=preview_mensaje preview=True %}{% endif %}
+<script>
+(function () {
+    var modales = Array.prototype.slice.call(document.querySelectorAll('.aviso-plataforma'));
+    if (!modales.length || !window.bootstrap) { return; }
+    var sesion = '{{ avisos_sesion|default:"preview" }}';
+    var cola = modales.filter(function (el) {
+        if (el.dataset.preview === '1') { return true; }
+        try { return !sessionStorage.getItem('aviso_' + el.dataset.id + '_' + sesion); } catch (e) { return true; }
+    });
+    function csrf() {
+        var m = document.cookie.match(/csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+    function mostrar() {
+        var el = cola.shift();
+        if (!el) { return; }
+        try { if (el.dataset.preview !== '1') { sessionStorage.setItem('aviso_' + el.dataset.id + '_' + sesion, '1'); } } catch (e) {}
+        var modal = new bootstrap.Modal(el, { backdrop: 'static', keyboard: false });
+        // Solo la X lo cierra para siempre; al ocultarse se pasa al siguiente.
+        el.querySelector('.aviso-cerrar').addEventListener('click', function () {
+            if (el.dataset.preview !== '1') {
+                fetch(el.dataset.cerrar, { method: 'POST', headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            }
+            modal.hide();
+        });
+        el.addEventListener('hidden.bs.modal', mostrar, { once: true });
+        modal.show();
+    }
+    mostrar();
+})();
+</script>
+{% endif %}

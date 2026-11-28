@@ -1,0 +1,6 @@
+{# Resultados del listado: tarjetas o estado vacío. Variable opcional: clase #}
+<div class="tv-grid {{ clase }}">
+    {% for pe in pagina %}<div class="tv-grid__item">{% include 'tienda/componentes/tarjeta_producto.html' %}</div>
+    {% empty %}<div class="tv-vacio">No encontramos productos con ese criterio. <a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Ver todo el catálogo</a></div>{% endfor %}
+</div>
+{% include 'tienda/componentes/paginacion.html' %}

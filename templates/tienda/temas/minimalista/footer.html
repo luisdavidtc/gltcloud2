@@ -1,0 +1,14 @@
+<footer class="tv-footer">
+    <div class="container tv-footer__fila">
+        <div>
+            <strong class="tv-footer__marca">{{ config.nombre_visible }}</strong>
+            {% if config.texto_pie or config.eslogan %}<p>{{ config.texto_pie|default:config.eslogan }}</p>{% endif %}
+        </div>
+        <div>{% include 'tienda/componentes/contacto_pie.html' %}</div>
+        <ul class="tv-footer__lista">
+            <li><a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Catálogo</a></li>
+            <li><a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a></li>
+        </ul>
+    </div>
+    <div class="container tv-footer__legal">© {% now 'Y' %} {{ config.nombre_visible }}</div>
+</footer>

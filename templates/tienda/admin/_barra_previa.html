@@ -1,0 +1,36 @@
+<style>
+    .previa-barra{position:sticky;top:0;z-index:2000;background:#10151a;color:#fff;font:14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+    .previa-barra a,.previa-barra button{font:inherit}
+    .previa-fila{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;padding:.55rem 1rem;max-width:1400px;margin:0 auto}
+    .previa-aviso{flex:1 1 280px;opacity:.9}
+    .previa-aviso strong{color:#ffd166}
+    .previa-grupo{display:flex;gap:.3rem;flex-wrap:wrap}
+    .previa-grupo a{color:#fff;text-decoration:none;padding:.3rem .7rem;border:1px solid rgba(255,255,255,.35);border-radius:4px}
+    .previa-grupo a[aria-current="true"]{background:#fff;color:#10151a;font-weight:700}
+    .previa-grupo a:hover{background:rgba(255,255,255,.18)}
+    .previa-grupo a[aria-current="true"]:hover{background:#fff}
+    .previa-elegir{background:#ffd166;color:#10151a;border:0;border-radius:4px;padding:.4rem .9rem;font-weight:700}
+    .previa-cerrar{color:#fff}
+    .previa-barra :focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+<div class="previa-barra" role="region" aria-label="Vista previa del tema">
+    <div class="previa-fila">
+        <div class="previa-aviso">
+            <strong>Vista previa de «{{ tema.nombre }}».</strong>
+            Solo lectura: no se crean pedidos ni se modifica el inventario.
+            {% if previa_ejemplo %}Aún no tienes productos publicados, por eso se muestran productos de ejemplo.{% endif %}
+        </div>
+        <div class="previa-grupo" aria-label="Página a previsualizar">
+            <a href="?vista=inicio" {% if previa_vista == 'inicio' %}aria-current="true"{% endif %}>Inicio</a>
+            <a href="?vista=catalogo" {% if previa_vista == 'catalogo' %}aria-current="true"{% endif %}>Catálogo</a>
+        </div>
+        <div class="previa-grupo" aria-label="Cambiar de tema">
+            {% for t in temas_previa %}<a href="{% url 'tienda:diseno_previa' t.codigo %}?vista={{ previa_vista }}" {% if t.codigo == tema.codigo %}aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}
+        </div>
+        <form method="post" action="{% url 'tienda:diseno' %}">
+            {% csrf_token %}<input type="hidden" name="seccion" value="tema"><input type="hidden" name="tema" value="{{ tema.codigo }}">
+            <button type="submit" class="previa-elegir">{% if config.tema == tema.codigo %}Guardar de nuevo este tema{% else %}Usar este tema{% endif %}</button>
+        </form>
+        <a class="previa-cerrar" href="{% url 'tienda:diseno' %}">Volver al diseño</a>
+    </div>
+</div>

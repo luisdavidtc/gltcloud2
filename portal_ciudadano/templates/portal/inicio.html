@@ -1,0 +1,65 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<section class="portal-hero">
+    <div class="container py-5">
+        <h1 class="display-6 fw-bold mb-2">Bienvenido al Portal Ciudadano</h1>
+        <p class="lead mb-4">Consulta trámites, obligaciones y servicios de la {{ inst.corto }}.</p>
+        <form method="get" action="{{ url_tramites }}" class="portal-buscador" role="search">
+            <div class="input-group input-group-lg">
+                <input type="search" name="q" class="form-control" placeholder="Buscar un trámite (ej. constancia, permiso...)" aria-label="Buscar trámite" maxlength="80">
+                <button class="btn btn-warning" type="submit"><i class="bi bi-search"></i> Buscar</button>
+            </div>
+        </form>
+    </div>
+</section>
+<div class="container py-4">
+    <h2 class="h5 fw-bold mb-3">Accesos rápidos</h2>
+    <div class="row g-3 mb-4">
+        {% for et, url, ic in accesos %}
+        <div class="col-6 col-md-3">
+            <a href="{{ url }}" class="card portal-card-link h-100 text-decoration-none text-center">
+                <div class="card-body"><i class="bi {{ ic }} portal-icono-grande"></i><div class="fw-semibold small mt-2 text-body">{{ et }}</div></div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h5 fw-bold mb-0">Noticias</h2><a href="{{ url_noticias }}" class="small">Ver todas</a>
+            </div>
+            <div class="row g-3">
+                {% for fecha, titulo, resumen in noticias %}
+                <div class="col-md-4"><div class="card h-100"><div class="card-body">
+                    <small class="text-muted">{{ fecha }}</small>
+                    <h3 class="h6 fw-bold mt-1">{{ titulo }}</h3><p class="small text-muted mb-0">{{ resumen }}</p>
+                </div></div></div>
+                {% endfor %}
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+                <h2 class="h5 fw-bold mb-0">Avisos oficiales</h2><a href="{{ url_avisos }}" class="small">Ver todos</a>
+            </div>
+            <ul class="list-group">
+                {% for texto, tipo, estado in avisos %}<li class="list-group-item d-flex justify-content-between gap-2"><span>{{ texto }}</span><small class="text-muted text-nowrap">{{ tipo }}</small></li>{% endfor %}
+            </ul>
+        </div>
+        <div class="col-lg-4">
+            <h2 class="h5 fw-bold mb-2">Calendario de actividades</h2>
+            <div class="card mb-4"><ul class="list-group list-group-flush">
+                {% for dia, mes, texto in calendario %}
+                <li class="list-group-item d-flex align-items-center gap-3">
+                    <span class="portal-fecha"><strong>{{ dia }}</strong><small>{{ mes }}</small></span><span class="small">{{ texto }}</span>
+                </li>
+                {% endfor %}
+            </ul></div>
+            <div class="card portal-contacto"><div class="card-body">
+                <h2 class="h6 fw-bold">Contacto</h2>
+                <p class="small mb-1"><i class="bi bi-telephone"></i> {{ inst.telefono }}</p>
+                <p class="small mb-1"><i class="bi bi-envelope"></i> {{ inst.correo }}</p>
+                <p class="small mb-2"><i class="bi bi-clock"></i> {{ inst.horario }}</p>
+                <a href="{{ url_contacto }}" class="btn btn-sm btn-outline-primary">Más canales</a>
+            </div></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

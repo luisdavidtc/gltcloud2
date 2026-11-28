@@ -1,0 +1,908 @@
+{% load static %}
+{% load privilegios %}
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}GLT Cloud{% endblock %}</title>
+
+    <!-- Tipografía Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Design System (tokens compartidos: tipografía, espaciados, radios, sombras, toasts) -->
+    <link href="{% static 'css/design-system.css' %}" rel="stylesheet">
+    <!-- Sistema de componentes global (botones, cards, tablas, formularios, modales, alertas, badges, dropdowns, paginación) -->
+    <link href="{% static 'css/components.css' %}" rel="stylesheet">
+    <!-- Estilos propios -->
+    <link href="{% static 'css/styles.css' %}" rel="stylesheet">
+    <link href="{% static 'css/loading.css' %}" rel="stylesheet">
+    <!-- GLT Cloud Municipal (estructura demostrativa): clases con prefijo mun- -->
+    <link href="{% static 'css/municipal.css' %}" rel="stylesheet">
+    <!-- Sin sidebar-rail: queremos el menú completo, no el rail de solo iconos -->
+    <!-- Estilos locales del submenú: no alteran POS, Bootstrap ni otros menús. -->
+    <style>
+        #erpSidebar .erp-documentos-trigger {
+            width: 100%; border: 0; text-align: left;
+            font: inherit; font-size: .8rem; font-weight: 500; display: flex; align-items: center;
+            justify-content: space-between; background: transparent;
+        }
+        #erpSidebar .erp-documentos-trigger .erp-submenu-caret {
+            margin-left: auto; font-size: .85rem;
+            transition: transform .2s ease;
+        }
+        #erpSidebar .erp-documentos-trigger[aria-expanded="true"] .erp-submenu-caret { transform: rotate(180deg); }
+        #erpSidebar .erp-documentos-trigger:focus-visible { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+        #submenuDocumentos .nav-link { display: flex; align-items: center; gap: .55rem; }
+        #submenuDocumentos .erp-documentos-status { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; margin-left: auto; }
+        #submenuDocumentos .erp-documentos-status-on { background: #34d399; }
+        #submenuDocumentos .erp-documentos-status-off { background: #ef4444; }
+        #submenuDocumentos [aria-disabled="true"] { cursor: not-allowed; }
+        @media (prefers-reduced-motion: reduce) {
+            #erpSidebar .erp-documentos-trigger .erp-submenu-caret,
+            #submenuDocumentos.collapsing { transition: none; }
+        }
+    </style>
+    {% if branding_config and branding_config.favicon %}
+    <link rel="icon" href="{{ branding_config.favicon.url }}">
+    {% else %}
+    <!-- Favicon estático por defecto de GLT Cloud (respaldo cuando la
+         empresa/tenant todavía no subió el suyo en Configuración). -->
+    <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/favicon-180.png' %}">
+    {% endif %}
+    {% if branding_config %}
+    <style>
+        :root {
+            --erp-color-primario: {{ branding_config.color_primario|default:'#2563eb' }};
+            --erp-color-secundario: {{ branding_config.color_secundario|default:'#9333ea' }};
+            --erp-color-botones: {{ branding_config.color_botones|default:'#2563eb' }};
+        }
+    </style>
+    {% endif %}
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="erp-loading-activo{% if not branding_config or branding_config.menu_lateral != 'flotante' %} erp-sidebar-fijo{% endif %}">
+    <!-- ============ LOADING SCREEN ============ -->
+    <div id="erp-loading-screen" class="{% if branding_config and branding_config.tema == 'oscuro' %}erp-loading-oscuro{% endif %}">
+        {% if branding_config and branding_config.logo_principal %}
+        <img class="erp-loading-logo" src="{{ branding_config.logo_principal.url }}" alt="{{ company_config.nombre_comercial|default:'Logo' }}">
+        {% endif %}
+        <div class="erp-loading-spinner" role="status" aria-label="Cargando"></div>
+    </div>
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="erp-sidebar" id="erpSidebar">
+        <div class="sidebar-brand">
+            <img class="sidebar-brand-bg" src="{% static 'img/glt-logo.png' %}" alt="" aria-hidden="true">
+            <div class="sidebar-brand-logo">
+                {% if request.empresa and request.empresa.logo %}
+                <img src="{{ request.empresa.logo.url }}" alt="Logo {{ request.empresa.nombre_comercial }}">
+                {% elif branding_config and branding_config.logo_principal %}
+                <img src="{{ branding_config.logo_principal.url }}" alt="Logo">
+                {% else %}
+                <span class="sidebar-brand-no-logo" title="Sin logo asignado">Sin logo</span>
+                {% endif %}
+            </div>
+            {% if request.empresa %}
+            <div class="sidebar-brand-meta">
+                {{ request.empresa.tipo_negocio_label }}
+                · Nº {{ request.empresa.numero_en_grupo }}
+            </div>
+            {% else %}
+            <div class="sidebar-brand-meta">{{ company_config.nombre_comercial|default:'ERP' }}</div>
+            {% endif %}
+        </div>
+
+
+        <nav class="nav flex-column">
+            <a href="{% url 'dashboard:index' %}" class="nav-link {% if seccion_activa == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i> <span class="erp-nav-text">Dashboard</span>
+            </a>
+
+            {# Gestión Municipal (Fase 1, demostración): ver templates/municipal/_sidebar.html #}
+            {% include 'municipal/_sidebar.html' %}
+
+            {# Modo municipal: si la empresa tiene el módulo `gestion_municipal`, se oculta el menú #}
+            {# comercial de Ventas/POS, Inventario y Tienda Online (las rutas siguen existiendo). #}
+            {% if 'gestion_municipal' not in modulos_activos_codigos %}
+            {# Ventas y documentos: reutiliza los flags centrales del ERP. #}
+            {% if request|puede_alguno:'ventas.ver,ventas.crear,cotizaciones.ver' %}
+            {% with ns=request.resolver_match.namespace vista=request.resolver_match.view_name codigo=request.resolver_match.kwargs.codigo %}
+            <button type="button" data-bs-toggle="collapse" data-bs-target="#submenuDocumentos"
+                    aria-controls="submenuDocumentos"
+                    aria-expanded="{% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}true{% else %}false{% endif %}"
+                    class="nav-link erp-documentos-trigger {% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}erp-submenu-parent-active{% endif %}">
+                <span class="erp-nav-label"><i class="bi bi-receipt"></i> <span class="erp-nav-text">Ventas y documentos</span></span>
+                <i class="bi bi-chevron-down erp-submenu-caret" aria-hidden="true"></i>
+            </button>
+            <div id="submenuDocumentos" class="collapse erp-submenu {% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}show{% endif %}">
+                <nav class="nav flex-column" aria-label="Ventas y documentos">
+                    {% if 'ventas' in modulos_activos_codigos and request|puede:'ventas.crear' %}
+                    <a href="{% url 'sales:sale_create' %}" class="nav-link {% if ns == 'sales' %}active{% endif %}" {% if ns == 'sales' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-shop"></i> <span class="erp-nav-text">Venta POS</span>
+                    </a>
+                    {% endif %}
+
+                    {% if 'facturacion' in modulos_activos_codigos %}
+                    <a href="{% url 'core:en_desarrollo' 'factura-electronica' %}"
+                       class="nav-link {% if codigo == 'factura-electronica' %}active{% endif %}"
+                       title="Módulo activo; integración DIAN en desarrollo"
+                       {% if codigo == 'factura-electronica' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-file-earmark-check"></i>
+                        <span class="erp-nav-text">Factura electrónica</span>
+                        <span class="erp-documentos-status erp-documentos-status-on" aria-hidden="true"></span>
+                        <span class="visually-hidden">Módulo activo; integración DIAN en desarrollo.</span>
+                    </a>
+                    {% else %}
+                    <span class="nav-link erp-disabled" aria-disabled="true" title="Facturación electrónica desactivada para esta empresa">
+                        <i class="bi bi-file-earmark-check"></i>
+                        <span class="erp-nav-text">Factura electrónica</span>
+                        <span class="erp-documentos-status erp-documentos-status-off" aria-hidden="true"></span>
+                        <span class="visually-hidden">Módulo inactivo.</span>
+                    </span>
+                    {% endif %}
+
+                    {% if 'cotizaciones' in modulos_activos_codigos and request|puede:'cotizaciones.ver' %}
+                    {% if perms.cotizaciones.view_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}
+                    {% url 'cotizaciones:listado' as cotizaciones_url %}
+                    {% if cotizaciones_url %}
+                    <a href="{{ cotizaciones_url }}" class="nav-link {% if ns == 'cotizaciones' %}active{% endif %}" {% if ns == 'cotizaciones' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-file-earmark-text"></i> <span class="erp-nav-text">Cotizaciones</span>
+                    </a>
+                    {% else %}
+                    <span class="nav-link erp-disabled" aria-disabled="true" title="Registra cotizaciones.urls en las URLs del proyecto">
+                        <i class="bi bi-file-earmark-text"></i> <span class="erp-nav-text">Cotizaciones</span>
+                        <span class="visually-hidden">Ruta pendiente de integración.</span>
+                    </span>
+                    {% endif %}
+                    {% endif %}{% endif %}
+                </nav>
+            </div>
+            {% endwith %}
+            {% endif %}
+
+            {# ===================== INVENTARIO ===================== #}
+            {% if request|puede:'inventario.ver' %}{% if 'inventario' in modulos_activos_codigos %}
+            <a href="#submenuInventario" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'inventario' %}true{% else %}false{% endif %}"
+               aria-controls="submenuInventario"
+               class="nav-link {% if seccion_activa == 'inventario' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-box-seam"></i> <span class="erp-nav-text">Inventario</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'inventario' %}show{% endif %}" id="submenuInventario">
+                <nav class="nav flex-column">
+                    <a href="{% url 'inventory:product_list' %}" class="nav-link">
+                        <i class="bi bi-phone"></i> <span class="erp-nav-text">Productos</span>
+                    </a>
+                    {% if request|puede:'inventario.categorias' %}
+                    <a href="{% url 'inventory:category_list' %}" class="nav-link">
+                        <i class="bi bi-tag"></i> <span class="erp-nav-text">Categorías</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'inventario.ajustes_ver' %}
+                    <a href="{% url 'inventory:ajuste_list' %}" class="nav-link">
+                        <i class="bi bi-sliders2"></i> <span class="erp-nav-text">Ajustes de inventario</span>
+                    </a>
+                    <a href="{% url 'inventory:movimiento_list' %}" class="nav-link">
+                        <i class="bi bi-arrow-left-right"></i> <span class="erp-nav-text">Movimientos</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'inventario.conteo_ver' %}
+                    <a href="{% url 'inventory:conteo_list' %}" class="nav-link">
+                        <i class="bi bi-clipboard-check"></i> <span class="erp-nav-text">Conteo físico</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'inventario.bodegas_ver' %}
+                    <a href="{% url 'inventory:bodega_list' %}" class="nav-link">
+                        <i class="bi bi-building"></i> <span class="erp-nav-text">Bodegas</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'inventario.traslados_ver' %}
+                    <a href="{% url 'inventory:traslado_list' %}" class="nav-link">
+                        <i class="bi bi-arrow-left-right"></i> <span class="erp-nav-text">Traslados entre sucursales</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'inventario.kardex_ver' %}
+                    <a href="{% url 'inventory:kardex' %}" class="nav-link">
+                        <i class="bi bi-journal-text"></i> <span class="erp-nav-text">Kardex</span>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== TIENDA ONLINE ===================== #}
+            {% if 'tienda_online' in modulos_activos_codigos %}{% if request|puede:'tienda.panel' %}
+            <a href="{% url 'tienda:resumen' %}" class="nav-link {% if seccion_activa == 'tienda_online' %}erp-submenu-parent-active active{% endif %}" {% if seccion_activa == 'tienda_online' %}aria-current="page"{% endif %}>
+                <i class="bi bi-shop-window"></i> <span class="erp-nav-text">Tienda Online</span>
+            </a>
+            {% endif %}{% endif %}
+
+            {% endif %}{# fin: menú comercial oculto en modo municipal #}
+
+            {# ===================== COMPRAS ===================== #}
+            {% if request|puede:'compras.ver' or request|puede:'compras.recepciones_ver' %}{% if 'compras' in modulos_activos_codigos %}
+            <a href="#submenuCompras" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'compras' %}true{% else %}false{% endif %}"
+               aria-controls="submenuCompras"
+               class="nav-link {% if seccion_activa == 'compras' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-cart-plus"></i> <span class="erp-nav-text">Gestión de Compras</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'compras' %}show{% endif %}" id="submenuCompras">
+                <nav class="nav flex-column">
+                    {% if request|puede:'compras.ver' %}
+                    <a href="{% url 'purchases:purchase_create' %}" class="nav-link">
+                        <i class="bi bi-cart-plus"></i> <span class="erp-nav-text">Nueva compra</span>
+                    </a>
+                    <a href="{% url 'purchases:purchase_list' %}" class="nav-link">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial de compras</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'compras.ordenes_ver' %}
+                    <a href="{% url 'purchases:orden_list' %}" class="nav-link">
+                        <i class="bi bi-file-earmark-text"></i> <span class="erp-nav-text">Órdenes de compra</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'compras.recepciones_ver' %}
+                    <a href="{% url 'purchases:recepcion_list' %}" class="nav-link">
+                        <i class="bi bi-box-seam"></i> <span class="erp-nav-text">Recepción de mercancía</span>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== CLIENTES ===================== #}
+            {% if 'clientes' in modulos_activos_codigos and request|puede:'clientes.ver' %}
+            <a href="{% url 'clients:client_list' %}" class="nav-link {% if seccion_activa == 'clientes' %}active{% endif %}">
+                <i class="bi bi-people"></i> <span class="erp-nav-text">Clientes</span>
+            </a>
+            {% endif %}
+
+            {# ===================== PROVEEDORES ===================== #}
+            {% if request|puede:'proveedores.ver' %}{% if 'proveedores' in modulos_activos_codigos %}
+            <a href="{% url 'providers:provider_list' %}" class="nav-link {% if seccion_activa == 'proveedores' %}active{% endif %}">
+                <i class="bi bi-truck"></i> <span class="erp-nav-text">Proveedores</span>
+            </a>
+            {% endif %}{% endif %}
+
+            {# ===================== CRÉDITOS ===================== #}
+            {% if user.es_admin or user.role == 'vendedor' %}{% if 'creditos' in modulos_activos_codigos %}
+            <a href="#submenuCreditos" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'creditos' %}true{% else %}false{% endif %}"
+               aria-controls="submenuCreditos"
+               class="nav-link {% if seccion_activa == 'creditos' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-credit-card"></i> <span class="erp-nav-text">Créditos</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'creditos' %}show{% endif %}" id="submenuCreditos">
+                <nav class="nav flex-column">
+                    {% if request|puede:'creditos.ver' %}
+                    <a href="{% url 'creditos:credito_list' %}" class="nav-link {% if request.resolver_match.url_name == 'credito_list' or request.resolver_match.url_name == 'credito_detail' %}active{% endif %}">
+                        <i class="bi bi-credit-card"></i> <span class="erp-nav-text">Créditos activos</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'creditos.registrar' %}
+                    <a href="{% url 'creditos:credito_registrar' %}" class="nav-link {% if request.resolver_match.url_name == 'credito_registrar' or request.resolver_match.url_name == 'credito_plan' %}active{% endif %}">
+                        <i class="bi bi-plus-circle"></i> <span class="erp-nav-text">Registrar crédito</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'creditos.ver' %}
+                    <a href="{% url 'creditos:cuota_list' %}" class="nav-link {% if request.resolver_match.url_name == 'cuota_list' %}active{% endif %}">
+                        <i class="bi bi-list-ol"></i> <span class="erp-nav-text">Cuotas</span>
+                    </a>
+                    <a href="{% url 'creditos:pago_list' %}" class="nav-link {% if request.resolver_match.url_name == 'pago_list' %}active{% endif %}">
+                        <i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Pagos</span>
+                    </a>
+                    <a href="{% url 'creditos:mora_list' %}" class="nav-link {% if request.resolver_match.url_name == 'mora_list' %}active{% endif %}">
+                        <i class="bi bi-exclamation-triangle"></i> <span class="erp-nav-text">Mora</span>
+                    </a>
+                    <a href="{% url 'creditos:historial_list' %}" class="nav-link {% if request.resolver_match.url_name == 'historial_list' %}active{% endif %}">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'creditos.reportes' %}
+                    <a href="{% url 'creditos:cartera' %}" class="nav-link {% if request.resolver_match.url_name == 'cartera' %}active{% endif %}">
+                        <i class="bi bi-graph-up"></i> <span class="erp-nav-text">Reporte de cartera</span>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== CAJA ===================== #}
+            {% if request|puede_alguno:'caja.abrir,caja.ver' %}{% if 'caja' in modulos_activos_codigos %}
+            <a href="#submenuCaja" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'caja' %}true{% else %}false{% endif %}"
+               aria-controls="submenuCaja"
+               class="nav-link d-flex justify-content-between align-items-center {% if seccion_activa == 'caja' %}erp-submenu-parent-active{% endif %}">
+                <span class="erp-nav-label"><i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Caja</span></span>
+                <span class="d-flex align-items-center gap-1">
+
+                    <i class="bi bi-chevron-down erp-submenu-caret"></i>
+                </span>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'caja' %}show{% endif %}" id="submenuCaja">
+                <nav class="nav flex-column">
+                    <a href="#" id="navCaja" data-caja-trigger class="nav-link"
+                       data-estado-url="{% url 'cashregister:cash_status' %}" data-abrir-url="{% url 'cashregister:cash_open' %}">
+                        <i class="bi bi-unlock"></i> <span class="erp-nav-text">Apertura</span>
+                    </a>
+                    {% if sesion_caja_activa %}
+                    <a href="{% url 'cashregister:session_detail' sesion_caja_activa.pk %}" class="nav-link">
+                        <i class="bi bi-lock"></i> <span class="erp-nav-text">Cierre</span>
+                    </a>
+                    <a href="{% url 'cashregister:movement_list' sesion_caja_activa.pk %}" class="nav-link">
+                        <i class="bi bi-arrow-left-right"></i> <span class="erp-nav-text">Movimientos</span>
+                    </a>
+                    {% else %}
+                    <span class="nav-link erp-disabled">
+                        <i class="bi bi-lock"></i> <span class="erp-nav-text">Cierre</span>
+                    </span>
+                    <span class="nav-link erp-disabled">
+                        <i class="bi bi-arrow-left-right"></i> <span class="erp-nav-text">Movimientos</span>
+                    </span>
+                    {% endif %}
+                    <a href="{% url 'core:en_desarrollo' 'arqueos' %}" class="nav-link">
+                        <i class="bi bi-calculator"></i> <span class="erp-nav-text">Arqueos</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== INGRESOS ===================== #}
+            {% if request|puede:'ingresos.ver' %}{% if 'ingresos' in modulos_activos_codigos %}
+            <a href="#submenuIngresos" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'ingresos' %}true{% else %}false{% endif %}"
+               aria-controls="submenuIngresos"
+               class="nav-link {% if seccion_activa == 'ingresos' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-box-arrow-in-down"></i> <span class="erp-nav-text">Ingresos</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'ingresos' %}show{% endif %}" id="submenuIngresos">
+                <nav class="nav flex-column">
+                    {% if request|puede:'ingresos.crear' %}
+                    <a href="{% url 'ingresos_egresos:ingreso_create' %}" class="nav-link">
+                        <i class="bi bi-plus-circle"></i> <span class="erp-nav-text">Registrar ingreso</span>
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'ingresos_egresos:ingreso_list' %}" class="nav-link">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial de ingresos</span>
+                    </a>
+                    <a href="{% url 'ingresos_egresos:estado_cuenta_index' %}" class="nav-link">
+                        <i class="bi bi-person-lines-fill"></i> <span class="erp-nav-text">Estado de cuenta</span>
+                    </a>
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== EGRESOS ===================== #}
+            {% if request|puede:'egresos.ver' %}{% if 'egresos' in modulos_activos_codigos %}
+            <a href="#submenuEgresos" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'egresos' %}true{% else %}false{% endif %}"
+               aria-controls="submenuEgresos"
+               class="nav-link {% if seccion_activa == 'egresos' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-box-arrow-up"></i> <span class="erp-nav-text">Egresos</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'egresos' %}show{% endif %}" id="submenuEgresos">
+                <nav class="nav flex-column">
+                    {% if request|puede:'egresos.crear' %}
+                    <a href="{% url 'ingresos_egresos:gasto_create' %}" class="nav-link">
+                        <i class="bi bi-plus-circle"></i> <span class="erp-nav-text">Nuevo gasto</span>
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'ingresos_egresos:gasto_list' %}" class="nav-link">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial de gastos</span>
+                    </a>
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== SERVICIO TÉCNICO ===================== #}
+            {% if request|puede:'servicio.ver' %}{% if 'reparaciones' in modulos_activos_codigos %}
+            <a href="#submenuServicio" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'servicio' %}true{% else %}false{% endif %}"
+               aria-controls="submenuServicio"
+               class="nav-link {% if seccion_activa == 'servicio' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-tools"></i> <span class="erp-nav-text">Servicio Técnico</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'servicio' %}show{% endif %}" id="submenuServicio">
+                <nav class="nav flex-column">
+                    <a href="{% url 'repairs:order_list' %}" class="nav-link">
+                        <i class="bi bi-clipboard-data"></i> <span class="erp-nav-text">Órdenes</span>
+                    </a>
+                    <a href="{% url 'repairs:equipo_list' %}" class="nav-link">
+                        <i class="bi bi-phone"></i> <span class="erp-nav-text">Equipos</span>
+                    </a>
+                    <a href="{% url 'repairs:garantia_list' %}" class="nav-link">
+                        <i class="bi bi-shield-check"></i> <span class="erp-nav-text">Garantías</span>
+                    </a>
+                    <a href="{% url 'repairs:historial_list' %}" class="nav-link">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial</span>
+                    </a>
+                </nav>
+            </div>
+            {% endif %}{% endif %}
+
+            {# ===================== CONTABILIDAD ===================== #}
+            {% if request|puede:'contabilidad.ver' %}{% if 'contabilidad' in modulos_activos_codigos %}
+            <a href="{% url 'security:gate' 'contabilidad' %}?next={% url 'accounting:dashboard' %}" class="nav-link {% if seccion_activa == 'contabilidad' %}active{% endif %}">
+                <i class="bi bi-calculator"></i> <span class="erp-nav-text">Contabilidad</span>
+            </a>
+            {% endif %}{% endif %}
+
+            {# ===================== NÓMINA ELECTRÓNICA (Próximamente) ===================== #}
+            {% if 'nomina' in modulos_activos_codigos %}
+            <a href="{% url 'nomina:dashboard' %}" class="nav-link {% if seccion_activa == 'nomina' %}active{% endif %}">
+                <i class="bi bi-people-fill"></i> <span class="erp-nav-text">Nómina electrónica</span>
+                <span class="erp-badge-soon">Próximamente</span>
+            </a>
+            {% endif %}{% endif %}
+
+            {# ===================== USUARIOS / REPORTES ===================== #}
+            {% if request|puede:'reportes.ver' %}{% if 'reportes' in modulos_activos_codigos %}
+            <a href="{% url 'reports:index' %}" class="nav-link {% if seccion_activa == 'reportes' %}active{% endif %}">
+                <i class="bi bi-graph-up"></i> <span class="erp-nav-text">Reportes</span>
+            </a>
+            {% endif %}{% endif %}
+            {% if request|puede:'usuarios.ver' %}
+            <a href="{% url 'accounts:user_list' %}" class="nav-link {% if seccion_activa == 'configuracion' %}active{% endif %}">
+                <i class="bi bi-gear"></i> <span class="erp-nav-text">Usuarios</span>
+            </a>
+            {% endif %}
+
+            {# ===================== SEGURIDAD ===================== #}
+            {% if es_dueno_actual or request|puede:'seguridad.gestionar' %}
+            <a href="#submenuSeguridad" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'seguridad' %}true{% else %}false{% endif %}"
+               aria-controls="submenuSeguridad"
+               class="nav-link {% if seccion_activa == 'seguridad' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-shield-lock"></i> <span class="erp-nav-text">Seguridad</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'seguridad' %}show{% endif %}" id="submenuSeguridad">
+                <nav class="nav flex-column">
+                    {% if es_dueno_actual %}
+                    <a href="{% url 'security:roles' %}" class="nav-link {% if request.resolver_match.view_name == 'security:roles' %}active{% endif %}">
+                        <i class="bi bi-person-lock"></i> <span class="erp-nav-text">Roles y privilegios</span>
+                    </a>
+                    {% endif %}
+                    {% if request|puede:'seguridad.gestionar' %}
+                    <a href="{% url 'security:config' %}" class="nav-link">
+                        <i class="bi bi-sliders"></i> <span class="erp-nav-text">Configuración de seguridad</span>
+                    </a>
+                    <a href="{% url 'security:historial' %}" class="nav-link">
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial de accesos</span>
+                    </a>
+                    <a href="{% url 'security:tokens_emitidos' %}" class="nav-link">
+                        <i class="bi bi-key"></i> <span class="erp-nav-text">Tokens emitidos</span>
+                    </a>
+                    <a href="{% url 'security:auditoria' %}" class="nav-link">
+                        <i class="bi bi-journal-text"></i> <span class="erp-nav-text">Auditoría</span>
+                    </a>
+                    {% endif %}
+                </nav>
+            </div>
+            {% endif %}
+
+            {# ===================== CONFIGURACIÓN (Centro de Configuración) ===================== #}
+            {% if request|puede_alguno:'configuracion.empresa,configuracion.sucursales,configuracion.metodos_pago' %}
+            <a href="#submenuConfiguracion" data-bs-toggle="collapse" role="button"
+               aria-expanded="{% if seccion_activa == 'configuracion_empresa' %}true{% else %}false{% endif %}"
+               aria-controls="submenuConfiguracion"
+               class="nav-link {% if seccion_activa == 'configuracion_empresa' %}erp-submenu-parent-active{% endif %}">
+                <i class="bi bi-building-gear"></i> <span class="erp-nav-text">Configuración</span>
+                <i class="bi bi-chevron-down erp-submenu-caret"></i>
+            </a>
+            <div class="collapse erp-submenu {% if seccion_activa == 'configuracion_empresa' %}show{% endif %}" id="submenuConfiguracion">
+                <nav class="nav flex-column">
+                    <a href="{% url 'company:config' %}?tab=empresa" class="nav-link">
+                        <i class="bi bi-building"></i> <span class="erp-nav-text">Empresa</span>
+                    </a>
+                    <a href="{% url 'company:config' %}?tab=facturacion" class="nav-link">
+                        <i class="bi bi-receipt"></i> <span class="erp-nav-text">Facturación</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-inventario' %}" class="nav-link">
+                        <i class="bi bi-box-seam"></i> <span class="erp-nav-text">Inventario</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-compras' %}" class="nav-link">
+                        <i class="bi bi-cart-plus"></i> <span class="erp-nav-text">Compras</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-caja' %}" class="nav-link">
+                        <i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Caja</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'accounts:user_list' %}" class="nav-link">
+                        <i class="bi bi-people"></i> <span class="erp-nav-text">Usuarios</span>
+                    </a>
+                    <a href="{% url 'company:config' %}?tab=impresion" class="nav-link">
+                        <i class="bi bi-printer"></i> <span class="erp-nav-text">Impresión</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-integraciones' %}" class="nav-link">
+                        <i class="bi bi-plug"></i> <span class="erp-nav-text">Integraciones</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'company:config' %}?tab=correo" class="nav-link">
+                        <i class="bi bi-envelope"></i> <span class="erp-nav-text">Correo</span>
+                    </a>
+                    <a href="{% url 'company:config' %}?tab=whatsapp" class="nav-link">
+                        <i class="bi bi-whatsapp"></i> <span class="erp-nav-text">WhatsApp</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-api' %}" class="nav-link">
+                        <i class="bi bi-code-slash"></i> <span class="erp-nav-text">API</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'company:sucursales' %}" class="nav-link">
+                        <i class="bi bi-diagram-3"></i> <span class="erp-nav-text">Sucursales</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-licencia' %}" class="nav-link">
+                        <i class="bi bi-patch-check"></i> <span class="erp-nav-text">Licencia</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-plan' %}" class="nav-link">
+                        <i class="bi bi-card-checklist"></i> <span class="erp-nav-text">Plan contratado</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-seguridad' %}" class="nav-link">
+                        <i class="bi bi-shield-lock"></i> <span class="erp-nav-text">Seguridad</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-respaldos' %}" class="nav-link">
+                        <i class="bi bi-cloud-arrow-up"></i> <span class="erp-nav-text">Respaldos</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                    <a href="{% url 'core:en_desarrollo' 'config-variables' %}" class="nav-link">
+                        <i class="bi bi-sliders"></i> <span class="erp-nav-text">Variables del sistema</span>
+                        <span class="erp-badge-soon">Próximamente</span>
+                    </a>
+                </nav>
+            </div>
+            {% endif %}
+        </nav>
+        <div class="sidebar-footer">
+            {# Usuario actual: mismos datos y enlaces que el menú de usuario del navbar. #}
+            <div class="sidebar-user">
+                <span class="sidebar-user-avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|slice:":2" }}</span>
+                <span class="sidebar-user-info">
+                    <span class="sidebar-user-name">{{ user.get_full_name|default:user.username }}</span>
+                    <span class="sidebar-user-role">{{ user.rol_visible }}</span>
+                </span>
+            </div>
+            <div class="sidebar-user-actions">
+                <a href="{% url 'accounts:dispositivos_confiables' %}" title="Dispositivos confiables"><i class="bi bi-laptop"></i> Perfil</a>
+                <a href="{% url 'accounts:logout' %}" class="sidebar-logout" title="Cerrar sesión"><i class="bi bi-box-arrow-right"></i> Salir</a>
+            </div>
+            <i class="bi bi-c-circle"></i> 2026 {{ erp_nombre }}
+            <br>
+            <span class="text-muted">Versión {{ erp_version }}</span>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Modal: Abrir Caja -->
+    <div class="modal fade" id="modalAbrirCaja" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-cash-coin"></i> Abrir Caja</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form id="formAbrirCaja">
+                    <div class="modal-body">
+                        <div id="alertaAbrirCaja" class="alert alert-danger d-none" role="alert"></div>
+                        {% include 'cashregister/_denominations_imagenes.html' with prefijo='apertura' titulo_total='TOTAL EFECTIVO DE APERTURA' %}
+                        <div class="invalid-feedback" id="errorSaldoInicial"></div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="id_observaciones_caja">Observaciones</label>
+                            <textarea class="form-control" id="id_observaciones_caja" name="observaciones" rows="2" placeholder="Opcional"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" id="btnGuardarCaja">
+                            <i class="bi bi-unlock"></i> Abrir Caja
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ya existe una caja abierta -->
+    <div class="modal fade" id="modalCajaYaAbierta" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-info-circle text-primary"></i> Ya tienes una caja abierta</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">Ya existe una sesión de caja activa:</p>
+                    <ul class="list-unstyled small text-muted mb-0" id="detalleCajaYaAbierta">
+                        <!-- se completa por JS -->
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <a href="#" id="btnVerCajaAbierta" class="btn btn-primary">Ver Caja Abierta</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ayuda / Formulario de contacto (base para futuro bot de respuesta) -->
+    <div class="modal fade" id="modalAyudaContacto" tabindex="-1" aria-labelledby="modalAyudaContactoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalAyudaContactoLabel">
+                        <i class="bi bi-question-circle text-primary"></i> Ayuda y contacto
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form id="formAyudaContacto" action="#" method="post">
+                    {% csrf_token %}
+                    <div class="modal-body">
+                        <p class="text-muted small mb-3">
+                            Cuéntanos en qué podemos ayudarte. Pronto este canal incluirá un asistente automático de respuesta.
+                        </p>
+                        <div class="mb-3">
+                            <label for="ayudaNombre" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="ayudaNombre" name="nombre"
+                                   value="{{ user.get_full_name|default:user.username }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="ayudaEmail" class="form-label">Correo</label>
+                            <input type="email" class="form-control" id="ayudaEmail" name="email"
+                                   value="{{ user.email|default:'' }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="ayudaAsunto" class="form-label">Asunto</label>
+                            <input type="text" class="form-control" id="ayudaAsunto" name="asunto"
+                                   placeholder="Ej. Duda sobre caja, facturación..." required>
+                        </div>
+                        <div class="mb-0">
+                            <label for="ayudaMensaje" class="form-label">Mensaje</label>
+                            <textarea class="form-control" id="ayudaMensaje" name="mensaje" rows="4"
+                                      placeholder="Describe tu consulta..." required></textarea>
+                        </div>
+                        <div id="ayudaContactoAlerta" class="alert alert-success d-none mt-3 mb-0" role="status"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-primary" id="btnEnviarAyuda">
+                            <i class="bi bi-send"></i> Enviar consulta
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ CONTENIDO ============ -->
+    <div class="erp-content">
+
+        <!-- Navbar superior -->
+        <nav class="erp-navbar d-flex align-items-center justify-content-between">
+            {% if request.modo_soporte %}
+            <div class="w-100 bg-warning-subtle text-warning-emphasis small py-1 px-3 d-flex align-items-center justify-content-between position-absolute top-0 start-0" style="z-index: 1050;">
+                <span><i class="bi bi-life-preserver"></i> Modo soporte en {{ request.empresa.nombre_comercial }} — no eres un usuario de esta empresa.</span>
+                <form method="post" action="{% url 'platform_admin:soporte_salir' %}" class="mb-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-warning py-0">Salir del modo soporte</button>
+                </form>
+            </div>
+            {% endif %}
+            <div class="d-flex align-items-center erp-navbar-toggle-group">
+                <button class="btn btn-light sidebar-toggle" id="sidebarToggle">
+                    <i class="bi bi-list"></i>
+                </button>
+                <h5 class="mb-0 fw-semibold">{% block page_title %}{% endblock %}</h5>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+
+            <button type="button" class="btn btn-light erp-theme-toggle" id="erpThemeToggle"
+                    title="Cambiar a modo oscuro" aria-label="Cambiar a modo oscuro">
+                <i class="bi bi-moon-stars"></i>
+            </button>
+            {% if seccion_activa == 'contabilidad' %}
+                <form method="post" action="{% url 'security:cerrar_modulo' 'contabilidad' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
+                        <i class="bi bi-box-arrow-left"></i>
+                        <span class="d-none d-sm-inline">Cerrar módulo de Contabilidad</span>
+                    </button>
+                </form>
+            {% endif %}
+            <div class="dropdown">
+
+                <button class="btn btn-light d-flex align-items-center gap-2 dropdown-toggle"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-person-circle fs-5"></i>
+                    <span class="text-start d-none d-sm-block">
+                        <span class="d-block fw-semibold lh-1">{{ user.get_full_name|default:user.username }}</span>
+                        <small class="text-muted">{{ user.rol_visible }}</small>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" style="min-width: 240px;">
+                    <li><span class="dropdown-item-text text-muted small">{{ user.email|default:"Sin correo" }}</span></li>
+                    <li><hr class="dropdown-divider"></li>
+
+                    {# ---- Caja ---- #}
+                    {% if request|puede_alguno:'caja.abrir,caja.ver' %}{% if 'caja' in modulos_activos_codigos %}
+                    <li>
+                        <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-caja-trigger
+                                {% if seccion_activa == 'ventas' %}data-recargar-al-exito="true"{% endif %}
+                                data-estado-url="{% url 'cashregister:cash_status' %}" data-abrir-url="{% url 'cashregister:cash_open' %}"
+                                title="{% if sesion_caja_activa %}Caja abierta{% else %}Caja cerrada{% endif %}">
+                            <i class="bi bi-cash-coin {% if sesion_caja_activa %}text-success{% else %}text-muted{% endif %}"></i>
+                            <span>Caja</span>
+                            <span id="cajaEstadoBadge" class="badge ms-auto {% if sesion_caja_activa %}bg-success{% else %}bg-secondary{% endif %}"
+                                  style="font-size: 0.65rem;">{% if sesion_caja_activa %}Abierta{% else %}Cerrada{% endif %}</span>
+                        </button>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    {% endif %}{% endif %}
+
+
+                    {# ---- Sucursales abiertas / accesibles ---- #}
+                    {% if user.empresas_accesibles.count %}
+                    <li><span class="dropdown-item-text text-muted small">Sucursales</span></li>
+                    {% for empresa_disponible in user.empresas_accesibles %}
+                    <li>
+                        <form method="post" action="{% url 'tenants:cambiar_empresa_activa' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="empresa_id" value="{{ empresa_disponible.pk }}">
+                            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if request.empresa and empresa_disponible.pk == request.empresa.pk %}active{% endif %}">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-building"></i>
+                                    {{ empresa_disponible.nombre_comercial }}
+                                </span>
+                                {% if request.empresa and empresa_disponible.pk == request.empresa.pk %}
+                                <i class="bi bi-check-lg text-success"></i>
+                                {% endif %}
+                            </button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                    <li><hr class="dropdown-divider"></li>
+                    {% elif request|puede_alguno:'configuracion.sucursales' %}
+                    <li>
+                        <a class="dropdown-item" href="{% url 'company:sucursales' %}">
+                            <i class="bi bi-diagram-3"></i> Sucursales
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    {% endif %}
+
+                    {# ---- Configuración ---- #}
+                    <li>
+                        <a class="dropdown-item" href="{% url 'company:config' %}?tab=empresa">
+                            <i class="bi bi-gear"></i> Configuración
+                        </a>
+                    </li>
+
+
+                    {# ---- Ayuda (abre modal de contacto) ---- #}
+                    <li>
+                        <button type="button" class="dropdown-item text-start" data-bs-toggle="modal" data-bs-target="#modalAyudaContacto">
+                            <i class="bi bi-question-circle"></i> Ayuda
+                        </button>
+                    </li>
+
+
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item text-danger" href="{% url 'accounts:logout' %}">
+                            <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            </div>
+        </nav>
+
+        <!-- Contenido principal -->
+        <main class="erp-main">
+            {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show erp-toast-source"
+                     role="alert" data-tag="{{ message.tags }}" data-message="{{ message }}">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if request.empresa and user.empresa and request.empresa.pk != user.empresa.pk and not request.modo_soporte %}
+            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 erp-banner-sucursal" role="status">
+                <span><i class="bi bi-diagram-3 me-1"></i>
+                    Estás viendo <strong>{{ request.empresa.nombre_comercial }}</strong>
+                    (no tu empresa principal).</span>
+                <form method="post" action="{% url 'tenants:cambiar_empresa_activa' %}" class="m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="empresa_id" value="{{ user.empresa.pk }}">
+                    <input type="hidden" name="next" value="{% url 'company:sucursales' %}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-arrow-return-left"></i> Volver a {{ user.empresa.nombre_comercial }}
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- ============ BOTÓN FLOTANTE DE AYUDA POR WHATSAPP ============ -->
+    <a href="https://wa.me/573024971675?text=Hola%2C%20necesito%20ayuda%20con%20GLT%20ERP%20Cloud"
+       target="_blank" rel="noopener" class="erp-whatsapp-flotante" title="Solicitar ayuda por WhatsApp">
+        <i class="bi bi-whatsapp"></i>
+        <span class="erp-whatsapp-texto">Solicitar ayuda</span>
+    </a>
+    <script>
+        // Toggle del sidebar en pantallas pequeñas
+        const toggle = document.getElementById('sidebarToggle');
+        const sidebar = document.getElementById('erpSidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        if (toggle) {
+            toggle.addEventListener('click', () => {
+                sidebar.classList.toggle('show');
+                backdrop.classList.toggle('show');
+            });
+        }
+        if (backdrop) {
+            backdrop.addEventListener('click', () => {
+                sidebar.classList.remove('show');
+                backdrop.classList.remove('show');
+            });
+        }
+
+        // Formulario de ayuda / contacto (placeholder hasta conectar el bot de respuesta)
+        const formAyuda = document.getElementById('formAyudaContacto');
+        if (formAyuda) {
+            formAyuda.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const alerta = document.getElementById('ayudaContactoAlerta');
+                if (alerta) {
+                    alerta.classList.remove('d-none', 'alert-danger');
+                    alerta.classList.add('alert-success');
+                    alerta.textContent = 'Gracias. Recibimos tu consulta. Pronto un asistente te responderá aquí.';
+                }
+                const btn = document.getElementById('btnEnviarAyuda');
+                if (btn) {
+                    btn.disabled = true;
+                }
+            });
+        }
+    </script>
+
+    <script src="{% static 'js/loading.js' %}"></script>
+    <script src="{% static 'js/cash_denominations.js' %}"></script>
+    <script src="{% static 'js/cash_register.js' %}"></script>
+    <script src="{% static 'js/toasts.js' %}"></script>
+    <script src="{% static 'js/sidebar.js' %}"></script>
+    <script src="{% static 'js/theme.js' %}"></script>
+    {% include 'platform_admin/_mensaje_popup.html' %}
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

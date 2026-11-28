@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load core_extras %}
+{% block page_title %}Revisión de depreciación mensual{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-outline-secondary" href="{% url 'activos:listado' %}">Volver a activos</a>
+    <form method="post">{% csrf_token %}<button class="btn erp-btn-accent" name="accion" value="preparar">Preparar próximos cortes pendientes</button></form>
+</div>
+<form class="erp-card p-3" method="post">
+    {% csrf_token %}
+    <div class="table-responsive"><table class="table">
+    <thead><tr><th>Aprobar</th><th>Activo</th><th>Mes de corte</th><th>Importe</th></tr></thead>
+    <tbody>
+    {% for d in propuestas %}
+        <tr><td><input type="checkbox" class="form-check-input" name="propuesta" value="{{ d.pk }}" aria-label="Aprobar {{ d.activo.codigo }}"></td>
+            <td><a href="{% url 'activos:detalle' d.activo_id %}">{{ d.activo }}</a></td><td>{{ d.fecha|date:"m/Y" }}</td><td>$ {{ d.importe|importe_cop }}</td></tr>
+    {% empty %}<tr><td colspan="4">No hay propuestas pendientes.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if propuestas %}<button class="btn erp-btn-accent" name="accion" value="aprobar">Aprobar y contabilizar seleccionadas</button>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Cambios de la venta {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Historial de la venta {{ venta.numero }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver a la venta</a>
+    <span class="text-muted small">Registro de solo lectura: ninguna entrada se puede editar ni borrar.</span>
+</div>
+{% if venta.estado == 'anulada' %}
+<div class="alert alert-danger py-2"><i class="bi bi-x-circle"></i> Venta <strong>anulada</strong>
+    {% if venta.fecha_anulacion %}el {{ venta.fecha_anulacion|date:"d/m/Y H:i" }}{% endif %}{% if venta.anulada_por %} por {{ venta.anulada_por }}{% endif %}.
+    {% if venta.motivo_anulacion %}Motivo: {{ venta.motivo_anulacion }}{% endif %}</div>
+{% endif %}
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Acción</th><th>Usuario</th><th>Motivo</th><th>Antes</th><th>Después</th></tr></thead>
+    <tbody>
+    {% for r in registros %}
+        <tr>
+            <td class="small text-nowrap">{{ r.fecha|date:"d/m/Y H:i" }}</td>
+            <td><span class="badge text-bg-light border">{{ r.get_accion_display }}</span>{% if r.referencia %}<div class="small text-muted">{{ r.referencia }}</div>{% endif %}</td>
+            <td class="small">{{ r.usuario|default:"—" }}</td>
+            <td class="small">{{ r.motivo|default:"—" }}</td>
+            <td class="small text-muted">{% for k, v in r.anterior.items %}<div>{{ k }}: {{ v }}</div>{% endfor %}</td>
+            <td class="small">{% for k, v in r.nuevo.items %}<div>{{ k }}: {{ v }}</div>{% endfor %}</td>
+        </tr>
+    {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Esta venta no tiene modificaciones registradas.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+{% endblock %}

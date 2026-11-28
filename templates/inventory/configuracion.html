@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}Configuración de inventario · GLT Cloud{% endblock %}
+{% block page_title %}Configuración de inventario{% endblock %}
+{% block content %}
+<section class="mb-4" aria-labelledby="resumen-inventario">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h1 class="h4 mb-1" id="resumen-inventario">Resumen de inventario</h1>
+            <p class="text-muted mb-0">{{ empresa.nombre_comercial }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if request|puede:'inventario.ver' %}
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory:product_list' %}">Ver productos</a>
+            {% endif %}
+            {% if request|puede:'inventario.kardex_ver' %}
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory:kardex' %}">Ver Kardex</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
+        <div class="col"><div class="erp-card h-100 p-3">
+            <h2 class="h6 text-muted">Valor del inventario</h2>
+            <p class="h4 text-break mb-2">{{ moneda }} {{ resumen.valor|floatformat:"2g" }}</p>
+            <small class="text-muted">Existencias × costo promedio</small>
+        </div></div>
+        <div class="col"><div class="erp-card h-100 p-3">
+            <h2 class="h6 text-muted">Productos activos</h2>
+            <p class="h4 mb-2">{{ resumen.productos|floatformat:"0g" }}</p>
+            <small class="text-muted">Referencias activas en esta empresa</small>
+        </div></div>
+        <div class="col"><div class="erp-card h-100 p-3">
+            <h2 class="h6 text-muted">Unidades en existencia</h2>
+            <p class="h4 mb-2">{{ resumen.unidades|floatformat:"0g" }}</p>
+            <small class="text-muted">Total de unidades en inventario</small>
+        </div></div>
+        <div class="col"><div class="erp-card h-100 p-3">
+            <h2 class="h6 text-muted">Productos en mínimo o menos</h2>
+            <p class="h4 mb-2">{{ resumen.stock_bajo|floatformat:"0g" }}</p>
+            {% if request|puede:'inventario.ver' %}
+            <a class="small" href="{% url 'inventory:product_list' %}?stock_bajo=1">Ver stock bajo</a>
+            {% endif %}
+        </div></div>
+    </div>
+    {% if resumen.sin_costo %}
+    <p class="alert alert-warning py-2 mt-3 mb-0">{{ resumen.sin_costo }} referencia{{ resumen.sin_costo|pluralize }} con existencias y costo promedio en cero. Revisa el Kardex para completar la valoración.</p>
+    {% endif %}
+</section>
+<section class="erp-card p-3 p-md-4">
+    <h2 class="h4">Consecutivos de inventario</h2>
+    <p class="text-muted">Define el número del próximo ajuste o traslado entre bodegas de la empresa activa. Los documentos ya emitidos conservan su numeración.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="row g-3 mb-3">
+            {% for field in form %}
+            <div class="col-md-6">
+                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                {{ field }}
+                <div class="form-text">{{ field.help_text }}</div>
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <button class="btn btn-primary" type="submit">Guardar consecutivos</button>
+    </form>
+</section>
+{% endblock %}

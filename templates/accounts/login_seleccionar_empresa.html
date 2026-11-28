@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Selecciona tu empresa - GLT Cloud ERP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{% static 'css/design-system.css' %}" rel="stylesheet">
+    <link href="{% static 'css/components.css' %}?v=modal-transparente" rel="stylesheet">
+</head>
+<body style="background-color: #F6F8FA;">
+    <div class="d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+        <div class="card shadow-sm border-0" style="max-width: 480px; width: 100%; border-radius: 1.25rem;">
+            <div class="card-body p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <i class="bi bi-building" style="font-size: 2.25rem; color: var(--erp-brand-accent, #0FB9B1);"></i>
+                    <h4 class="fw-bold mt-3 mb-1">Selecciona tu empresa</h4>
+                    <p class="text-muted small mb-0">Tu usuario tiene acceso a varias empresas. Elige con cuál quieres trabajar.</p>
+                </div>
+
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} py-2 small">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2">
+                        {% for empresa in empresas %}
+                        <button type="submit" name="empresa_id" value="{{ empresa.pk }}"
+                                class="btn btn-outline-secondary text-start d-flex align-items-center justify-content-between py-3">
+                            <span>
+                                <i class="bi bi-building me-2"></i>
+                                {{ empresa.nombre_comercial }}
+                            </span>
+                            <i class="bi bi-arrow-right"></i>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </form>
+
+                <div class="text-center mt-4">
+                    <a href="{% url 'accounts:logout' %}" class="text-muted small text-decoration-none">
+                        <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

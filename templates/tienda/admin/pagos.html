@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Pagos en línea - GLT Cloud{% endblock %}
+{% block page_title %}Pagos en línea{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<div class="row g-3">
+<div class="col-lg-7">
+    <div class="card"><div class="card-body p-4">
+        <h2 class="h5">Cobrar con Wompi</h2>
+        <p class="text-muted small">Tus clientes pagan en la página segura de Wompi (tarjetas, PSE, Nequi, Bancolombia…). El dinero llega a tu cuenta de Wompi; los datos de pago no pasan por este sistema. Crea tu cuenta en <strong>comercios.wompi.co</strong> y copia aquí tus llaves (Desarrolladores → Llaves del API).</p>
+        {% if secretos_ilegibles %}<div class="alert alert-warning small">Las llaves guardadas ya no se pueden leer (cambió la clave de cifrado del servidor). Vuelve a ingresar los dos secretos.</div>{% endif %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="form-check form-switch mb-3">{{ form.pago_en_linea }}<label class="form-check-label fw-semibold" for="{{ form.pago_en_linea.id_for_label }}">Cobrar en línea en mi tienda</label>
+                <div class="form-text">Se activa solo si las llaves están completas y correctas.</div></div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ form.wompi_llave_publica.id_for_label }}">Llave pública</label>
+                {{ form.wompi_llave_publica }}
+                {% for e in form.wompi_llave_publica.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                {% if ambiente %}<div class="form-text">Ambiente detectado: <span class="badge {% if ambiente == 'produccion' %}text-bg-success{% else %}text-bg-warning{% endif %}">{% if ambiente == 'produccion' %}Producción (cobra dinero real){% else %}Pruebas (no cobra dinero real){% endif %}</span></div>{% endif %}
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.secreto_integridad.id_for_label }}">Secreto de integridad</label>
+                    {{ form.secreto_integridad }}
+                    {% for e in form.secreto_integridad.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    <div class="form-text">{% if tiene_integridad %}<i class="bi bi-lock-fill text-success"></i> Guardado cifrado. Déjalo vacío para conservarlo.{% else %}Empieza por test_integrity_ o prod_integrity_.{% endif %}</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.secreto_eventos.id_for_label }}">Secreto de eventos</label>
+                    {{ form.secreto_eventos }}
+                    {% for e in form.secreto_eventos.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    <div class="form-text">{% if tiene_eventos %}<i class="bi bi-lock-fill text-success"></i> Guardado cifrado. Déjalo vacío para conservarlo.{% else %}Empieza por test_events_ o prod_events_.{% endif %}</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.minutos_pago.id_for_label }}">Minutos para pagar</label>
+                    {{ form.minutos_pago }}
+                    {% for e in form.minutos_pago.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    <div class="form-text">Mientras tanto el stock queda reservado; si no paga, se libera.</div>
+                </div>
+                <div class="col-md-6 d-flex align-items-center">
+                    <div class="form-check form-switch">{{ form.pago_manual_permitido }}<label class="form-check-label" for="{{ form.pago_manual_permitido.id_for_label }}">Permitir también pago manual</label>
+                        <div class="form-text">Contra entrega / transferencia, según tus instrucciones.</div></div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar</button>
+            </div>
+        </form>
+        {% if config.wompi_llave_publica %}
+        <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="accion" value="probar">
+            <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-plug"></i> Probar conexión con Wompi</button>
+        </form>{% endif %}
+    </div></div>
+</div>
+<div class="col-lg-5">
+    <div class="card mb-3"><div class="card-body">
+        <h2 class="h6">Configura esto en tu panel de Wompi</h2>
+        <p class="small text-muted mb-1">En Desarrolladores → Seguimiento de transacciones → <strong>URL de eventos</strong>:</p>
+        <input class="form-control form-control-sm mb-2" readonly value="{{ url_eventos }}" aria-label="URL de eventos" onclick="this.select()">
+        {% if not es_https %}<div class="alert alert-warning small py-2 mb-2">Wompi exige una dirección <strong>https</strong> pública. En un servidor local no recibirás los eventos; el sistema igual confirma el pago cuando el cliente vuelve a la tienda.</div>{% endif %}
+        <ol class="small mb-0 ps-3">
+            <li class="{% if config.wompi_llave_publica %}text-success{% endif %}">Llave pública guardada</li>
+            <li class="{% if tiene_integridad %}text-success{% endif %}">Secreto de integridad guardado</li>
+            <li class="{% if tiene_eventos %}text-success{% endif %}">Secreto de eventos guardado</li>
+            <li class="{% if config.pago_en_linea_disponible %}text-success{% endif %}">Cobro en línea {% if config.pago_en_linea_disponible %}activo{% else %}sin activar{% endif %}</li>
+        </ol>
+    </div></div>
+    <div class="card"><div class="card-body">
+        <h2 class="h6">Últimos pagos</h2>
+        {% for p in pagos %}
+        <div class="d-flex justify-content-between small border-bottom py-1"><span><a href="{% url 'tienda:pedido_detalle' p.pedido.pk %}">{{ p.pedido.numero_display }}</a> · {{ p.get_estado_display }}</span><span>${{ p.monto|floatformat:0 }}</span></div>
+        {% empty %}<p class="small text-muted mb-0">Aún no hay intentos de pago.</p>{% endfor %}
+        {% if eventos %}<h2 class="h6 mt-3">Eventos recibidos de Wompi</h2>
+        {% for e in eventos %}<div class="small {% if not e.firma_valida %}text-danger{% endif %}">{{ e.fecha|date:"d/m H:i" }} · {{ e.estado_recibido|default:"—" }} · {{ e.resultado }}</div>{% endfor %}{% endif %}
+    </div></div>
+</div>
+</div>
+{% endblock %}

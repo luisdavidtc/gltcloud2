@@ -1,0 +1,57 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Historial de planes de {{ empresa.nombre_comercial }} - Superadmin{% endblock %}
+{% block page_title %}Historial de planes de {{ empresa.nombre_comercial }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <p class="text-muted mb-0">
+        Todas las suscripciones de esta empresa, de la más reciente a la más antigua.
+        Cambiar de plan nunca borra ni edita una fila anterior — cada cambio queda aquí.
+    </p>
+    <a href="{% url 'platform_admin:empresa_cambiar_plan' empresa.pk %}" class="btn btn-primary">
+        <i class="bi bi-arrow-repeat"></i> Asignar / cambiar plan
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Plan</th>
+                        <th>Estado</th>
+                        <th>Fecha de inicio</th>
+                        <th>Fecha de vencimiento</th>
+                        <th>Asignado por</th>
+                        <th>Registrada el</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for suscripcion in suscripciones %}
+                    <tr {% if forloop.first %}class="table-active"{% endif %}>
+                        <td>
+                            {{ suscripcion.plan }}
+                            {% if forloop.first %}<span class="badge bg-primary ms-1">Vigente</span>{% endif %}
+                        </td>
+                        <td><span class="badge badge-estado-{{ suscripcion.estado }}">{{ suscripcion.get_estado_display }}</span></td>
+                        <td>{{ suscripcion.fecha_inicio|date:"d/m/Y H:i" }}</td>
+                        <td>{{ suscripcion.fecha_fin|date:"d/m/Y H:i"|default:"Sin definir" }}</td>
+                        <td>{{ suscripcion.creada_por|default:"—" }}</td>
+                        <td>{{ suscripcion.fecha_creacion|date:"d/m/Y H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">Esta empresa todavía no tiene ningún plan asignado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="mt-3">
+    <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Volver a la ficha de la empresa
+    </a>
+</div>
+{% endblock %}

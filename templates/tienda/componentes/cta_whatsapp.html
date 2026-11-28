@@ -1,0 +1,9 @@
+{% if whatsapp_numero %}
+<section class="tv-cta" aria-labelledby="cta-t">
+    <div class="tv-cta__texto">
+        <h2 id="cta-t">¿Necesitas ayuda para elegir?</h2>
+        <p>Escríbenos por WhatsApp y te asesoramos con tu pedido.</p>
+    </div>
+    <a class="btn btn-claro btn-lg" href="https://wa.me/{{ whatsapp_numero }}" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i> Hablar con un asesor</a>
+</section>
+{% endif %}

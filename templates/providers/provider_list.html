@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Proveedores - GLT Cloud{% endblock %}
+{% block page_title %}Proveedores{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <form class="d-flex flex-wrap gap-2" method="get">
+        <input type="text" name="q" value="{{ busqueda }}" class="form-control"
+               style="max-width: 280px;" placeholder="Buscar por razón social, NIT, contacto...">
+        <select name="estado" class="form-select" style="max-width: 160px;">
+            <option value="">Todos los estados</option>
+            {% for valor, etiqueta in estados %}
+            <option value="{{ valor }}" {% if estado_filtro == valor %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <input type="text" name="ciudad" value="{{ ciudad_filtro }}" class="form-control"
+               style="max-width: 180px;" placeholder="Ciudad">
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i> Filtrar</button>
+        <a href="{% url 'providers:provider_export_excel' %}?q={{ busqueda }}&estado={{ estado_filtro }}&ciudad={{ ciudad_filtro }}"
+           class="btn btn-outline-success">
+            <i class="bi bi-file-earmark-excel"></i> Exportar Excel
+        </a>
+    </form>
+    {% if user.es_admin or user.role == 'vendedor' %}
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoProveedor">
+        <i class="bi bi-plus-lg"></i> Nuevo proveedor
+    </button>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Razón social</th>
+                        <th>NIT / RUT</th>
+                        <th>Contacto</th>
+                        <th>Teléfono</th>
+                        <th>Ciudad</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in proveedores %}
+                    <tr>
+                        <td class="fw-semibold">
+                            <a href="{% url 'providers:provider_detail' p.pk %}" class="text-decoration-none">
+                                {{ p.razon_social }}
+                            </a>
+                            {% if p.nombre_comercial %}<div class="small text-muted">{{ p.nombre_comercial }}</div>{% endif %}
+                        </td>
+                        <td>{{ p.nit }}</td>
+                        <td>{{ p.persona_contacto|default:"—" }}</td>
+                        <td>{{ p.celular|default:p.telefono|default:"—" }}</td>
+                        <td>{{ p.ciudad|default:"—" }}</td>
+                        <td>
+                            {% if p.estado == 'activo' %}
+                            <span class="badge bg-success">Activo</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'providers:provider_detail' p.pk %}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            {% if user.es_admin or user.role == 'vendedor' %}
+                            <a href="{% url 'providers:provider_update' p.pk %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'providers:provider_delete' p.pk %}" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron proveedores.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/_pagination.html' with page_obj=proveedores %}
+    </div>
+</div>
+{% if user.es_admin or user.role == 'vendedor' %}
+{% include 'providers/_modal_nuevo_proveedor.html' %}
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+{% if user.es_admin or user.role == 'vendedor' %}
+<script src="{% static 'js/providers_modal.js' %}"></script>
+<script>
+  // Al crear un proveedor se recarga la lista para que aparezca de inmediato.
+  ProveedoresModal.init({ onSuccess: function () { window.location.reload(); } });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,375 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> Contabilidad
+        </a>
+        <h5 class="mb-0 mt-1"><i class="bi bi-gear-wide-connected me-1"></i> Configuración contable</h5>
+    </div>
+    {% if periodo_vigente %}
+    <span class="badge bg-success-subtle text-success border">
+        <i class="bi bi-calendar-check"></i> Vigente: {{ periodo_vigente.etiqueta }}
+    </span>
+    {% endif %}
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-param" type="button">Parámetros</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-periodos" type="button">Períodos</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-impuestos" type="button">Impuestos</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cuentas" type="button">Cuentas por defecto</button></li>
+</ul>
+
+<div class="tab-content">
+
+{# ---------- Parámetros ---------- #}
+<div class="tab-pane fade show active" id="tab-param">
+<form method="post">{% csrf_token %}
+<input type="hidden" name="form" value="parametros">
+<div class="erp-card p-3 p-md-4" style="max-width:720px">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Moneda</label>
+            <input type="text" name="moneda" class="form-control" value="{{ cfg.moneda }}" maxlength="3">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Decimales</label>
+            <input type="number" name="decimales" class="form-control" value="{{ cfg.decimales }}" min="0" max="4">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Inicio ejercicio (mes)</label>
+            <input type="number" name="anio_fiscal_inicio" class="form-control" value="{{ cfg.anio_fiscal_inicio }}" min="1" max="12">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Prefijo asientos</label>
+            <input type="text" name="prefijo_asiento" class="form-control" value="{{ cfg.prefijo_asiento }}" maxlength="10">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Siguiente Nº asiento</label>
+            <input type="number" name="siguiente_numero_asiento" class="form-control" value="{{ cfg.siguiente_numero_asiento }}" min="1">
+        </div>
+        <div class="col-12">
+            <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" name="numeracion_asientos_automatica" value="1" id="num_auto"
+                       {% if cfg.numeracion_asientos_automatica %}checked{% endif %}>
+                <label class="form-check-label" for="num_auto">Numeración automática de asientos</label>
+            </div>
+            <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" name="exigir_periodo_abierto" value="1" id="exigir_per"
+                       {% if cfg.exigir_periodo_abierto %}checked{% endif %}>
+                <label class="form-check-label" for="exigir_per">Exigir período abierto para registrar asientos</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="permitir_asientos_futuros" value="1" id="futuros"
+                       {% if cfg.permitir_asientos_futuros %}checked{% endif %}>
+                <label class="form-check-label" for="futuros">Permitir asientos con fecha futura</label>
+            </div>
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold mb-1">Notas internas</label>
+            <textarea name="notas" class="form-control" rows="2">{{ cfg.notas }}</textarea>
+        </div>
+        <div class="col-12 text-end">
+            <button type="submit" class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Guardar parámetros</button>
+        </div>
+    </div>
+</div>
+</form>
+</div>
+
+{# ---------- Períodos ---------- #}
+<div class="tab-pane fade" id="tab-periodos">
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Nuevo período</h6>
+            <form method="post" action="{% url 'accounting:periodo_crear' %}">{% csrf_token %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Año</label>
+                    <input type="number" name="anio" class="form-control" value="{% now 'Y' %}" min="2020" max="2100" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mes</label>
+                    <select name="mes" class="form-select" required>
+                        <option value="1">Enero</option>
+                        <option value="2">Febrero</option>
+                        <option value="3">Marzo</option>
+                        <option value="4">Abril</option>
+                        <option value="5">Mayo</option>
+                        <option value="6">Junio</option>
+                        <option value="7">Julio</option>
+                        <option value="8">Agosto</option>
+                        <option value="9">Septiembre</option>
+                        <option value="10">Octubre</option>
+                        <option value="11">Noviembre</option>
+                        <option value="12">Diciembre</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-sm erp-btn-accent w-100"><i class="bi bi-plus-lg"></i> Crear período</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="erp-card p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Período</th>
+                            <th>Rango</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for p in periodos %}
+                        <tr>
+                            <td class="fw-semibold">{{ p.etiqueta }}</td>
+                            <td class="small">{{ p.fecha_inicio|date:"d/m/Y" }} – {{ p.fecha_fin|date:"d/m/Y" }}</td>
+                            <td>
+                                <span class="badge bg-{% if p.estado == 'abierto' %}success{% elif p.estado == 'cerrado' %}secondary{% else %}warning{% endif %}">
+                                    {{ p.get_estado_display }}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                {% if p.estado == 'abierto' %}
+                                <form method="post" action="{% url 'accounting:periodo_cerrar' p.pk %}" class="d-inline">{% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                            onclick="return confirm('¿Cerrar {{ p.etiqueta }}? No se podrán registrar asientos en este período.')">
+                                        Cerrar
+                                    </button>
+                                </form>
+                                {% elif p.estado == 'cerrado' %}
+                                <form method="post" action="{% url 'accounting:periodo_reabrir' p.pk %}" class="d-inline">{% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-primary"
+                                            onclick="return confirm('¿Reabrir {{ p.etiqueta }}?')">
+                                        Reabrir
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No hay períodos. Crea el del mes actual.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+{# ---------- Impuestos ---------- #}
+<div class="tab-pane fade" id="tab-impuestos">
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Nuevo impuesto / retención</h6>
+            <form method="post" action="{% url 'accounting:impuesto_crear' %}">{% csrf_token %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Tipo</label>
+                    <select name="tipo" class="form-select" required>
+                        {% for val, label in tipos_impuesto %}
+                        <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Código</label>
+                    <input type="text" name="codigo" class="form-control" required maxlength="20" placeholder="IVA19">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Nombre</label>
+                    <input type="text" name="nombre" class="form-control" required maxlength="120">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Tarifa (%)</label>
+                    <input type="number" name="tarifa" class="form-control" step="0.001" value="19">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Cuenta contable</label>
+                    <select name="cuenta_contable" class="form-select">
+                        <option value="">—</option>
+                        {% for c in cuentas_mov %}
+                        <option value="{{ c.pk }}">{{ c.codigo }} · {{ c.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-sm erp-btn-accent w-100"><i class="bi bi-plus-lg"></i> Crear</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="erp-card p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th>Tipo</th>
+                            <th class="text-end">Tarifa</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for i in impuestos %}
+                        <tr class="{% if not i.activo %}opacity-50{% endif %}">
+                            <td><code>{{ i.codigo }}</code></td>
+                            <td>{{ i.nombre }}{% if i.es_sistema %} <span class="badge bg-light text-muted border">Base</span>{% endif %}</td>
+                            <td class="small">{{ i.get_tipo_display }}</td>
+                            <td class="text-end">{{ i.tarifa }}%</td>
+                            <td>{% if i.activo %}<span class="badge bg-success-subtle text-success">Activo</span>{% else %}<span class="badge bg-secondary">Inactivo</span>{% endif %}</td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'accounting:impuesto_editar' i.pk %}" class="d-inline">{% csrf_token %}
+                                    <input type="hidden" name="nombre" value="{{ i.nombre }}">
+                                    <input type="hidden" name="tarifa" value="{{ i.tarifa }}">
+                                    <input type="hidden" name="activo" value="{% if i.activo %}0{% else %}1{% endif %}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        {% if i.activo %}Desactivar{% else %}Activar{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">Sin impuestos. Carga el PUC base desde Plan de cuentas o crea uno manualmente.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+{# ---------- Cuentas por defecto ---------- #}
+<div class="tab-pane fade" id="tab-cuentas">
+<form method="post">{% csrf_token %}
+<input type="hidden" name="form" value="parametros">
+{# preservar flags al guardar solo cuentas #}
+<input type="hidden" name="moneda" value="{{ cfg.moneda }}">
+<input type="hidden" name="decimales" value="{{ cfg.decimales }}">
+<input type="hidden" name="anio_fiscal_inicio" value="{{ cfg.anio_fiscal_inicio }}">
+<input type="hidden" name="prefijo_asiento" value="{{ cfg.prefijo_asiento }}">
+<input type="hidden" name="siguiente_numero_asiento" value="{{ cfg.siguiente_numero_asiento }}">
+{% if cfg.numeracion_asientos_automatica %}<input type="hidden" name="numeracion_asientos_automatica" value="1">{% endif %}
+{% if cfg.exigir_periodo_abierto %}<input type="hidden" name="exigir_periodo_abierto" value="1">{% endif %}
+{% if cfg.permitir_asientos_futuros %}<input type="hidden" name="permitir_asientos_futuros" value="1">{% endif %}
+<input type="hidden" name="notas" value="{{ cfg.notas }}">
+
+<div class="erp-card p-3 p-md-4">
+    <p class="text-muted small mb-3">Estas cuentas se usarán cuando se implementen los asientos automáticos desde ventas, compras y caja.</p>
+    <div class="row g-3">
+        {% with campos=cfg %}
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Caja general</label>
+            <select name="cuenta_caja" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_caja_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Banco principal</label>
+            <select name="cuenta_banco" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_banco_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Clientes (CxC)</label>
+            <select name="cuenta_clientes" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_clientes_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Proveedores (CxP)</label>
+            <select name="cuenta_proveedores" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_proveedores_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Ingresos por ventas</label>
+            <select name="cuenta_ingresos_ventas" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_ingresos_ventas_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Costo de ventas</label>
+            <select name="cuenta_costo_ventas" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_costo_ventas_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">IVA generado</label>
+            <select name="cuenta_iva_generado" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_iva_generado_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">IVA descontable</label>
+            <select name="cuenta_iva_descontable" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_iva_descontable_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Retención en la fuente</label>
+            <select name="cuenta_retencion_fuente" class="form-select">
+                <option value="">—</option>
+                {% for c in cuentas_mov %}
+                <option value="{{ c.pk }}" {% if cfg.cuenta_retencion_fuente_id == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% for campo, etiqueta, actual in cuentas_compras %}
+        <div class="col-md-6">
+            <label for="id_{{ campo }}" class="form-label small fw-semibold">{{ etiqueta }}</label>
+            <select id="id_{{ campo }}" name="{{ campo }}" class="form-select">
+                <option value="">Sin contabilización automática</option>
+                {% for c in cuentas_mov %}<option value="{{ c.pk }}" {% if actual == c.pk %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+        {% endwith %}
+        <div class="col-12 text-end">
+            <button type="submit" class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Guardar cuentas</button>
+        </div>
+    </div>
+</div>
+</form>
+</div>
+
+</div>
+{% endblock %}

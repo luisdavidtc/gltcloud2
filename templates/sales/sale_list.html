@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Histórico de ventas - GLT Cloud{% endblock %}
+{% block page_title %}Histórico de ventas{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <form class="row g-2 align-items-end" method="get" role="search" aria-label="Buscar en el histórico">
+        <div class="col-12">
+            <label class="form-label small mb-1" for="buscarFactura">Buscar factura</label>
+            <input id="buscarFactura" name="q" type="search" value="{{ consulta }}" maxlength="120"
+                   class="form-control" placeholder="Cliente, número, responsable, valor o método de pago">
+        </div>
+        <div class="col-auto">
+            <label class="form-label small mb-1">Desde</label>
+            <input type="date" name="desde" value="{{ fecha_desde }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <label class="form-label small mb-1">Hasta</label>
+            <input type="date" name="hasta" value="{{ fecha_hasta }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-auto">
+            <label class="form-label small mb-1">Estado</label>
+            <select name="estado" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                {% for valor, etiqueta in estados %}
+                <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Buscar</button>
+            <a href="{% url 'sales:sale_list' %}" class="btn btn-sm btn-outline-secondary">Limpiar</a>
+        </div>
+    </form>
+    <a href="{% url 'sales:sale_create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> Nueva venta
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Número de factura</th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Responsable</th>
+                        <th class="text-end">Total</th>
+                        <th>Métodos de pago</th>
+                        <th class="text-end">Ganancia</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in ventas %}
+                    <tr>
+                        <td class="fw-semibold">{% if v.numero_factura %}{% if prefijo_factura %}{{ prefijo_factura }}-{% endif %}{{ v.numero_factura }}{% else %}{{ v.numero }}{% endif %}</td>
+                        <td>{{ v.fecha|date:"d/m/Y H:i" }}</td>
+                        <td>{{ v.cliente.nombre_completo }}</td>
+                        <td>{{ v.responsable_display }}</td>
+                        <td class="text-end text-nowrap">$ {{ v.total|floatformat:"-2g" }}</td>
+                        <td>
+                            {% for pago in v.pagos.all %}
+                            <div>{{ pago.metodo_pago.nombre }} <span class="text-muted text-nowrap">· $ {{ pago.valor|floatformat:"-2g" }}</span></div>
+                            {% empty %}
+                            {{ v.get_metodo_pago_display|default:"—" }}
+                            {% endfor %}
+                        </td>
+                        <td class="text-end text-success">$ {{ v.ganancia|floatformat:0 }}</td>
+                        <td>
+                            {% if v.estado == 'completada' %}
+                                <span class="badge bg-success">Completada</span>
+                            {% elif v.estado == 'pendiente' %}
+                                <span class="badge bg-warning text-dark">Pendiente</span>
+                            {% else %}
+                                <span class="badge bg-danger">Anulada</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'sales:sale_detail' v.pk %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Detalle
+                            </a>
+                            <a href="{% url 'sales:sale_print' v.pk %}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-printer" aria-hidden="true"></i> Imprimir
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No se encontraron ventas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include 'partials/_pagination.html' with page_obj=ventas %}
+{% endblock %}

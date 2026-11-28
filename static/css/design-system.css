@@ -1,0 +1,319 @@
+/* ===========================================================
+   GLT ERP Cloud — Design System (Fase 1)
+   Tokens compartidos: tipografía, espaciados, radios, sombras,
+   botones, formularios, tablas y Toasts.
+
+   IMPORTANTE:
+   - Este archivo NO redefine --erp-color-primario ni las demás
+     variables de branding_config (siguen viniendo de base.html
+     por empresa). Solo agrega tokens nuevos que faltaban.
+   - Cargar DESPUÉS de bootstrap.css y ANTES de styles.css.
+   =========================================================== */
+
+:root {
+    /* ---- Tipografía ---- */
+    --erp-font-family: 'Inter', 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+    /* ---- Espaciados (escala 4px) ---- */
+    --erp-space-1: 0.25rem;
+    --erp-space-2: 0.5rem;
+    --erp-space-3: 0.75rem;
+    --erp-space-4: 1rem;
+    --erp-space-5: 1.5rem;
+    --erp-space-6: 2rem;
+
+    /* ---- Radios de borde ---- */
+    --erp-radius-sm: 0.5rem;
+    --erp-radius-md: 0.75rem;
+    --erp-radius-lg: 1rem;
+    --erp-radius-xl: 1rem;       /* 16px — cards del rediseño (módulos, dashboard) */
+
+    /* ---- Sombras ---- */
+    --erp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --erp-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.12);
+    --erp-shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.18);
+    --erp-shadow-card-hover: 0 12px 28px rgba(15, 47, 58, 0.14);
+
+    /* ---- Transiciones ---- */
+    --erp-transition-fast: 0.15s ease;
+    --erp-transition-base: 0.25s ease;
+
+    /* ---- Estados semánticos (para Toasts, badges, validación) ---- */
+    --erp-success: #16a34a;
+    --erp-warning: #d97706;
+    --erp-danger: #dc2626;
+    --erp-info: #0284c7;
+
+    /* =====================================================
+       Paleta de marca — Rediseño Fase 1 (sidebar/cards/nav)
+       Petróleo oscuro + turquesa, look SaaS moderno.
+       No reemplaza --erp-color-primario (branding por empresa,
+       viene de base.html); son tokens nuevos para el shell del
+       ERP (sidebar, navbar, cards de navegación).
+       ===================================================== */
+    --erp-brand-900: #0F2F3A;   /* Petróleo oscuro — sidebar */
+    --erp-brand-800: #163F4C;   /* Petróleo hover */
+    --erp-brand-accent: #0FB9B1;   /* Turquesa — acentos, estado activo */
+    --erp-brand-accent-soft: rgba(15, 185, 177, 0.12);
+    --erp-app-bg: #F6F8FA;      /* Fondo del panel de contenido */
+    --erp-card-bg: #FFFFFF;
+    --erp-card-border: #E7ECEF;
+    --erp-text-muted-cool: #64748B;
+
+    /* Etiquetas de atajos de teclado (⌘/Ctrl+S, F9, etc.) */
+    --erp-kbd-bg: #EEF2F5;
+    --erp-kbd-border: #D8DEE3;
+    --erp-kbd-text: #45525A;
+
+    /* =====================================================
+       Rediseño visual completo (inspirado en TrendyAdmin)
+       Tokens adicionales para reskin global de componentes
+       Bootstrap (botones, cards, tablas, formularios, modales,
+       alertas, badges, dropdowns, paginación) sin tocar markup.
+       ===================================================== */
+    --erp-brand-700: #1D5866;      /* Petróleo medio — degradados, hover secundarios */
+    --erp-brand-accent-600: #0DA89F; /* Turquesa hover/active de botones */
+    --erp-brand-accent-700: #0B968E;
+    --erp-tech-blue: #2B6CF6;      /* Azul tecnológico — acentos secundarios, links, info */
+    --erp-tech-blue-soft: rgba(43, 108, 246, 0.10);
+
+    --erp-text: #16242B;
+    --erp-text-muted: #64748B;
+    --erp-text-soft: #8FA0A8;
+    --erp-border: #E7ECEF;
+    --erp-border-strong: #D6DEE3;
+    --erp-surface: #FFFFFF;
+    --erp-surface-alt: #F6F8FA;
+    --erp-surface-sunken: #EEF3F5;
+
+    /* Radio "pill" para badges, chips y toggles */
+    --erp-radius-pill: 999px;
+
+    /* Anillo de foco accesible y consistente en toda la app */
+    --erp-focus-ring: 0 0 0 3px var(--erp-brand-accent-soft);
+
+    /* ---- Puente hacia variables nativas de Bootstrap 5.3 ----
+       Bootstrap ya expone casi todo su sistema como custom
+       properties (--bs-*). Sobrescribirlas aquí reskinea de forma
+       global botones, cards, tablas, modales, alertas, badges,
+       dropdowns y paginación en las 85+ plantillas existentes sin
+       modificar un solo archivo HTML ni ninguna clase funcional. */
+    --bs-body-font-family: var(--erp-font-family);
+    --bs-body-color: var(--erp-text);
+    --bs-body-bg: var(--erp-app-bg);
+    --bs-border-color: var(--erp-border);
+    --bs-border-radius: var(--erp-radius-md);
+    --bs-border-radius-sm: var(--erp-radius-sm);
+    --bs-border-radius-lg: var(--erp-radius-lg);
+    --bs-border-radius-xl: var(--erp-radius-xl);
+    --bs-border-radius-pill: var(--erp-radius-pill);
+    --bs-box-shadow: var(--erp-shadow-md);
+    --bs-box-shadow-sm: var(--erp-shadow-sm);
+    --bs-box-shadow-lg: var(--erp-shadow-lg);
+
+    --bs-primary: var(--erp-brand-accent);
+    --bs-primary-rgb: 15, 185, 177;
+    --bs-primary-text-emphasis: var(--erp-brand-700);
+    --bs-primary-bg-subtle: var(--erp-brand-accent-soft);
+    --bs-primary-border-subtle: #9FE3DF;
+    --bs-link-color: var(--erp-brand-accent-700);
+    --bs-link-hover-color: var(--erp-brand-900);
+    --bs-focus-ring-color: rgba(15, 185, 177, 0.25);
+
+    --bs-secondary: var(--erp-text-muted-cool);
+    --bs-success: var(--erp-success);
+    --bs-info: var(--erp-tech-blue);
+    --bs-warning: var(--erp-warning);
+    --bs-danger: var(--erp-danger);
+    --bs-light: var(--erp-surface-alt);
+    --bs-dark: var(--erp-brand-900);
+}
+
+/* =====================================================
+   Modo oscuro (preparado, no activado por defecto)
+   Se activa colocando data-bs-theme="dark" en <html> — el mismo
+   mecanismo nativo de Bootstrap 5.3. Claro sigue siendo el modo
+   predeterminado de toda la aplicación.
+   ===================================================== */
+[data-bs-theme="dark"] {
+    --erp-app-bg: #0B1D24;
+    --erp-card-bg: #10262E;
+    --erp-card-border: #1E3944;
+    --erp-border: #1E3944;
+    --erp-border-strong: #294753;
+    --erp-surface: #10262E;
+    --erp-surface-alt: #0E2128;
+    --erp-surface-sunken: #0B1D24;
+    --erp-text: #E7F1F3;
+    --erp-text-muted-cool: #93AAB2;
+    --erp-text-muted: #93AAB2;
+    --erp-text-soft: #6C8791;
+    --erp-kbd-bg: #16323C;
+    --erp-kbd-border: #24444F;
+    --erp-kbd-text: #C7DBE0;
+
+    --bs-body-color: var(--erp-text);
+    --bs-body-bg: var(--erp-app-bg);
+    --bs-border-color: var(--erp-border);
+    --bs-primary-bg-subtle: rgba(15, 185, 177, 0.16);
+    --bs-light: var(--erp-surface-alt);
+    --bs-tertiary-bg: var(--erp-surface-sunken);
+    --bs-secondary-bg: var(--erp-surface-alt);
+}
+
+/* Aplica la tipografía del sistema a todo, sin pisar pesos ya definidos */
+body {
+    font-family: var(--erp-font-family);
+}
+
+/* ===================== Fondo general de la app (Fase 1) =====================
+   Solo el color de fondo del panel de contenido; el layout/estructura
+   del sidebar y navbar se ajustan en la Fase 2. */
+.erp-content {
+    background-color: var(--erp-app-bg);
+}
+
+/* ===================== Etiqueta de atajo de teclado ===================== */
+.erp-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.35rem;
+    padding: 0 0.35rem;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--erp-kbd-text);
+    background: var(--erp-kbd-bg);
+    border: 1px solid var(--erp-kbd-border);
+    border-bottom-width: 2px;
+    border-radius: 0.35rem;
+}
+
+/* ===================== Card de módulo/acción (base para Fase 3) =====================
+   Definida ya en Fase 1 como token reutilizable; se usará al construir
+   el panel de cards por módulo en la Fase 3. */
+.erp-card {
+    background: var(--erp-card-bg);
+    border: 1px solid var(--erp-card-border);
+    border-radius: var(--erp-radius-xl);
+    box-shadow: var(--erp-shadow-sm);
+    transition: transform var(--erp-transition-base), box-shadow var(--erp-transition-base), border-color var(--erp-transition-base);
+}
+
+.erp-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--erp-shadow-card-hover);
+    border-color: var(--erp-brand-accent);
+}
+
+/* ===================== Utilidades de animación suave =====================
+   Se aplican solo con clases explícitas para no afectar nada existente. */
+@keyframes erp-fade-in-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.erp-animate-in {
+    animation: erp-fade-in-up var(--erp-transition-base) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .erp-animate-in { animation: none; }
+}
+
+/* ===================== Campos obligatorios ===================== */
+.erp-required::after {
+    content: " *";
+    color: var(--erp-danger);
+    font-weight: 700;
+}
+
+/* ===================== Ayuda contextual (tooltip icon) ===================== */
+.erp-help-icon {
+    color: #94a3b8;
+    cursor: help;
+    font-size: 0.9rem;
+    margin-left: var(--erp-space-1);
+    vertical-align: middle;
+}
+
+.erp-help-icon:hover {
+    color: var(--erp-info);
+}
+
+/* ===================== Toasts ===================== */
+.erp-toast-container {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 380px;
+}
+
+.erp-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    background: #fff;
+    border-radius: var(--erp-radius-sm);
+    box-shadow: var(--erp-shadow-md);
+    padding: 0.85rem 1rem;
+    border-left: 4px solid var(--erp-info);
+    transform: translateX(120%);
+    opacity: 0;
+    transition: transform var(--erp-transition-base), opacity var(--erp-transition-base);
+}
+
+.erp-toast.erp-toast-show {
+    transform: translateX(0);
+    opacity: 1;
+}
+
+.erp-toast.erp-toast-success { border-left-color: var(--erp-success); }
+.erp-toast.erp-toast-warning { border-left-color: var(--erp-warning); }
+.erp-toast.erp-toast-danger  { border-left-color: var(--erp-danger); }
+.erp-toast.erp-toast-info    { border-left-color: var(--erp-info); }
+
+.erp-toast-icon {
+    font-size: 1.15rem;
+    line-height: 1.4rem;
+}
+
+.erp-toast-success .erp-toast-icon { color: var(--erp-success); }
+.erp-toast-warning .erp-toast-icon { color: var(--erp-warning); }
+.erp-toast-danger  .erp-toast-icon { color: var(--erp-danger); }
+.erp-toast-info    .erp-toast-icon { color: var(--erp-info); }
+
+.erp-toast-body {
+    flex: 1;
+    font-size: 0.9rem;
+    color: #1e293b;
+}
+
+.erp-toast-close {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+}
+
+.erp-toast-close:hover {
+    color: #1e293b;
+}
+
+@media (max-width: 575.98px) {
+    .erp-toast-container {
+        left: 1rem;
+        right: 1rem;
+        max-width: none;
+    }
+}

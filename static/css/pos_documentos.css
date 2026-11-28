@@ -1,0 +1,43 @@
+.pos-document-toggle{background:#08b8b3;color:#fff;border:1px solid transparent;border-radius:.65rem;padding:.65rem 1rem;font-weight:600}
+.pos-document-toggle:hover,.pos-document-toggle:focus{background:#079d99;color:#fff}
+.pos-document-selector .dropdown-menu{min-width:235px;padding:.45rem;border-radius:.75rem;box-shadow:0 10px 30px #0002}
+.pos-document-selector .dropdown-item{border-radius:.4rem;padding:.65rem .75rem;display:flex;align-items:center;gap:.6rem}
+.pos-document-selector .dropdown-item.active{background:#e0f7f5;color:#075e5b}
+.pos-document-status{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;margin-left:auto}
+.pos-document-status.is-on{background:#22c55e}
+.pos-document-actions{display:flex;gap:.5rem;flex-wrap:wrap}.pos-document-actions .btn{flex:1 1 165px}
+#posDocumentoMensaje{overflow-wrap:anywhere}#posDocumentoMensaje a{margin-right:.8rem}
+@media(max-width:576px){.erp-pos-topbar{gap:.5rem;flex-wrap:wrap}.pos-document-selector{margin-left:auto}.pos-document-toggle{padding:.5rem .7rem}}
+
+/* Selector sobre catálogo e historial, sin modificar sidebar ni modales. */
+.pos-layout,.pos-workspace,#ventaForm{overflow:visible!important}
+.pos-workspace{position:relative;z-index:2}
+.pos-history{z-index:1}
+.pos-workspace .erp-pos-topbar{position:relative;z-index:20;overflow:visible!important}
+.pos-document-selector{position:relative;margin-left:auto;flex-shrink:0}
+.pos-document-selector .dropdown-menu{position:absolute!important;inset:calc(100% + .4rem) 0 auto auto!important;transform:none!important;z-index:1050;max-width:calc(100vw - 2rem);min-width:min(255px,calc(100vw - 2rem))}
+.pos-document-selector .dropdown-menu.show{animation:posMenuIn .16s ease-out}
+.pos-document-selector .dropdown-item:disabled{opacity:.65;cursor:not-allowed}
+.pos-document-actions[hidden]{display:none!important}
+.pos-history-item{position:relative;transition:padding .2s ease}
+.pos-history-collapse-control{display:flex;justify-content:flex-end;margin-bottom:.25rem}
+.pos-history-toggle{color:var(--bs-secondary-color,#64748b);border:1px solid var(--bs-border-color,#e2e8f0);line-height:1;padding:.3rem .4rem}
+.pos-history-toggle:focus-visible{outline:2px solid #08b8b3;outline-offset:2px}
+.pos-history-extra{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .2s ease,opacity .2s ease}
+.pos-history-extra-inner{overflow:hidden;min-height:0}
+.pos-history-extra-inner>small{display:block;margin-top:.3rem}
+.pos-history-summary{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:.5rem}
+.pos-history-summary .pos-history-client{margin:0;min-width:0;flex:1}
+.pos-history-summary .pos-history-total{white-space:nowrap}
+.pos-history-item.is-collapsed{padding:.65rem .8rem}
+.pos-history-item.is-collapsed .pos-history-extra{grid-template-rows:0fr;opacity:0;visibility:hidden}
+.pos-history-item.is-collapsed .pos-history-actions{margin-top:.45rem}
+@keyframes posMenuIn{from{opacity:0;translate:0 -4px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.pos-history-item,.pos-history-extra{transition:none}.pos-document-selector .dropdown-menu.show{animation:none}}
+
+/* Los modales se trasladan a body antes de inicializar Bootstrap.
+   Evita el stacking context creado por pos-workspace y erp-animate-in. */
+#modalNuevoCliente,#modalConfirmarVenta,#posDetailModal{z-index:1060}
+#modalNuevoCliente .modal-body{position:relative;isolation:isolate}
+#modalNuevoCliente .table-responsive{position:relative;z-index:1}
+#modalNuevoCliente .modal-content{overflow:hidden}

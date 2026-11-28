@@ -1,0 +1,316 @@
+/*
+ * repairs.css
+ * Estilos del rediseño UX/UI del módulo de Servicio Técnico. Reutiliza
+ * los mismos tokens de color/sombra/radio de design-system.css (los
+ * mismos que ya usa pos.css en Ventas) para que el modal y las tarjetas
+ * nuevas mantengan la identidad visual de GLT Cloud.
+ */
+
+.erp-servicio-card {
+    border-radius: var(--erp-radius-lg, 1rem);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+/* ---------- Stepper de estado (informativo en "Nueva orden") ---------- */
+.erp-servicio-stepper {
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-lg, 1rem);
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+}
+
+.erp-servicio-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    min-width: 84px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--erp-text-muted, #6C7A89);
+    text-align: center;
+}
+
+.erp-servicio-step-dot {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 2px solid var(--erp-card-border, #E7ECEF);
+    color: var(--erp-text-muted, #6C7A89);
+    font-size: 1rem;
+}
+
+.erp-servicio-step.is-active .erp-servicio-step-dot {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    color: #fff;
+}
+
+.erp-servicio-step.is-active { color: var(--erp-brand-900, #0F2F3A); }
+
+.erp-servicio-step-line {
+    flex: 1 1 24px;
+    height: 2px;
+    background: var(--erp-card-border, #E7ECEF);
+    min-width: 24px;
+    margin-bottom: 1.2rem;
+}
+
+/* ---------- Tarjeta resumen del equipo ---------- */
+.erp-equipo-card {
+    display: flex;
+    gap: 1rem;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-lg, 1rem);
+    padding: 1.25rem;
+}
+
+.erp-equipo-card-icon {
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--erp-radius-md, 0.75rem);
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+    color: var(--erp-brand-accent, #0FB9B1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+}
+
+.erp-equipo-card-body { flex: 1; min-width: 0; }
+
+.erp-equipo-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.35rem 1rem;
+    font-size: 0.9rem;
+}
+
+.erp-equipo-card-fotos { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.erp-equipo-card-fotos img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+.erp-danos-badge {
+    display: inline-block;
+    background: #fdecea;
+    color: #b3261e;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    margin: 0 0.25rem 0.25rem 0;
+}
+
+/* ---------- Modal "Información del dispositivo" ---------- */
+.erp-modal-elegante .modal-content {
+    border: none;
+    border-radius: var(--erp-radius-lg, 1rem);
+    box-shadow: var(--erp-shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.18));
+}
+
+.erp-modal-elegante .modal-header {
+    border-bottom: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+.erp-modal-elegante.fade .modal-dialog {
+    transform: translateY(24px) scale(0.98);
+    transition: transform var(--erp-transition-base, 0.25s ease), opacity var(--erp-transition-base, 0.25s ease);
+    opacity: 0;
+}
+
+.erp-modal-elegante.show .modal-dialog {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+}
+
+/* ---------- Checklist de estado físico ---------- */
+.erp-checklist-fisico {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.5rem;
+}
+
+.erp-checklist-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 0;
+}
+
+.erp-checklist-item:has(input:checked),
+.erp-checklist-item.is-checked {
+    border-color: #b3261e;
+    background: #fdecea;
+    color: #b3261e;
+}
+
+/* ---------- Previsualización de fotos en el modal ---------- */
+.erp-fotos-preview {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.erp-foto-thumb {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    overflow: hidden;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+.erp-foto-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.erp-foto-thumb .erp-foto-quitar {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    border: none;
+    font-size: 0.7rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+@media (max-width: 767.98px) {
+    .erp-servicio-stepper { padding: 0.75rem; }
+    .erp-servicio-step { min-width: 68px; font-size: 0.66rem; }
+}
+
+/* Puesto de recepción de servicio técnico */
+.repair-pos {
+    --repair-ink: #172a43;
+    --repair-muted: #50647a;
+    --repair-line: #d9e3ec;
+    --repair-surface: #f1f6fa;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 1rem;
+    color: var(--repair-ink);
+}
+.repair-pos-panel {
+    min-width: 0;
+    padding: clamp(.85rem, 2vw, 1.35rem);
+    background: #fff;
+    border: 1px solid var(--repair-line);
+    border-radius: 14px;
+}
+.repair-pos-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    margin-bottom: 1rem;
+}
+.repair-pos-heading h2,.repair-success h2 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.5rem); font-weight: 760; }
+.repair-pos-heading p { margin: .25rem 0 0; color: var(--repair-muted); font-size: .86rem; }
+.repair-status { padding: .3rem .7rem; border-radius: 20px; background: #e6f4ec; color: #195b45; font-size: .78rem; font-weight: 750; }
+.repair-product-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(130px,1fr)); gap: .65rem; }
+.repair-product {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    padding: .55rem;
+    border: 1px solid var(--repair-line);
+    border-radius: 9px;
+    background: #fff;
+    text-align: start;
+    color: inherit;
+}
+.repair-product:not(:disabled):hover { border-color: #2455a3; background: #f3f8ff; }
+.repair-product:disabled { opacity: .58; }
+.repair-product strong { font-size: .84rem; overflow-wrap: anywhere; line-height: 1.3; }
+.repair-product small { color: var(--repair-muted); }
+.repair-product-visual { height: 82px; display: grid; place-items: center; background: var(--repair-surface); color: #526d8d; border-radius: 6px; overflow: hidden; }
+.repair-product-visual img { width: 100%; height: 82px; object-fit: contain; }
+.repair-product-visual i { font-size: 1.6rem; }
+.repair-product-price { margin-top: auto; font-weight: 800; color: #174889; }
+.repair-product-pages { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; }
+.repair-intake-bar {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: end;
+    gap: .65rem;
+    padding: .75rem;
+    border-radius: 10px;
+    background: var(--repair-surface);
+}
+.repair-intake-bar label,.repair-pos-panel .form-label { font-size: .84rem; font-weight: 650; }
+.repair-add-device { min-height: 44px; font-weight: 750; }
+.repair-device-summary { padding: .75rem; border: 1px solid var(--repair-line); border-radius: 10px; margin-block: 1rem; }
+.repair-pos-section-title { font-size: 1rem; font-weight: 750; }
+.repair-pos .table { font-size: .83rem; }
+.repair-pos .parte-fila .descripcion { min-width: 125px; }
+.repair-pos .parte-fila .cantidad { min-width: 56px; }
+.repair-pos .parte-fila .precio { min-width: 82px; }
+.repair-costs { padding: .65rem .85rem; border-radius: 9px; background: var(--repair-surface); }
+.repair-costs summary { cursor: pointer; font-weight: 650; font-size: .88rem; }
+.repair-pos-footer { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .65rem; margin-top: 1.1rem; }
+.repair-pos-footer .btn { min-height: 44px; }
+.repair-pos .errorlist,#modalEquipo .errorlist { margin: .2rem 0; padding: 0; list-style: none; color: #a82822; font-size: .82rem; }
+.repair-success { border: 0; border-radius: 18px; }
+.repair-success .modal-body { padding: .4rem clamp(1rem, 4vw, 2rem) 1.5rem; }
+.repair-success-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto .75rem; border-radius: 50%; background: #e8f5ed; color: #1a6648; font-size: 1.6rem; }
+.repair-success-qr { display: inline-block; padding: .65rem; margin: .85rem 0 .5rem; border: 1px solid #d9e3ec; border-radius: 12px; background: #fff; }
+.repair-success-qr img { max-width: 100%; height: auto; }
+.repair-success-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
+.repair-success-actions .btn { padding: .65rem .25rem; font-size: .82rem; font-weight: 750; }
+.repair-success-actions .repair-success-next { grid-column: 1 / -1; }
+.repair-signature-pad { display: block; width: 100%; height: auto; border: 1px dashed #7286a0; border-radius: 8px; background: #f9fbfd; touch-action: none; cursor: crosshair; }
+.repair-signature-preview { display: block; max-width: min(100%, 285px); height: auto; border: 1px solid #d9e3ec; border-radius: 6px; margin-top: .35rem; }
+@media (max-width: 1050px) {
+    .repair-pos { grid-template-columns: minmax(0,1fr); }
+}
+@media (min-width: 1420px) {
+    .repair-intake-bar { grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr); }
+}
+
+.repair-intake-bar fieldset { min-width: 0; margin: 0; }
+.repair-intake-bar legend { font-size: .84rem; font-weight: 650; }
+.repair-delivery-inputs { display: flex; flex-wrap: wrap; gap: .35rem; }
+.repair-delivery-inputs .form-control { flex: 1 1 7rem; min-width: 0; }
+.repair-device-compact { display: flex; align-items: center; gap: .65rem; }
+.repair-device-compact h3 { font-size: 1rem; font-weight: 750; overflow-wrap: anywhere; }
+.repair-reference img { width: 68px; height: 68px; object-fit: contain; border-radius: 8px; background: #f1f6fa; }
+.repair-reference[hidden] { display: none; }
+.repair-labor { display: grid; grid-template-columns: minmax(0,1fr) minmax(105px,9rem); align-items: center; gap: .65rem; padding: .6rem .75rem; margin-bottom: .55rem; border-radius: 8px; background: var(--repair-surface); }
+.repair-totals { margin-top: .9rem; }
+@media (min-width: 1420px) {
+    .repair-intake-bar { grid-template-columns: auto minmax(9rem,1.4fr) minmax(0,1fr) minmax(0,1.15fr); }
+}
+
+.repair-tax-fields { display: grid; gap: .3rem; }
+.repair-labor { grid-template-columns: minmax(0,1fr) minmax(132px,11rem); }

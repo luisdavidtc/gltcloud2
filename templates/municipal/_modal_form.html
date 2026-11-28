@@ -1,0 +1,42 @@
+<div class="modal fade" id="munModalForm" tabindex="-1" aria-labelledby="munModalTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            {# Sin action y sin atributos name: aunque se envíe, no viaja ningún dato. #}
+            <form id="munForm" novalidate autocomplete="off" onsubmit="return false;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="munModalTitulo" data-base="{{ seccion.titulo }}">{{ seccion.titulo }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning small d-flex gap-2 mb-3">
+                        <i class="bi bi-cone-striped"></i>
+                        <span>Formulario de demostración: no guarda información.</span>
+                    </div>
+                    <fieldset id="munCampos" class="row g-3 border-0 p-0 m-0">
+                        {% for c in campos %}
+                        <div class="{{ c.ancho }}">
+                            <label class="form-label" for="munCampo{{ forloop.counter0 }}">{{ c.etiqueta }}</label>
+                            {% if c.tipo == 'auto' %}
+                            <input type="text" id="munCampo{{ forloop.counter0 }}" class="form-control" value="Se asignará automáticamente" disabled>
+                            {% elif c.tipo == 'select' %}
+                            <select id="munCampo{{ forloop.counter0 }}" class="form-select" data-col="{{ forloop.counter0 }}">
+                                <option value="">Seleccionar...</option>
+                                {% for o in c.opciones %}<option value="{{ o }}">{{ o }}</option>{% endfor %}
+                            </select>
+                            {% elif c.tipo == 'textarea' %}
+                            <textarea id="munCampo{{ forloop.counter0 }}" class="form-control" rows="3"></textarea>
+                            {% else %}
+                            <input type="{{ c.tipo }}" id="munCampo{{ forloop.counter0 }}" class="form-control" data-col="{{ forloop.counter0 }}">
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </fieldset>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="munGuardar"><i class="bi bi-check2"></i> Guardar (demostración)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

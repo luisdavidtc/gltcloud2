@@ -1,0 +1,2670 @@
+
+--- a/erp_config/settings.py	2026-10-24 03:42:16.526233395 +0000
++++ b/erp_config/settings.py	2026-10-24 03:45:17.389487913 +0000
+@@ -64,6 +64,7 @@
+     'platform_admin',
+     'security',
+     'accounting',
++    'tienda',
+ ]
+ 
+ MIDDLEWARE = [
+
+--- a/erp_config/urls.py	2026-10-24 03:42:16.526243543 +0000
++++ b/erp_config/urls.py	2026-10-24 03:45:17.389962931 +0000
+@@ -27,6 +27,10 @@
+     path('licencia/', include('tenants.urls')),
+     path('seguridad/', include('security.urls')),
+     path('contabilidad/', include('accounting.urls')),
++    # Tienda Online: panel de la empresa (requiere login + módulo activo) y
++    # tienda pública por slug de empresa (sin login).
++    path('tienda-online/', include('tienda.urls', namespace='tienda')),
++    path('tienda/', include('tienda.urls_publicas', namespace='tienda_publica')),
+ ]
+ 
+ # Servir archivos de medios en modo desarrollo
+
+--- a/inventory/forms.py	2026-10-24 03:42:16.526423984 +0000
++++ b/inventory/forms.py	2026-10-24 03:42:37.906946613 +0000
+@@ -95,6 +95,14 @@
+         widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'id': 'id_precio_venta'}),
+         help_text='Si el producto maneja IVA este valor debe incluirlo.',
+     )
++    visible_en_tienda = forms.BooleanField(
++        label='Visible en tienda online', required=False,
++        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
++        help_text=(
++            'Publica el producto en el catálogo de la tienda online de esta empresa. '
++            'Requiere precio de venta mayor a cero y existencias; no afecta al POS.'
++        ),
++    )
+     alcance = forms.ChoiceField(
+         label='Disponible para', choices=Alcance.choices, initial=Alcance.PROPIO, required=False,
+         widget=forms.RadioSelect(attrs={'class': 'erp-radio-alcance'}),
+@@ -132,6 +140,7 @@
+                 self.fields['stock_minimo'].initial = pe.stock_minimo
+                 self.fields['precio_compra'].initial = pe.precio_compra
+                 self.fields['precio_venta'].initial = pe.precio_venta
++                self.fields['visible_en_tienda'].initial = pe.visible_en_tienda
+             self.fields['alcance'].initial = self.instance.alcance
+             self.fields['empresas_seleccionadas'].initial = self.instance.disponibilidad.exclude(
+                 empresa=self.empresa
+
+--- a/inventory/migrations/0012_productoempresa_visible_en_tienda.py	1970-01-01 00:00:00.000000000 +0000
++++ b/inventory/migrations/0012_productoempresa_visible_en_tienda.py	2026-10-24 03:42:37.906273675 +0000
+@@ -0,0 +1,24 @@
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('inventory', '0011_conteo_fisico'),
++    ]
++
++    operations = [
++        migrations.AddField(
++            model_name='productoempresa',
++            name='visible_en_tienda',
++            field=models.BooleanField(
++                db_index=True, default=False,
++                help_text=(
++                    'Si está activo, el producto puede aparecer en el catálogo público de '
++                    'la tienda online de esta empresa (siempre que tenga precio de venta '
++                    'y existencias). No afecta al inventario ni al POS.'
++                ),
++                verbose_name='Visible en tienda online',
++            ),
++        ),
++    ]
+
+--- a/inventory/models.py	2026-10-24 03:42:16.526686121 +0000
++++ b/inventory/models.py	2026-10-24 03:42:37.906023458 +0000
+@@ -270,6 +270,19 @@
+     precio_venta = models.DecimalField('Precio de venta', max_digits=12, decimal_places=2, default=0)
+     costo_promedio = models.DecimalField('Costo promedio', max_digits=12, decimal_places=2, default=0)
+ 
++    # Módulo Tienda Online: la visibilidad es por empresa (no del maestro
++    # `Product`) porque un producto compartido puede publicarse en la tienda
++    # de una empresa y no en la de otra. No crea ni duplica productos ni
++    # inventario: la tienda lee este mismo registro (stock y precio reales).
++    visible_en_tienda = models.BooleanField(
++        'Visible en tienda online', default=False, db_index=True,
++        help_text=(
++            'Si está activo, el producto puede aparecer en el catálogo público de '
++            'la tienda online de esta empresa (siempre que tenga precio de venta '
++            'y existencias). No afecta al inventario ni al POS.'
++        ),
++    )
++
+     fecha_habilitado = models.DateTimeField('Fecha de habilitación', auto_now_add=True)
+ 
+     class Meta:
+
+--- a/inventory/views.py	2026-10-24 03:42:16.526778877 +0000
++++ b/inventory/views.py	2026-10-24 03:42:37.907311133 +0000
+@@ -142,6 +142,19 @@
+     return render(request, 'inventory/product_list.html', contexto)
+ 
+ 
++def _aplicar_visibilidad_tienda(empresa, producto_empresa, form):
++    """Copia "Visible en tienda online" del formulario al `ProductoEmpresa`.
++
++    Solo actúa si el módulo `tienda_online` está activo para la empresa: con
++    el módulo apagado el interruptor ni se muestra en el formulario, y un
++    POST sin ese campo no debe borrar una visibilidad ya configurada
++    (desactivar el módulo no elimina configuraciones existentes)."""
++    from core.modulos import empresa_tiene_modulo
++
++    if empresa_tiene_modulo(empresa, 'tienda_online'):
++        producto_empresa.visible_en_tienda = bool(form.cleaned_data.get('visible_en_tienda'))
++
++
+ @login_required
+ def product_create(request):
+     """Crear un nuevo producto (queda asignado a la empresa actual como
+@@ -171,6 +184,7 @@
+             pe.precio_compra = form.cleaned_data['precio_compra']
+             pe.precio_venta = form.cleaned_data['precio_venta']
+             pe.costo_promedio = form.cleaned_data['precio_compra']
++            _aplicar_visibilidad_tienda(empresa, pe, form)
+             pe.save()
+ 
+             if len(empresas_destino) > 1:
+@@ -226,6 +240,7 @@
+             pe.stock_minimo = form.cleaned_data['stock_minimo']
+             pe.precio_compra = form.cleaned_data['precio_compra']
+             pe.precio_venta = form.cleaned_data['precio_venta']
++            _aplicar_visibilidad_tienda(empresa, pe, form)
+             pe.save()
+ 
+             messages.success(request, 'Producto actualizado correctamente.')
+
+--- a/platform_admin/management/commands/seed_modulos.py	2026-10-24 03:42:16.527917914 +0000
++++ b/platform_admin/management/commands/seed_modulos.py	2026-10-24 03:42:37.907923314 +0000
+@@ -57,8 +57,13 @@
+     ('api', 'API', 'bi-code-slash'),
+     ('reportes', 'Reportes', 'bi-graph-up'),
+     ('cotizaciones', 'Cotizaciones', 'bi-file-earmark-text'),
++    ('tienda_online', 'Tienda Online', 'bi-shop-window'),
+ ]
+ 
++# Módulos que NUNCA se activan solos con --activar-en-empresas: los enciende
++# únicamente el Superadministrador, empresa por empresa.
++MODULOS_SOLO_MANUALES = {'tienda_online'}
++
+ 
+ class Command(BaseCommand):
+     help = (
+@@ -107,6 +112,8 @@
+             return
+ 
+         for modulo in modulos:
++            if modulo.codigo in MODULOS_SOLO_MANUALES:
++                continue
+             ya_configurado = EmpresaModulo.objects.filter(modulo=modulo).exists()
+             if ya_configurado:
+                 continue
+
+--- a/platform_admin/migrations/0006_modulo_tienda_online.py	1970-01-01 00:00:00.000000000 +0000
++++ b/platform_admin/migrations/0006_modulo_tienda_online.py	2026-10-24 03:42:37.908004726 +0000
+@@ -0,0 +1,41 @@
++"""
++Migración de DATOS: agrega "Tienda Online" al catálogo de módulos para que el
++Superadministrador pueda activarlo/desactivarlo por empresa desde
++`/superadmin/empresas/<id>/modulos/` (pantalla ya existente).
++
++A diferencia de 0003/0004, NO activa el módulo para ninguna empresa: la
++Tienda Online expone datos de negocio al público y debe encenderla
++explícitamente el Superadministrador.
++"""
++
++from django.db import migrations
++
++
++def crear_modulo(apps, schema_editor):
++    Modulo = apps.get_model('platform_admin', 'Modulo')
++    Modulo.objects.get_or_create(
++        codigo='tienda_online',
++        defaults={
++            'nombre': 'Tienda Online',
++            'descripcion': 'Catálogo público y pedidos en línea sincronizados con el inventario.',
++            'icono': 'bi-shop-window',
++            'orden': 19,
++        },
++    )
++
++
++def revertir(apps, schema_editor):
++    # Conservador, como el resto de backfills: no se borra el módulo (podría
++    # tener EmpresaModulo asociados, con on_delete=PROTECT).
++    pass
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('platform_admin', '0005_mensajes'),
++    ]
++
++    operations = [
++        migrations.RunPython(crear_modulo, revertir),
++    ]
+
+--- a/templates/base.html	2026-10-24 03:42:16.537383572 +0000
++++ b/templates/base.html	2026-10-24 03:45:17.390851908 +0000
+@@ -195,6 +195,13 @@
+             </div>
+             {% endif %}{% endif %}
+ 
++            {# ===================== TIENDA ONLINE ===================== #}
++            {% if 'tienda_online' in modulos_activos_codigos %}{% if user.es_admin or request.rol_en_empresa == 'admin' or request.rol_en_empresa == 'vendedor' or request.rol_en_empresa == 'gerente' %}
++            <a href="{% url 'tienda:resumen' %}" class="nav-link {% if seccion_activa == 'tienda_online' %}erp-submenu-parent-active active{% endif %}" {% if seccion_activa == 'tienda_online' %}aria-current="page"{% endif %}>
++                <i class="bi bi-shop-window"></i> <span class="erp-nav-text">Tienda Online</span>
++            </a>
++            {% endif %}{% endif %}
++
+             {# ===================== COMPRAS ===================== #}
+             {% if user.es_admin or user.role == 'vendedor' or user.role == 'compras' %}{% if 'compras' in modulos_activos_codigos %}
+             <a href="#submenuCompras" data-bs-toggle="collapse" role="button"
+
+--- a/templates/inventory/product_form.html	2026-10-24 03:42:16.537692680 +0000
++++ b/templates/inventory/product_form.html	2026-10-24 03:42:37.907550736 +0000
+@@ -12,7 +12,7 @@
+                     {% csrf_token %}
+                     <div class="row g-3">
+                         {% for field in form %}
+-                        {% if field.name != 'tipo_iva_compra' and field.name != 'impuesto_compra_porcentaje' and field.name != 'aplica_impoconsumo_compra' and field.name != 'impoconsumo_compra_porcentaje' and field.name != 'tipo_iva_venta' and field.name != 'impuesto_venta_porcentaje' and field.name != 'alcance' and field.name != 'empresas_seleccionadas' %}
++                        {% if field.name != 'tipo_iva_compra' and field.name != 'impuesto_compra_porcentaje' and field.name != 'aplica_impoconsumo_compra' and field.name != 'impoconsumo_compra_porcentaje' and field.name != 'tipo_iva_venta' and field.name != 'impuesto_venta_porcentaje' and field.name != 'alcance' and field.name != 'empresas_seleccionadas' and field.name != 'visible_en_tienda' %}
+                         <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+                             <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                             {{ field }}
+@@ -24,6 +24,17 @@
+                         {% endfor %}
+                     </div>
+ 
++                    {% if 'tienda_online' in modulos_activos_codigos %}
++                    <!-- ===================== TIENDA ONLINE ===================== -->
++                    <hr class="my-4">
++                    <h6 class="fw-bold text-uppercase text-muted mb-3">Tienda online</h6>
++                    <div class="form-check form-switch">
++                        {{ form.visible_en_tienda }}
++                        <label class="form-check-label fw-semibold" for="{{ form.visible_en_tienda.id_for_label }}">{{ form.visible_en_tienda.label }}</label>
++                        <div class="form-text">{{ form.visible_en_tienda.help_text }}</div>
++                    </div>
++                    {% endif %}
++
+                     {% if puede_compartir_catalogo %}
+                     <!-- ===================== COMPARTIR ENTRE EMPRESAS (Fase N) ===================== -->
+                     <hr class="my-4">
+
+--- a/templates/tienda/admin/_nav.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/_nav.html	2026-10-24 03:46:00.752179073 +0000
+@@ -0,0 +1,11 @@
++<ul class="nav nav-pills mb-4 flex-wrap gap-1">
++    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'resumen' %}active{% endif %}" href="{% url 'tienda:resumen' %}"><i class="bi bi-speedometer2"></i> Resumen</a></li>
++    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}
++    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'diseno' %}active{% endif %}" href="{% url 'tienda:diseno' %}"><i class="bi bi-palette"></i> Diseño de tienda</a></li>
++    {% endif %}
++    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'catalogo' %}active{% endif %}" href="{% url 'tienda:catalogo' %}"><i class="bi bi-grid"></i> Catálogo online</a></li>
++    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'pedidos' %}active{% endif %}" href="{% url 'tienda:pedidos' %}"><i class="bi bi-bag-check"></i> Pedidos</a></li>
++    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}
++    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'configuracion' %}active{% endif %}" href="{% url 'tienda:configuracion' %}"><i class="bi bi-gear"></i> Configuración</a></li>
++    {% endif %}
++</ul>
+
+--- a/templates/tienda/admin/catalogo.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/catalogo.html	2026-10-24 03:46:00.754910621 +0000
+@@ -0,0 +1,59 @@
++{% extends 'base.html' %}
++{% block title %}Catálogo online - GLT Cloud{% endblock %}
++{% block page_title %}Catálogo online{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++<form method="get" class="row g-2 mb-3">
++    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, código o marca"></div>
++    <div class="col-md-3">
++        <select name="filtro" class="form-select" onchange="this.form.submit()">
++            <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>Todos</option>
++            <option value="visibles" {% if filtro == 'visibles' %}selected{% endif %}>Visibles en tienda</option>
++            <option value="ocultos" {% if filtro == 'ocultos' %}selected{% endif %}>Ocultos</option>
++        </select>
++    </div>
++    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
++</form>
++<p class="text-muted small">Los productos y existencias son los del inventario. Aquí solo decides cuáles se muestran en la tienda; también puedes hacerlo desde la creación/edición del producto.</p>
++<div class="card"><div class="table-responsive">
++    <table class="table table-hover mb-0 align-middle">
++        <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio</th><th class="text-end">Stock</th><th>En tienda</th><th></th></tr></thead>
++        <tbody>
++        {% for fila in filas %}
++            <tr>
++                <td>{{ fila.pe.producto.nombre }}<div class="small text-muted">{{ fila.pe.producto.categoria.nombre }}</div></td>
++                <td>{{ fila.pe.producto.codigo }}</td>
++                <td class="text-end">${{ fila.pe.precio_venta|floatformat:0 }}</td>
++                <td class="text-end">{{ fila.pe.stock }}</td>
++                <td>
++                    {% if fila.pe.visible_en_tienda %}
++                        {% if fila.razones %}
++                            <span class="badge text-bg-warning">Marcado, no publicado</span>
++                            <div class="small text-muted">{{ fila.razones|join:', ' }}</div>
++                        {% else %}<span class="badge text-bg-success">Publicado</span>{% endif %}
++                    {% else %}<span class="badge text-bg-secondary">Oculto</span>{% endif %}
++                </td>
++                <td class="text-end">
++                    <form method="post" action="{% url 'tienda:catalogo_visibilidad' fila.pe.pk %}">
++                        {% csrf_token %}
++                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
++                        <button type="submit" class="btn btn-sm {% if fila.pe.visible_en_tienda %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
++                            {% if fila.pe.visible_en_tienda %}Ocultar{% else %}Publicar{% endif %}
++                        </button>
++                    </form>
++                </td>
++            </tr>
++        {% empty %}
++            <tr><td colspan="6" class="text-center text-muted py-4">No hay productos que coincidan.</td></tr>
++        {% endfor %}
++        </tbody>
++    </table>
++</div></div>
++{% if pagina.has_other_pages %}
++<nav class="mt-3 d-flex gap-2">
++    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&filtro={{ filtro }}">Anterior</a>{% endif %}
++    <span class="align-self-center small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
++    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}&filtro={{ filtro }}">Siguiente</a>{% endif %}
++</nav>
++{% endif %}
++{% endblock %}
+
+--- a/templates/tienda/admin/configuracion.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/configuracion.html	2026-10-24 03:46:00.757473583 +0000
+@@ -0,0 +1,38 @@
++{% extends 'base.html' %}
++{% block title %}Configuración de la tienda - GLT Cloud{% endblock %}
++{% block page_title %}Configuración de la tienda{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++<div class="card"><div class="card-body p-4">
++    <div class="alert alert-info small">
++        <strong>Dirección de tu tienda:</strong> <a href="{{ url_publica }}" target="_blank" rel="noopener">{{ url_publica }}</a><br>
++        Por ahora la tienda se publica en esta dirección de la plataforma. Los dominios propios, pasarelas de pago y
++        transportadoras no están integrados: el pago y el envío se coordinan directamente con tus clientes.
++    </div>
++    <form method="post" novalidate>
++        {% csrf_token %}
++        {{ form.non_field_errors }}
++        <div class="row g-3">
++            {% for field in form %}
++            <div class="{% if field.name == 'instrucciones_entrega' or field.name == 'instrucciones_pago' %}col-md-6{% else %}col-md-6{% endif %}">
++                {% if field.field.widget.input_type == 'checkbox' %}
++                <div class="form-check form-switch">
++                    {{ field }}
++                    <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
++                </div>
++                {% else %}
++                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
++                {{ field }}
++                {% endif %}
++                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
++                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
++            </div>
++            {% endfor %}
++        </div>
++        <div class="d-flex gap-2 mt-4">
++            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar configuración</button>
++            <a href="{% url 'tienda:resumen' %}" class="btn btn-outline-secondary">Cancelar</a>
++        </div>
++    </form>
++</div></div>
++{% endblock %}
+
+--- a/templates/tienda/admin/diseno.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/diseno.html	2026-10-24 03:46:00.754032608 +0000
+@@ -0,0 +1,28 @@
++{% extends 'base.html' %}
++{% block title %}Diseño de tienda - GLT Cloud{% endblock %}
++{% block page_title %}Diseño de tienda{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++<div class="card"><div class="card-body p-4">
++    <form method="post" enctype="multipart/form-data" novalidate>
++        {% csrf_token %}
++        {{ form.non_field_errors }}
++        <div class="row g-3">
++            {% for field in form %}
++            <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
++                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
++                {{ field }}
++                {% if field.name == 'logo' and config.logo %}<div class="mt-2"><img src="{{ config.logo.url }}" alt="Logo actual" style="max-height:60px"></div>{% endif %}
++                {% if field.name == 'banner' and config.banner %}<div class="mt-2"><img src="{{ config.banner.url }}" alt="Banner actual" style="max-height:80px"></div>{% endif %}
++                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
++                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
++            </div>
++            {% endfor %}
++        </div>
++        <div class="d-flex gap-2 mt-4">
++            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar diseño</button>
++            <a href="{% url 'tienda:resumen' %}" class="btn btn-outline-secondary">Cancelar</a>
++        </div>
++    </form>
++</div></div>
++{% endblock %}
+
+--- a/templates/tienda/admin/pedido_detalle.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/pedido_detalle.html	2026-10-24 03:46:00.756662188 +0000
+@@ -0,0 +1,86 @@
++{% extends 'base.html' %}
++{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
++{% block page_title %}{{ titulo }}{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++<div class="row g-3">
++    <div class="col-lg-8">
++        <div class="card mb-3">
++            <div class="card-header bg-white fw-semibold d-flex justify-content-between">
++                <span>Productos</span><span class="badge text-bg-secondary">{{ pedido.get_estado_display }}</span>
++            </div>
++            <div class="table-responsive"><table class="table mb-0 align-middle">
++                <thead><tr><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Subtotal</th></tr></thead>
++                <tbody>
++                {% for it in items %}
++                    <tr><td>{{ it.nombre }}<div class="small text-muted">{{ it.codigo }}</div></td>
++                    <td class="text-end">{{ it.cantidad }}</td><td class="text-end">${{ it.precio_unitario|floatformat:0 }}</td><td class="text-end">${{ it.subtotal|floatformat:0 }}</td></tr>
++                {% endfor %}
++                </tbody>
++                <tfoot><tr><th colspan="3" class="text-end">Total (IVA incluido)</th><th class="text-end">${{ pedido.total|floatformat:0 }}</th></tr></tfoot>
++            </table></div>
++        </div>
++        <div class="card">
++            <div class="card-header bg-white fw-semibold">Historial</div>
++            <ul class="list-group list-group-flush">
++            {% for e in eventos %}
++                <li class="list-group-item small">
++                    <strong>{{ e.fecha|date:"d/m/Y H:i" }}</strong> — {{ e.estado_nuevo }}
++                    {% if e.usuario %}· {{ e.usuario.get_username }}{% endif %}
++                    {% if e.nota %}<div class="text-muted">{{ e.nota }}</div>{% endif %}
++                </li>
++            {% endfor %}
++            </ul>
++        </div>
++    </div>
++    <div class="col-lg-4">
++        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Cliente</div><div class="card-body small">
++            <div class="fw-semibold">{{ pedido.cliente_nombre }}</div>
++            {% if pedido.cliente_documento %}<div>Documento: {{ pedido.cliente_documento }}</div>{% endif %}
++            <div>Tel.: {{ pedido.cliente_telefono }}</div>
++            {% if pedido.cliente_email %}<div>{{ pedido.cliente_email }}</div>{% endif %}
++            <hr class="my-2">
++            <div><strong>{{ pedido.get_tipo_entrega_display }}</strong></div>
++            {% if pedido.direccion_entrega %}<div>{{ pedido.direccion_entrega }}, {{ pedido.ciudad_entrega }}</div>{% endif %}
++            {% if pedido.notas_cliente %}<div class="mt-2 text-muted">“{{ pedido.notas_cliente }}”</div>{% endif %}
++        </div></div>
++
++        {% if siguientes %}
++        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Cambiar estado</div><div class="card-body">
++            <form method="post" action="{% url 'tienda:pedido_estado' pedido.pk %}">
++                {% csrf_token %}
++                <select name="estado" class="form-select mb-2">
++                    {% for valor, etiqueta in siguientes %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
++                </select>
++                <input type="text" name="nota" class="form-control mb-2" maxlength="255" placeholder="Nota (opcional)">
++                <button type="submit" class="btn btn-primary w-100">Actualizar estado</button>
++                <div class="form-text">Cancelar devuelve las unidades al inventario.</div>
++            </form>
++        </div></div>
++        {% endif %}
++
++        <div class="card"><div class="card-header bg-white fw-semibold">Venta</div><div class="card-body">
++            {% if pedido.venta %}
++                <p class="mb-2"><i class="bi bi-check-circle text-success"></i> Venta registrada:
++                <a href="{% url 'sales:sale_detail' pedido.venta.pk %}">{{ pedido.venta.numero }}</a></p>
++            {% elif puede_facturar %}
++                {% if not caja_abierta %}
++                    <div class="alert alert-warning small mb-0">Abre tu caja para poder registrar la venta de este pedido.</div>
++                {% else %}
++                <form method="post" action="{% url 'tienda:pedido_facturar' pedido.pk %}">
++                    {% csrf_token %}
++                    <label class="form-label small fw-semibold">Método de pago recibido</label>
++                    <select name="metodo_pago" class="form-select mb-2" required>
++                        {% for m in metodos_pago %}<option value="{{ m.pk }}">{{ m.nombre }}</option>{% endfor %}
++                    </select>
++                    <button type="submit" class="btn btn-success w-100">Registrar venta</button>
++                    <div class="form-text">Crea la venta definitiva sin volver a descontar stock (ya se descontó al recibir el pedido).</div>
++                </form>
++                {% endif %}
++            {% else %}
++                <p class="small text-muted mb-0">La venta se registra cuando el pedido está Entregado.</p>
++            {% endif %}
++        </div></div>
++    </div>
++</div>
++{% endblock %}
+
+--- a/templates/tienda/admin/pedidos.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/pedidos.html	2026-10-24 03:46:00.755729683 +0000
+@@ -0,0 +1,44 @@
++{% extends 'base.html' %}
++{% block title %}Pedidos online - GLT Cloud{% endblock %}
++{% block page_title %}Pedidos online{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++<form method="get" class="row g-2 mb-3">
++    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Número (WEB-00001), nombre o teléfono"></div>
++    <div class="col-md-3">
++        <select name="estado" class="form-select" onchange="this.form.submit()">
++            <option value="">Todos los estados</option>
++            {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
++        </select>
++    </div>
++    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
++</form>
++<div class="card"><div class="table-responsive">
++    <table class="table table-hover mb-0 align-middle">
++        <thead><tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Entrega</th><th class="text-end">Total</th><th>Estado</th><th>Venta</th><th>Fecha</th></tr></thead>
++        <tbody>
++        {% for p in pagina %}
++            <tr>
++                <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
++                <td>{{ p.cliente_nombre }}</td>
++                <td>{{ p.cliente_telefono }}</td>
++                <td>{{ p.get_tipo_entrega_display }}</td>
++                <td class="text-end">${{ p.total|floatformat:0 }}</td>
++                <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
++                <td>{% if p.venta_id %}<i class="bi bi-check-circle text-success"></i>{% else %}—{% endif %}</td>
++                <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
++            </tr>
++        {% empty %}
++            <tr><td colspan="8" class="text-center text-muted py-4">No hay pedidos.</td></tr>
++        {% endfor %}
++        </tbody>
++    </table>
++</div></div>
++{% if pagina.has_other_pages %}
++<nav class="mt-3 d-flex gap-2">
++    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Anterior</a>{% endif %}
++    <span class="align-self-center small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
++    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Siguiente</a>{% endif %}
++</nav>
++{% endif %}
++{% endblock %}
+
+--- a/templates/tienda/admin/resumen.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/admin/resumen.html	2026-10-24 03:46:00.753158608 +0000
+@@ -0,0 +1,58 @@
++{% extends 'base.html' %}
++{% block title %}Tienda online - GLT Cloud{% endblock %}
++{% block page_title %}Tienda online{% endblock %}
++{% block content %}
++{% include 'tienda/admin/_nav.html' %}
++
++<div class="alert {% if disponible %}alert-success{% else %}alert-warning{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-2">
++    <div>
++        {% if disponible %}
++            <i class="bi bi-check-circle"></i> Tu tienda está <strong>abierta al público</strong>:
++            <a href="{{ url_publica }}" target="_blank" rel="noopener">{{ url_publica }}</a>
++        {% else %}
++            <i class="bi bi-exclamation-triangle"></i> Tu tienda <strong>no está abierta al público</strong>.
++            Ábrela desde <a href="{% url 'tienda:configuracion' %}">Configuración</a> cuando tengas productos publicados.
++        {% endif %}
++    </div>
++</div>
++
++<div class="row g-3 mb-4">
++    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
++        <div class="text-muted small">Pedidos abiertos</div><div class="fs-3 fw-bold">{{ stats.pedidos_abiertos }}</div>
++    </div></div></div>
++    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
++        <div class="text-muted small">Pedidos totales</div><div class="fs-3 fw-bold">{{ stats.total_pedidos }}</div>
++    </div></div></div>
++    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
++        <div class="text-muted small">Monto en pedidos (sin cancelados)</div><div class="fs-3 fw-bold">${{ stats.monto_vigente|floatformat:0 }}</div>
++    </div></div></div>
++    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
++        <div class="text-muted small">Productos publicados / marcados</div>
++        <div class="fs-3 fw-bold">{{ stats.productos_publicados }} / {{ stats.productos_visibles }}</div>
++        <div class="small text-muted">Publicados = visibles con precio y stock</div>
++    </div></div></div>
++</div>
++
++<div class="card">
++    <div class="card-header bg-white fw-semibold">Pedidos recientes</div>
++    <div class="table-responsive">
++        <table class="table table-hover mb-0 align-middle">
++            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
++            <tbody>
++            {% for p in recientes %}
++                <tr>
++                    <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
++                    <td>{{ p.cliente_nombre }}</td>
++                    <td>{{ p.get_tipo_entrega_display }}</td>
++                    <td>${{ p.total|floatformat:0 }}</td>
++                    <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
++                    <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
++                </tr>
++            {% empty %}
++                <tr><td colspan="6" class="text-center text-muted py-4">Todavía no hay pedidos.</td></tr>
++            {% endfor %}
++            </tbody>
++        </table>
++    </div>
++</div>
++{% endblock %}
+
+--- a/templates/tienda/publica/base.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/base.html	2026-10-24 03:46:31.035717087 +0000
+@@ -0,0 +1,47 @@
++<!DOCTYPE html>
++<html lang="es">
++<head>
++    <meta charset="UTF-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1.0">
++    <title>{% block title %}{{ config.nombre_visible }}{% endblock %}</title>
++    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
++    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
++    <style>
++        :root { --tienda-primario: {{ config.color_primario }}; --tienda-secundario: {{ config.color_secundario }}; }
++        .tienda-nav { background: var(--tienda-secundario); }
++        .btn-tienda { background: var(--tienda-primario); border-color: var(--tienda-primario); color: #fff; }
++        .btn-tienda:hover { filter: brightness(.92); color: #fff; }
++        .text-tienda { color: var(--tienda-primario); }
++        .tienda-banner { background: var(--tienda-secundario) center/cover no-repeat; min-height: 180px; }
++        .producto-img { aspect-ratio: 1/1; object-fit: cover; background: #f1f3f5; }
++    </style>
++</head>
++<body class="bg-light">
++<nav class="navbar navbar-dark tienda-nav">
++    <div class="container">
++        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'tienda_publica:catalogo' slug %}">
++            {% if config.logo %}<img src="{{ config.logo.url }}" alt="" style="height:36px">{% endif %}
++            <span>{{ config.nombre_visible }}</span>
++        </a>
++        <a class="btn btn-tienda btn-sm" href="{% url 'tienda_publica:carrito' slug %}">
++            <i class="bi bi-cart3"></i> Carrito{% if carrito_unidades %} ({{ carrito_unidades }}){% endif %}
++        </a>
++    </div>
++</nav>
++<main class="container py-4">
++    {% for message in messages %}
++        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
++    {% endfor %}
++    {% block content %}{% endblock %}
++</main>
++<footer class="border-top bg-white py-4 mt-4">
++    <div class="container small text-muted">
++        <strong>{{ config.nombre_visible }}</strong>
++        {% if config.direccion_contacto %} · {{ config.direccion_contacto }}{% endif %}
++        {% if config.telefono_contacto %} · Tel. {{ config.telefono_contacto }}{% endif %}
++        {% if config.whatsapp_contacto %} · WhatsApp {{ config.whatsapp_contacto }}{% endif %}
++        {% if config.email_contacto %} · {{ config.email_contacto }}{% endif %}
++    </div>
++</footer>
++</body>
++</html>
+
+--- a/templates/tienda/publica/carrito.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/carrito.html	2026-10-24 03:46:31.037871423 +0000
+@@ -0,0 +1,41 @@
++{% extends 'tienda/publica/base.html' %}
++{% block title %}Carrito - {{ config.nombre_visible }}{% endblock %}
++{% block content %}
++<h1 class="h4 mb-3">Tu carrito</h1>
++{% if lineas %}
++<div class="card mb-3"><div class="table-responsive"><table class="table align-middle mb-0">
++    <thead><tr><th>Producto</th><th class="text-end">Precio</th><th style="width:140px">Cantidad</th><th class="text-end">Subtotal</th><th></th></tr></thead>
++    <tbody>
++    {% for l in lineas %}
++        <tr>
++            <td><a class="text-decoration-none" href="{% url 'tienda_publica:producto' slug l.producto.pk %}">{{ l.producto.nombre }}</a></td>
++            <td class="text-end">${{ l.pe.precio_venta|floatformat:0 }}</td>
++            <td>
++                <form method="post" action="{% url 'tienda_publica:carrito_actualizar' slug l.producto.pk %}" class="d-flex gap-1">
++                    {% csrf_token %}
++                    <input type="number" name="cantidad" value="{{ l.cantidad }}" min="0" max="{{ l.pe.stock }}" class="form-control form-control-sm">
++                    <button class="btn btn-sm btn-outline-secondary" type="submit" title="Actualizar"><i class="bi bi-arrow-repeat"></i></button>
++                </form>
++            </td>
++            <td class="text-end">${{ l.subtotal|floatformat:0 }}</td>
++            <td class="text-end">
++                <form method="post" action="{% url 'tienda_publica:carrito_quitar' slug l.producto.pk %}">{% csrf_token %}
++                    <button class="btn btn-sm btn-outline-danger" type="submit" title="Quitar"><i class="bi bi-trash"></i></button>
++                </form>
++            </td>
++        </tr>
++    {% endfor %}
++    </tbody>
++    <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end">${{ total|floatformat:0 }}</th><th></th></tr></tfoot>
++</table></div></div>
++<div class="d-flex justify-content-between">
++    <a href="{% url 'tienda_publica:catalogo' slug %}" class="btn btn-outline-secondary">Seguir comprando</a>
++    <a href="{% url 'tienda_publica:checkout' slug %}" class="btn btn-tienda">Finalizar pedido</a>
++</div>
++{% else %}
++<div class="text-center text-muted py-5">
++    Tu carrito está vacío.<br>
++    <a href="{% url 'tienda_publica:catalogo' slug %}" class="btn btn-tienda mt-3">Ver productos</a>
++</div>
++{% endif %}
++{% endblock %}
+
+--- a/templates/tienda/publica/catalogo.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/catalogo.html	2026-10-24 03:46:31.036520249 +0000
+@@ -0,0 +1,49 @@
++{% extends 'tienda/publica/base.html' %}
++{% block content %}
++{% if config.banner or config.eslogan or config.descripcion %}
++<div class="tienda-banner rounded-3 mb-4 d-flex align-items-end text-white" {% if config.banner %}style="background-image:url('{{ config.banner.url }}')"{% endif %}>
++    <div class="p-4" style="background:linear-gradient(transparent,rgba(0,0,0,.55));width:100%">
++        {% if config.eslogan %}<h2 class="h3 mb-1">{{ config.eslogan }}</h2>{% endif %}
++        {% if config.descripcion %}<p class="mb-0">{{ config.descripcion }}</p>{% endif %}
++    </div>
++</div>
++{% endif %}
++<form method="get" class="row g-2 mb-4">
++    <div class="col-md-6"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar productos"></div>
++    <div class="col-md-4">
++        <select name="categoria" class="form-select" onchange="this.form.submit()">
++            <option value="">Todas las categorías</option>
++            {% for c in categorias %}<option value="{{ c.pk }}" {% if categoria_id == c.pk %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
++        </select>
++    </div>
++    <div class="col-md-2"><button class="btn btn-tienda w-100" type="submit">Buscar</button></div>
++</form>
++<div class="row g-3">
++    {% for pe in pagina %}
++    <div class="col-6 col-md-4 col-lg-3">
++        <div class="card h-100 shadow-sm">
++            <a href="{% url 'tienda_publica:producto' slug pe.producto_id %}">
++                {% if pe.producto.imagen %}<img src="{{ pe.producto.imagen.url }}" class="card-img-top producto-img" alt="{{ pe.producto.nombre }}">
++                {% else %}<div class="producto-img d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-1"></i></div>{% endif %}
++            </a>
++            <div class="card-body d-flex flex-column">
++                <a class="text-decoration-none text-dark fw-semibold" href="{% url 'tienda_publica:producto' slug pe.producto_id %}">{{ pe.producto.nombre }}</a>
++                <div class="small text-muted">{{ pe.producto.marca }}</div>
++                <div class="mt-auto pt-2 fs-5 fw-bold text-tienda">${{ pe.precio_venta|floatformat:0 }}</div>
++                {% if pe.disponibilidad == 'agotado' %}<span class="badge text-bg-secondary align-self-start">Agotado</span>
++                {% elif pe.disponibilidad == 'pocas' %}<span class="badge text-bg-warning align-self-start">Pocas unidades</span>{% endif %}
++            </div>
++        </div>
++    </div>
++    {% empty %}
++    <div class="col-12 text-center text-muted py-5">No hay productos disponibles por ahora.</div>
++    {% endfor %}
++</div>
++{% if pagina.has_other_pages %}
++<nav class="mt-4 d-flex gap-2 justify-content-center">
++    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}{% if categoria_id %}&categoria={{ categoria_id }}{% endif %}">Anterior</a>{% endif %}
++    <span class="align-self-center small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
++    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}{% if categoria_id %}&categoria={{ categoria_id }}{% endif %}">Siguiente</a>{% endif %}
++</nav>
++{% endif %}
++{% endblock %}
+
+--- a/templates/tienda/publica/checkout.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/checkout.html	2026-10-24 03:46:31.038499020 +0000
+@@ -0,0 +1,38 @@
++{% extends 'tienda/publica/base.html' %}
++{% block title %}Finalizar pedido - {{ config.nombre_visible }}{% endblock %}
++{% block content %}
++<h1 class="h4 mb-3">Finalizar pedido</h1>
++<div class="row g-4">
++    <div class="col-lg-7">
++        <div class="card"><div class="card-body">
++            <form method="post" novalidate>
++                {% csrf_token %}
++                {{ form.clave }}{{ form.sitio_web }}
++                {{ form.non_field_errors }}
++                <div class="row g-3">
++                    {% for field in form.visible_fields %}
++                    <div class="{% if field.name == 'notas_cliente' %}col-12{% else %}col-md-6{% endif %}">
++                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
++                        {{ field }}
++                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
++                    </div>
++                    {% endfor %}
++                </div>
++                <button type="submit" class="btn btn-tienda mt-4 w-100">Confirmar pedido</button>
++            </form>
++        </div></div>
++    </div>
++    <div class="col-lg-5">
++        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Resumen</div>
++            <ul class="list-group list-group-flush">
++            {% for l in lineas %}
++                <li class="list-group-item d-flex justify-content-between"><span>{{ l.cantidad }} × {{ l.producto.nombre }}</span><span>${{ l.subtotal|floatformat:0 }}</span></li>
++            {% endfor %}
++                <li class="list-group-item d-flex justify-content-between fw-bold"><span>Total</span><span>${{ total|floatformat:0 }}</span></li>
++            </ul>
++        </div>
++        {% if config.instrucciones_entrega %}<div class="card mb-3"><div class="card-body small"><strong>Entrega</strong><br>{{ config.instrucciones_entrega|linebreaksbr }}</div></div>{% endif %}
++        {% if config.instrucciones_pago %}<div class="card"><div class="card-body small"><strong>Pago</strong><br>{{ config.instrucciones_pago|linebreaksbr }}</div></div>{% endif %}
++    </div>
++</div>
++{% endblock %}
+
+--- a/templates/tienda/publica/pedido.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/pedido.html	2026-10-24 03:46:31.039121923 +0000
+@@ -0,0 +1,20 @@
++{% extends 'tienda/publica/base.html' %}
++{% block title %}Pedido {{ pedido.numero_display }} - {{ config.nombre_visible }}{% endblock %}
++{% block content %}
++<div class="card"><div class="card-body">
++    <h1 class="h4"><i class="bi bi-bag-check text-tienda"></i> Pedido {{ pedido.numero_display }}</h1>
++    <p class="mb-1">Estado: <span class="badge text-bg-secondary">{{ pedido.get_estado_display }}</span></p>
++    <p class="text-muted small">Guarda esta página: es tu enlace de seguimiento. {{ config.nombre_visible }} se pondrá en contacto contigo para coordinar pago y entrega.</p>
++    <table class="table">
++        <tbody>
++        {% for it in items %}
++            <tr><td>{{ it.cantidad }} × {{ it.nombre }}</td><td class="text-end">${{ it.subtotal|floatformat:0 }}</td></tr>
++        {% endfor %}
++        </tbody>
++        <tfoot><tr><th>Total</th><th class="text-end">${{ pedido.total|floatformat:0 }}</th></tr></tfoot>
++    </table>
++    <p class="mb-1"><strong>{{ pedido.get_tipo_entrega_display }}</strong>{% if pedido.direccion_entrega %} — {{ pedido.direccion_entrega }}, {{ pedido.ciudad_entrega }}{% endif %}</p>
++    {% if config.instrucciones_pago %}<p class="small mt-3"><strong>Cómo pagar:</strong><br>{{ config.instrucciones_pago|linebreaksbr }}</p>{% endif %}
++    <a href="{% url 'tienda_publica:catalogo' slug %}" class="btn btn-outline-secondary mt-2">Volver a la tienda</a>
++</div></div>
++{% endblock %}
+
+--- a/templates/tienda/publica/producto.html	1970-01-01 00:00:00.000000000 +0000
++++ b/templates/tienda/publica/producto.html	2026-10-24 03:46:31.037185439 +0000
+@@ -0,0 +1,30 @@
++{% extends 'tienda/publica/base.html' %}
++{% block title %}{{ producto.nombre }} - {{ config.nombre_visible }}{% endblock %}
++{% block content %}
++<a href="{% url 'tienda_publica:catalogo' slug %}" class="small text-decoration-none">&larr; Volver al catálogo</a>
++<div class="row g-4 mt-1">
++    <div class="col-md-5">
++        {% if producto.imagen %}<img src="{{ producto.imagen.url }}" class="img-fluid rounded producto-img w-100" alt="{{ producto.nombre }}">
++        {% else %}<div class="producto-img rounded d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image display-1"></i></div>{% endif %}
++    </div>
++    <div class="col-md-7">
++        <h1 class="h3">{{ producto.nombre }}</h1>
++        <div class="text-muted">{{ producto.marca }} {{ producto.modelo }}</div>
++        <div class="display-6 fw-bold text-tienda my-3">${{ pe.precio_venta|floatformat:0 }}</div>
++        <div class="small text-muted mb-3">IVA incluido cuando aplica.</div>
++        {% if producto.descripcion %}<p>{{ producto.descripcion|linebreaksbr }}</p>{% endif %}
++        {% if pe.disponibilidad == 'agotado' %}
++            <span class="badge text-bg-secondary fs-6">Agotado</span>
++        {% else %}
++            {% if pe.disponibilidad == 'pocas' %}<div class="badge text-bg-warning mb-2">Pocas unidades</div>{% endif %}
++            <form method="post" action="{% url 'tienda_publica:carrito_agregar' slug producto.pk %}" class="d-flex gap-2 align-items-center">
++                {% csrf_token %}
++                <select name="cantidad" class="form-select" style="width:90px">
++                    {% for n in cantidades %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
++                </select>
++                <button type="submit" class="btn btn-tienda"><i class="bi bi-cart-plus"></i> Agregar al carrito</button>
++            </form>
++        {% endif %}
++    </div>
++</div>
++{% endblock %}
+
+--- a/tenants/middleware.py	2026-10-24 03:42:16.538685524 +0000
++++ b/tenants/middleware.py	2026-10-24 03:45:17.390355112 +0000
+@@ -90,6 +90,7 @@
+     '/admin/',
+     '/cuentas/',
+     '/licencia/',
++    '/tienda/',  # tienda pública: se decide por slug, no por la empresa del usuario ERP
+     '/static/',
+     '/media/',
+ )
+
+--- a/tienda/admin.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/admin.py	2026-10-24 03:45:17.364308922 +0000
+@@ -0,0 +1,28 @@
++from django.contrib import admin
++
++from .models import PedidoOnline, PedidoOnlineEvento, PedidoOnlineItem, TiendaConfig
++
++
++@admin.register(TiendaConfig)
++class TiendaConfigAdmin(admin.ModelAdmin):
++    list_display = ('empresa', 'publicada', 'permite_recogida', 'permite_envio')
++    list_filter = ('publicada',)
++
++
++class ItemInline(admin.TabularInline):
++    model = PedidoOnlineItem
++    extra = 0
++    readonly_fields = ('producto', 'nombre', 'codigo', 'cantidad', 'precio_unitario', 'subtotal')
++    can_delete = False
++
++
++@admin.register(PedidoOnline)
++class PedidoOnlineAdmin(admin.ModelAdmin):
++    list_display = ('numero', 'empresa', 'cliente_nombre', 'estado', 'total', 'venta', 'fecha_creacion')
++    list_filter = ('estado', 'empresa')
++    search_fields = ('cliente_nombre', 'cliente_telefono')
++    readonly_fields = ('token', 'venta', 'stock_reservado', 'subtotal', 'total')
++    inlines = [ItemInline]
++
++
++admin.site.register(PedidoOnlineEvento)
+
+--- a/tienda/apps.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/apps.py	2026-10-24 03:43:01.819194302 +0000
+@@ -0,0 +1,7 @@
++from django.apps import AppConfig
++
++
++class TiendaConfigApp(AppConfig):
++    default_auto_field = 'django.db.models.BigAutoField'
++    name = 'tienda'
++    verbose_name = 'Tienda Online'
+
+--- a/tienda/forms.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/forms.py	2026-10-24 03:44:45.393132307 +0000
+@@ -0,0 +1,120 @@
++import re
++
++from django import forms
++
++from .models import PedidoOnline, TiendaConfig
++
++MAX_IMAGEN_BYTES = 3 * 1024 * 1024
++
++
++def _validar_imagen(archivo):
++    if archivo and hasattr(archivo, 'size') and archivo.size > MAX_IMAGEN_BYTES:
++        raise forms.ValidationError('La imagen no puede pesar más de 3 MB.')
++    return archivo
++
++
++class DisenoForm(forms.ModelForm):
++    class Meta:
++        model = TiendaConfig
++        fields = (
++            'nombre_comercial', 'eslogan', 'descripcion', 'logo', 'banner',
++            'color_primario', 'color_secundario',
++            'email_contacto', 'telefono_contacto', 'whatsapp_contacto', 'direccion_contacto',
++        )
++        widgets = {
++            'nombre_comercial': forms.TextInput(attrs={'class': 'form-control'}),
++            'eslogan': forms.TextInput(attrs={'class': 'form-control'}),
++            'descripcion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
++            'logo': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
++            'banner': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
++            'color_primario': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
++            'color_secundario': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
++            'email_contacto': forms.EmailInput(attrs={'class': 'form-control'}),
++            'telefono_contacto': forms.TextInput(attrs={'class': 'form-control'}),
++            'whatsapp_contacto': forms.TextInput(attrs={'class': 'form-control'}),
++            'direccion_contacto': forms.TextInput(attrs={'class': 'form-control'}),
++        }
++
++    def clean_logo(self):
++        return _validar_imagen(self.cleaned_data.get('logo'))
++
++    def clean_banner(self):
++        return _validar_imagen(self.cleaned_data.get('banner'))
++
++
++class ConfiguracionForm(forms.ModelForm):
++    class Meta:
++        model = TiendaConfig
++        fields = (
++            'publicada', 'permite_recogida', 'permite_envio',
++            'instrucciones_entrega', 'instrucciones_pago', 'mostrar_agotados',
++        )
++        widgets = {
++            'publicada': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
++            'permite_recogida': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
++            'permite_envio': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
++            'mostrar_agotados': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
++            'instrucciones_entrega': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
++            'instrucciones_pago': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
++        }
++
++    def clean(self):
++        datos = super().clean()
++        if datos.get('publicada') and not (datos.get('permite_recogida') or datos.get('permite_envio')):
++            raise forms.ValidationError(
++                'Para abrir la tienda al público activa al menos una opción de entrega.'
++            )
++        return datos
++
++
++class CheckoutForm(forms.Form):
++    """Datos del comprador. Es un formulario PÚBLICO: valida todo en servidor
++    y trae un campo trampa (`sitio_web`) contra bots."""
++
++    cliente_nombre = forms.CharField(label='Nombre completo', max_length=150)
++    cliente_documento = forms.CharField(label='Documento (opcional)', max_length=30, required=False)
++    cliente_telefono = forms.CharField(label='Teléfono / WhatsApp', max_length=30)
++    cliente_email = forms.EmailField(label='Correo (opcional)', required=False)
++    tipo_entrega = forms.ChoiceField(label='Entrega', choices=PedidoOnline.Entrega.choices)
++    direccion_entrega = forms.CharField(label='Dirección de entrega', max_length=200, required=False)
++    ciudad_entrega = forms.CharField(label='Ciudad', max_length=100, required=False)
++    notas_cliente = forms.CharField(
++        label='Notas para la tienda', required=False, max_length=500,
++        widget=forms.Textarea(attrs={'rows': 3}),
++    )
++    clave = forms.CharField(max_length=64, required=False, widget=forms.HiddenInput)
++    sitio_web = forms.CharField(required=False, widget=forms.HiddenInput)
++
++    def __init__(self, *args, config=None, **kwargs):
++        super().__init__(*args, **kwargs)
++        opciones = []
++        if config is not None:
++            if config.permite_recogida:
++                opciones.append(PedidoOnline.Entrega.RECOGIDA)
++            if config.permite_envio:
++                opciones.append(PedidoOnline.Entrega.ENVIO)
++        self.fields['tipo_entrega'].choices = [c for c in PedidoOnline.Entrega.choices if c[0] in opciones]
++        for nombre, campo in self.fields.items():
++            if nombre in ('clave', 'sitio_web'):
++                continue
++            campo.widget.attrs.setdefault('class', 'form-select' if nombre == 'tipo_entrega' else 'form-control')
++
++    def clean_sitio_web(self):
++        if self.cleaned_data.get('sitio_web'):
++            raise forms.ValidationError('Solicitud inválida.')
++        return ''
++
++    def clean_cliente_telefono(self):
++        telefono = self.cleaned_data['cliente_telefono'].strip()
++        if len(re.sub(r'\D', '', telefono)) < 7:
++            raise forms.ValidationError('Ingresa un teléfono válido.')
++        return telefono
++
++    def clean(self):
++        datos = super().clean()
++        if datos.get('tipo_entrega') == PedidoOnline.Entrega.ENVIO:
++            if not (datos.get('direccion_entrega') or '').strip():
++                self.add_error('direccion_entrega', 'La dirección es obligatoria para envíos.')
++            if not (datos.get('ciudad_entrega') or '').strip():
++                self.add_error('ciudad_entrega', 'La ciudad es obligatoria para envíos.')
++        return datos
+
+--- a/tienda/migrations/0001_initial.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/migrations/0001_initial.py	2026-10-24 03:43:21.491036593 +0000
+@@ -0,0 +1,124 @@
++import uuid
++
++import django.core.validators
++import django.db.models.deletion
++from django.conf import settings
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = [
++        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
++        ('tenants', '0006_empresa_empresa_principal_empresaacceso_activo_and_more'),
++        ('inventory', '0011_conteo_fisico'),
++        ('sales', '0019_alter_salepayment_metodo_pago_required'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='TiendaConfig',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('publicada', models.BooleanField(default=False, help_text='Si está apagada, la tienda pública responde "no disponible" aunque el módulo esté activo.', verbose_name='Tienda abierta al público')),
++                ('nombre_comercial', models.CharField(blank=True, max_length=150, verbose_name='Nombre comercial')),
++                ('eslogan', models.CharField(blank=True, max_length=200, verbose_name='Eslogan')),
++                ('descripcion', models.TextField(blank=True, verbose_name='Descripción')),
++                ('logo', models.ImageField(blank=True, null=True, upload_to='tienda/logos/', verbose_name='Logotipo')),
++                ('banner', models.ImageField(blank=True, null=True, upload_to='tienda/banners/', verbose_name='Banner')),
++                ('color_primario', models.CharField(default='#0d6efd', max_length=7, validators=[django.core.validators.RegexValidator('^#[0-9a-fA-F]{6}$', 'Usa un color hexadecimal de 6 dígitos, ej. #0d6efd.')], verbose_name='Color principal')),
++                ('color_secundario', models.CharField(default='#212529', max_length=7, validators=[django.core.validators.RegexValidator('^#[0-9a-fA-F]{6}$', 'Usa un color hexadecimal de 6 dígitos, ej. #0d6efd.')], verbose_name='Color secundario')),
++                ('email_contacto', models.EmailField(blank=True, max_length=254, verbose_name='Correo de contacto')),
++                ('telefono_contacto', models.CharField(blank=True, max_length=30, verbose_name='Teléfono')),
++                ('whatsapp_contacto', models.CharField(blank=True, max_length=30, verbose_name='WhatsApp')),
++                ('direccion_contacto', models.CharField(blank=True, max_length=200, verbose_name='Dirección')),
++                ('permite_recogida', models.BooleanField(default=True, verbose_name='Permitir recoger en tienda')),
++                ('permite_envio', models.BooleanField(default=False, verbose_name='Permitir envío a domicilio')),
++                ('instrucciones_entrega', models.TextField(blank=True, help_text='Costos, zonas y tiempos de envío o dirección de recogida. Se muestra al cliente.', verbose_name='Instrucciones de entrega')),
++                ('instrucciones_pago', models.TextField(blank=True, help_text='Cómo pagar (transferencia, contra entrega, etc.). La tienda no procesa pagos en línea.', verbose_name='Instrucciones de pago')),
++                ('mostrar_agotados', models.BooleanField(default=False, help_text='Si está activo, los agotados aparecen marcados como "Agotado" y no se pueden comprar.', verbose_name='Mostrar productos agotados')),
++                ('ultimo_numero_pedido', models.PositiveIntegerField(default=0, editable=False)),
++                ('fecha_actualizacion', models.DateTimeField(auto_now=True)),
++                ('empresa', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='tienda_config', to='tenants.empresa', verbose_name='Empresa')),
++            ],
++            options={
++                'verbose_name': 'Configuración de tienda online',
++                'verbose_name_plural': 'Configuraciones de tienda online',
++            },
++        ),
++        migrations.CreateModel(
++            name='PedidoOnline',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('numero', models.PositiveIntegerField(help_text='Consecutivo por empresa.', verbose_name='Número')),
++                ('token', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Identificador no adivinable con el que el cliente consulta su pedido.', unique=True, verbose_name='Código de seguimiento')),
++                ('clave_idempotencia', models.CharField(blank=True, editable=False, help_text='Evita pedidos duplicados si el cliente envía dos veces el mismo formulario.', max_length=64, null=True)),
++                ('estado', models.CharField(choices=[('pendiente', 'Pendiente'), ('confirmado', 'Confirmado'), ('en_preparacion', 'En preparación'), ('listo', 'Listo para entregar'), ('enviado', 'Enviado'), ('entregado', 'Entregado'), ('cancelado', 'Cancelado')], db_index=True, default='pendiente', max_length=20, verbose_name='Estado')),
++                ('tipo_entrega', models.CharField(choices=[('recogida', 'Recoger en tienda'), ('envio', 'Envío a domicilio')], default='recogida', max_length=10, verbose_name='Entrega')),
++                ('cliente_nombre', models.CharField(max_length=150, verbose_name='Nombre')),
++                ('cliente_documento', models.CharField(blank=True, max_length=30, verbose_name='Documento')),
++                ('cliente_telefono', models.CharField(max_length=30, verbose_name='Teléfono')),
++                ('cliente_email', models.EmailField(blank=True, max_length=254, verbose_name='Correo')),
++                ('direccion_entrega', models.CharField(blank=True, max_length=200, verbose_name='Dirección de entrega')),
++                ('ciudad_entrega', models.CharField(blank=True, max_length=100, verbose_name='Ciudad')),
++                ('notas_cliente', models.TextField(blank=True, verbose_name='Notas del cliente')),
++                ('subtotal', models.DecimalField(decimal_places=2, default=0, max_digits=14, verbose_name='Subtotal')),
++                ('total', models.DecimalField(decimal_places=2, default=0, max_digits=14, verbose_name='Total')),
++                ('stock_reservado', models.BooleanField(default=False, help_text='True mientras las unidades de este pedido están descontadas del inventario.', verbose_name='Stock reservado')),
++                ('fecha_creacion', models.DateTimeField(auto_now_add=True, verbose_name='Fecha')),
++                ('fecha_actualizacion', models.DateTimeField(auto_now=True)),
++                ('empresa', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='pedidos_online', to='tenants.empresa', verbose_name='Empresa')),
++                ('venta', models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='pedido_online', to='sales.sale', verbose_name='Venta registrada')),
++            ],
++            options={
++                'verbose_name': 'Pedido online',
++                'verbose_name_plural': 'Pedidos online',
++                'ordering': ['-fecha_creacion', '-id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='PedidoOnlineItem',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('nombre', models.CharField(max_length=150)),
++                ('codigo', models.CharField(blank=True, max_length=50)),
++                ('cantidad', models.PositiveIntegerField(default=1)),
++                ('precio_unitario', models.DecimalField(decimal_places=2, default=0, max_digits=12)),
++                ('subtotal', models.DecimalField(decimal_places=2, default=0, max_digits=14)),
++                ('pedido', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='items', to='tienda.pedidoonline')),
++                ('producto', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='items_pedido_online', to='inventory.product')),
++            ],
++            options={
++                'verbose_name': 'Ítem de pedido online',
++                'verbose_name_plural': 'Ítems de pedido online',
++                'ordering': ['id'],
++            },
++        ),
++        migrations.CreateModel(
++            name='PedidoOnlineEvento',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('estado_anterior', models.CharField(blank=True, max_length=20)),
++                ('estado_nuevo', models.CharField(max_length=20)),
++                ('nota', models.CharField(blank=True, max_length=255)),
++                ('fecha', models.DateTimeField(auto_now_add=True)),
++                ('pedido', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='eventos', to='tienda.pedidoonline')),
++                ('usuario', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
++            ],
++            options={
++                'verbose_name': 'Evento de pedido online',
++                'verbose_name_plural': 'Eventos de pedido online',
++                'ordering': ['fecha', 'id'],
++            },
++        ),
++        migrations.AddConstraint(
++            model_name='pedidoonline',
++            constraint=models.UniqueConstraint(fields=('empresa', 'numero'), name='tienda_pedido_numero_unico_por_empresa'),
++        ),
++        migrations.AddConstraint(
++            model_name='pedidoonline',
++            constraint=models.UniqueConstraint(fields=('empresa', 'clave_idempotencia'), name='tienda_pedido_clave_unica_por_empresa'),
++        ),
++    ]
+
+--- a/tienda/models.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/models.py	2026-10-24 03:43:01.821302190 +0000
+@@ -0,0 +1,215 @@
++"""
++Módulo Tienda Online (multiempresa).
++
++Principios de diseño (ver también `tienda/services.py`):
++
++* **No hay inventario ni catálogo paralelo.** La tienda lee los mismos
++  `inventory.ProductoEmpresa` (stock y precio reales por empresa) que usa el
++  POS. Lo único que se agrega al inventario es el interruptor
++  `ProductoEmpresa.visible_en_tienda`.
++* **Reserva = descuento real de stock.** Al crear un pedido online el stock se
++  descuenta de `ProductoEmpresa.stock` (así el POS y la tienda ven siempre la
++  misma existencia y no hay sobreventa). Cancelar el pedido lo devuelve. El
++  indicador `PedidoOnline.stock_reservado` impide devolverlo dos veces.
++* **El pedido NO es una venta.** `PedidoOnline` vive aparte. La venta definitiva
++  (`sales.Sale`) se registra una sola vez, manualmente, cuando el pedido está
++  Entregado y hay una caja abierta (`PedidoOnline.venta`, OneToOne); esa venta
++  NO vuelve a descontar stock porque ya se descontó al reservar.
++* No hay pasarela de pago, dominios propios ni transportadoras: el pago y la
++  entrega se coordinan con la tienda (instrucciones en texto libre).
++"""
++
++import uuid
++
++from django.conf import settings
++from django.core.validators import RegexValidator
++from django.db import models
++
++COLOR_HEX = RegexValidator(r'^#[0-9a-fA-F]{6}$', 'Usa un color hexadecimal de 6 dígitos, ej. #0d6efd.')
++
++
++class TiendaConfig(models.Model):
++    """Configuración de la tienda online de UNA empresa (OneToOne)."""
++
++    empresa = models.OneToOneField(
++        'tenants.Empresa', on_delete=models.CASCADE, related_name='tienda_config', verbose_name='Empresa',
++    )
++    publicada = models.BooleanField(
++        'Tienda abierta al público', default=False,
++        help_text='Si está apagada, la tienda pública responde "no disponible" aunque el módulo esté activo.',
++    )
++
++    # --- Diseño ---
++    nombre_comercial = models.CharField('Nombre comercial', max_length=150, blank=True)
++    eslogan = models.CharField('Eslogan', max_length=200, blank=True)
++    descripcion = models.TextField('Descripción', blank=True)
++    logo = models.ImageField('Logotipo', upload_to='tienda/logos/', null=True, blank=True)
++    banner = models.ImageField('Banner', upload_to='tienda/banners/', null=True, blank=True)
++    color_primario = models.CharField('Color principal', max_length=7, default='#0d6efd', validators=[COLOR_HEX])
++    color_secundario = models.CharField('Color secundario', max_length=7, default='#212529', validators=[COLOR_HEX])
++
++    # --- Contacto público ---
++    email_contacto = models.EmailField('Correo de contacto', blank=True)
++    telefono_contacto = models.CharField('Teléfono', max_length=30, blank=True)
++    whatsapp_contacto = models.CharField('WhatsApp', max_length=30, blank=True)
++    direccion_contacto = models.CharField('Dirección', max_length=200, blank=True)
++
++    # --- Entrega y pago (sin integraciones: solo opciones y texto) ---
++    permite_recogida = models.BooleanField('Permitir recoger en tienda', default=True)
++    permite_envio = models.BooleanField('Permitir envío a domicilio', default=False)
++    instrucciones_entrega = models.TextField(
++        'Instrucciones de entrega', blank=True,
++        help_text='Costos, zonas y tiempos de envío o dirección de recogida. Se muestra al cliente.',
++    )
++    instrucciones_pago = models.TextField(
++        'Instrucciones de pago', blank=True,
++        help_text='Cómo pagar (transferencia, contra entrega, etc.). La tienda no procesa pagos en línea.',
++    )
++    mostrar_agotados = models.BooleanField(
++        'Mostrar productos agotados', default=False,
++        help_text='Si está activo, los agotados aparecen marcados como "Agotado" y no se pueden comprar.',
++    )
++
++    # Consecutivo de pedidos por empresa (se incrementa con la fila bloqueada).
++    ultimo_numero_pedido = models.PositiveIntegerField(default=0, editable=False)
++    fecha_actualizacion = models.DateTimeField(auto_now=True)
++
++    class Meta:
++        verbose_name = 'Configuración de tienda online'
++        verbose_name_plural = 'Configuraciones de tienda online'
++
++    def __str__(self):
++        return f'Tienda online de {self.empresa}'
++
++    @classmethod
++    def para_empresa(cls, empresa):
++        """Config de la empresa (se crea con valores por defecto si no existe,
++        precargando nombre y contacto desde `tenants.Empresa`)."""
++        config, _ = cls.objects.get_or_create(
++            empresa=empresa,
++            defaults={
++                'nombre_comercial': empresa.nombre_comercial,
++                'email_contacto': empresa.email,
++                'telefono_contacto': empresa.telefono,
++                'whatsapp_contacto': empresa.whatsapp,
++                'direccion_contacto': empresa.direccion,
++            },
++        )
++        return config
++
++    @property
++    def nombre_visible(self):
++        return self.nombre_comercial or self.empresa.nombre_comercial
++
++
++class PedidoOnline(models.Model):
++    """Pedido hecho desde la tienda pública."""
++
++    class Estado(models.TextChoices):
++        PENDIENTE = 'pendiente', 'Pendiente'
++        CONFIRMADO = 'confirmado', 'Confirmado'
++        EN_PREPARACION = 'en_preparacion', 'En preparación'
++        LISTO = 'listo', 'Listo para entregar'
++        ENVIADO = 'enviado', 'Enviado'
++        ENTREGADO = 'entregado', 'Entregado'
++        CANCELADO = 'cancelado', 'Cancelado'
++
++    class Entrega(models.TextChoices):
++        RECOGIDA = 'recogida', 'Recoger en tienda'
++        ENVIO = 'envio', 'Envío a domicilio'
++
++    empresa = models.ForeignKey(
++        'tenants.Empresa', on_delete=models.CASCADE, related_name='pedidos_online', verbose_name='Empresa',
++    )
++    numero = models.PositiveIntegerField('Número', help_text='Consecutivo por empresa.')
++    token = models.UUIDField(
++        'Código de seguimiento', default=uuid.uuid4, unique=True, editable=False,
++        help_text='Identificador no adivinable con el que el cliente consulta su pedido.',
++    )
++    clave_idempotencia = models.CharField(
++        max_length=64, null=True, blank=True, editable=False,
++        help_text='Evita pedidos duplicados si el cliente envía dos veces el mismo formulario.',
++    )
++    estado = models.CharField('Estado', max_length=20, choices=Estado.choices, default=Estado.PENDIENTE, db_index=True)
++    tipo_entrega = models.CharField('Entrega', max_length=10, choices=Entrega.choices, default=Entrega.RECOGIDA)
++
++    cliente_nombre = models.CharField('Nombre', max_length=150)
++    cliente_documento = models.CharField('Documento', max_length=30, blank=True)
++    cliente_telefono = models.CharField('Teléfono', max_length=30)
++    cliente_email = models.EmailField('Correo', blank=True)
++    direccion_entrega = models.CharField('Dirección de entrega', max_length=200, blank=True)
++    ciudad_entrega = models.CharField('Ciudad', max_length=100, blank=True)
++    notas_cliente = models.TextField('Notas del cliente', blank=True)
++
++    subtotal = models.DecimalField('Subtotal', max_digits=14, decimal_places=2, default=0)
++    total = models.DecimalField('Total', max_digits=14, decimal_places=2, default=0)
++
++    stock_reservado = models.BooleanField(
++        'Stock reservado', default=False,
++        help_text='True mientras las unidades de este pedido están descontadas del inventario.',
++    )
++    venta = models.OneToOneField(
++        'sales.Sale', on_delete=models.PROTECT, null=True, blank=True,
++        related_name='pedido_online', verbose_name='Venta registrada',
++    )
++    fecha_creacion = models.DateTimeField('Fecha', auto_now_add=True)
++    fecha_actualizacion = models.DateTimeField(auto_now=True)
++
++    class Meta:
++        verbose_name = 'Pedido online'
++        verbose_name_plural = 'Pedidos online'
++        ordering = ['-fecha_creacion', '-id']
++        constraints = [
++            models.UniqueConstraint(fields=['empresa', 'numero'], name='tienda_pedido_numero_unico_por_empresa'),
++            models.UniqueConstraint(
++                fields=['empresa', 'clave_idempotencia'], name='tienda_pedido_clave_unica_por_empresa',
++            ),
++        ]
++
++    def __str__(self):
++        return f'{self.numero_display} - {self.cliente_nombre}'
++
++    @property
++    def numero_display(self):
++        return f'WEB-{self.numero:05d}'
++
++
++class PedidoOnlineItem(models.Model):
++    """Línea del pedido. Guarda una copia (nombre, código, precio) para que el
++    pedido no cambie si luego se edita el producto."""
++
++    pedido = models.ForeignKey(PedidoOnline, on_delete=models.CASCADE, related_name='items')
++    producto = models.ForeignKey(
++        'inventory.Product', on_delete=models.PROTECT, related_name='items_pedido_online',
++    )
++    nombre = models.CharField(max_length=150)
++    codigo = models.CharField(max_length=50, blank=True)
++    cantidad = models.PositiveIntegerField(default=1)
++    precio_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0)
++    subtotal = models.DecimalField(max_digits=14, decimal_places=2, default=0)
++
++    class Meta:
++        verbose_name = 'Ítem de pedido online'
++        verbose_name_plural = 'Ítems de pedido online'
++        ordering = ['id']
++
++    def __str__(self):
++        return f'{self.cantidad} x {self.nombre}'
++
++
++class PedidoOnlineEvento(models.Model):
++    """Historial de cambios de estado de un pedido."""
++
++    pedido = models.ForeignKey(PedidoOnline, on_delete=models.CASCADE, related_name='eventos')
++    estado_anterior = models.CharField(max_length=20, blank=True)
++    estado_nuevo = models.CharField(max_length=20)
++    usuario = models.ForeignKey(
++        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
++    )
++    nota = models.CharField(max_length=255, blank=True)
++    fecha = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        verbose_name = 'Evento de pedido online'
++        verbose_name_plural = 'Eventos de pedido online'
++        ordering = ['fecha', 'id']
+
+--- a/tienda/services.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/services.py	2026-10-24 03:44:02.949010770 +0000
+@@ -0,0 +1,349 @@
++"""
++Reglas de negocio de la Tienda Online. Todo lo que toca inventario o ventas
++pasa por aquí (las vistas solo validan entrada y llaman a estas funciones).
++
++Ciclo de vida de un pedido y su relación con inventario y ventas
++----------------------------------------------------------------
++    PENDIENTE ──► CONFIRMADO ──► EN_PREPARACION ──► LISTO ──► ENVIADO ──► ENTREGADO
++        │             │               │               │          │
++        └─────────────┴───────────────┴───────────────┴──────────┴──► CANCELADO
++
++* Al crear el pedido (PENDIENTE) el stock se descuenta de
++  `ProductoEmpresa.stock` con un UPDATE condicional (`stock >= cantidad`),
++  atómico en SQLite y PostgreSQL: dos compradores simultáneos no pueden
++  llevarse la misma última unidad. Eso ya es la "reserva".
++* CANCELADO devuelve las unidades UNA sola vez (`stock_reservado`).
++  No se puede cancelar un pedido que ya tiene venta registrada: en ese caso la
++  anulación se hace desde Ventas (`sales.sale_void`), que ya devuelve el stock.
++* La venta definitiva (`sales.Sale`) se registra con `facturar_pedido`, solo
++  si el pedido está ENTREGADO, hay caja abierta y aún no tiene venta. No
++  descuenta stock (ya se descontó al reservar) y no se puede repetir.
++"""
++
++from decimal import Decimal
++
++from django.db import IntegrityError, transaction
++from django.db.models import Count, F, Sum
++from django.utils import timezone
++
++from inventory.models import ProductoEmpresa, TipoIVA
++from .models import PedidoOnline, PedidoOnlineEvento, PedidoOnlineItem, TiendaConfig
++
++CODIGO_MODULO = 'tienda_online'
++MAX_UNIDADES_POR_LINEA = 99
++MAX_LINEAS_POR_PEDIDO = 50
++
++Estado = PedidoOnline.Estado
++
++TRANSICIONES = {
++    Estado.PENDIENTE: (Estado.CONFIRMADO, Estado.CANCELADO),
++    Estado.CONFIRMADO: (Estado.EN_PREPARACION, Estado.CANCELADO),
++    Estado.EN_PREPARACION: (Estado.LISTO, Estado.CANCELADO),
++    Estado.LISTO: (Estado.ENVIADO, Estado.ENTREGADO, Estado.CANCELADO),
++    Estado.ENVIADO: (Estado.ENTREGADO, Estado.CANCELADO),
++    Estado.ENTREGADO: (),
++    Estado.CANCELADO: (),
++}
++
++
++class TiendaError(ValueError):
++    """Error de negocio con un mensaje apto para mostrarse al usuario."""
++
++
++# ---------------------------------------------------------------- disponibilidad
++
++def _licencia_vencida(empresa):
++    """Versión de solo lectura de la política de licencia del middleware."""
++    suscripcion = empresa.suscripciones.order_by('-fecha_creacion').first()
++    if suscripcion is None:
++        return False
++    if suscripcion.estado == suscripcion.Estado.VENCIDA:
++        return True
++    return bool(
++        suscripcion.estado in (suscripcion.Estado.PRUEBA, suscripcion.Estado.ACTIVA)
++        and suscripcion.fecha_fin is not None
++        and suscripcion.fecha_fin < timezone.now()
++    )
++
++
++def modulo_activo(empresa):
++    from core.modulos import empresa_tiene_modulo
++    return empresa_tiene_modulo(empresa, CODIGO_MODULO)
++
++
++def tienda_disponible(empresa, config=None):
++    """True si la tienda PÚBLICA de `empresa` puede atender: módulo activado
++    por el Superadministrador, empresa activa, licencia vigente y tienda
++    abierta por la propia empresa."""
++    if empresa is None or not empresa.esta_activa or not modulo_activo(empresa):
++        return False
++    if _licencia_vencida(empresa):
++        return False
++    config = config or TiendaConfig.objects.filter(empresa=empresa).first()
++    return bool(config and config.publicada)
++
++
++# ---------------------------------------------------------------- catálogo
++
++def razones_no_publicable(pe):
++    """Motivos por los que un `ProductoEmpresa` marcado como visible aún no
++    aparece (o no se puede comprar) en la tienda. Lista vacía = publicable."""
++    razones = []
++    if not pe.activo:
++        razones.append('Producto inactivo en esta empresa')
++    if pe.precio_venta is None or pe.precio_venta <= 0:
++        razones.append('Sin precio de venta')
++    if pe.stock <= 0:
++        razones.append('Sin existencias')
++    return razones
++
++
++def productos_publicados(empresa, incluir_agotados=False):
++    """Queryset de `ProductoEmpresa` publicables de ESTA empresa. Nunca se
++    consulta por otra empresa: el filtro `empresa=` es obligatorio."""
++    qs = (
++        ProductoEmpresa.objects
++        .filter(empresa=empresa, activo=True, visible_en_tienda=True, precio_venta__gt=0)
++        .select_related('producto', 'producto__categoria')
++    )
++    if not incluir_agotados:
++        qs = qs.filter(stock__gt=0)
++    return qs.order_by('producto__nombre', 'producto_id')
++
++
++# ---------------------------------------------------------------- pedidos
++
++def _evento(pedido, anterior, nuevo, usuario=None, nota=''):
++    PedidoOnlineEvento.objects.create(
++        pedido=pedido, estado_anterior=anterior, estado_nuevo=nuevo,
++        usuario=usuario if getattr(usuario, 'pk', None) else None, nota=nota[:255],
++    )
++
++
++@transaction.atomic
++def crear_pedido(empresa, lineas, datos, clave=None):
++    """Crea un pedido online y reserva el stock.
++
++    `lineas`: {producto_id: cantidad}. `datos`: dict con cliente_nombre,
++    cliente_telefono, tipo_entrega, etc. `clave`: token de idempotencia del
++    formulario (un reenvío devuelve el pedido ya creado).
++
++    Devuelve `(pedido, creado)`. Lanza `TiendaError` si algo no cuadra; en ese
++    caso la transacción se revierte completa (ni pedido ni stock cambian).
++    """
++    clave = (clave or '').strip()[:64] or None
++    if clave:
++        existente = PedidoOnline.objects.filter(empresa=empresa, clave_idempotencia=clave).first()
++        if existente:
++            return existente, False
++
++    config = TiendaConfig.objects.select_for_update().filter(empresa=empresa).first()
++    if config is None or not tienda_disponible(empresa, config):
++        raise TiendaError('La tienda no está disponible en este momento.')
++
++    tipo = datos.get('tipo_entrega') or PedidoOnline.Entrega.RECOGIDA
++    if tipo == PedidoOnline.Entrega.RECOGIDA and not config.permite_recogida:
++        raise TiendaError('La recogida en tienda no está disponible.')
++    if tipo == PedidoOnline.Entrega.ENVIO and not config.permite_envio:
++        raise TiendaError('El envío a domicilio no está disponible.')
++    if tipo not in PedidoOnline.Entrega.values:
++        raise TiendaError('Tipo de entrega inválido.')
++
++    lineas = {int(pid): int(cant) for pid, cant in (lineas or {}).items() if int(cant) > 0}
++    if not lineas:
++        raise TiendaError('Tu carrito está vacío.')
++    if len(lineas) > MAX_LINEAS_POR_PEDIDO:
++        raise TiendaError('Demasiados productos distintos en un solo pedido.')
++
++    # Consecutivo por empresa (config bloqueada hasta el final de la transacción).
++    config.ultimo_numero_pedido += 1
++    config.save(update_fields=['ultimo_numero_pedido'])
++
++    try:
++        with transaction.atomic():
++            pedido = PedidoOnline.objects.create(
++                empresa=empresa, numero=config.ultimo_numero_pedido, clave_idempotencia=clave,
++                tipo_entrega=tipo,
++                cliente_nombre=datos['cliente_nombre'], cliente_documento=datos.get('cliente_documento', ''),
++                cliente_telefono=datos['cliente_telefono'], cliente_email=datos.get('cliente_email', ''),
++                direccion_entrega=datos.get('direccion_entrega', ''), ciudad_entrega=datos.get('ciudad_entrega', ''),
++                notas_cliente=datos.get('notas_cliente', ''),
++            )
++    except IntegrityError:
++        # Doble envío concurrente con la misma clave: gana el primero.
++        existente = PedidoOnline.objects.filter(empresa=empresa, clave_idempotencia=clave).first() if clave else None
++        if existente:
++            return existente, False
++        raise
++
++    # Precio y existencias SIEMPRE se leen de la base de datos, nunca del
++    # navegador. Se recorre en orden de id para evitar interbloqueos.
++    publicables = {
++        pe.producto_id: pe
++        for pe in ProductoEmpresa.objects.select_related('producto').filter(
++            empresa=empresa, producto_id__in=list(lineas), activo=True,
++            visible_en_tienda=True, precio_venta__gt=0,
++        )
++    }
++    subtotal = Decimal('0')
++    for producto_id in sorted(lineas):
++        cantidad = min(lineas[producto_id], MAX_UNIDADES_POR_LINEA)
++        pe = publicables.get(producto_id)
++        if pe is None:
++            raise TiendaError('Uno de los productos de tu carrito ya no está disponible.')
++        reservadas = (
++            ProductoEmpresa.objects.filter(pk=pe.pk, empresa=empresa, stock__gte=cantidad)
++            .update(stock=F('stock') - cantidad)
++        )
++        if not reservadas:
++            raise TiendaError(f'No hay existencias suficientes de "{pe.producto.nombre}".')
++        linea = (pe.precio_venta * cantidad).quantize(Decimal('0.01'))
++        PedidoOnlineItem.objects.create(
++            pedido=pedido, producto=pe.producto, nombre=pe.producto.nombre[:150],
++            codigo=pe.producto.codigo[:50], cantidad=cantidad,
++            precio_unitario=pe.precio_venta, subtotal=linea,
++        )
++        subtotal += linea
++
++    pedido.subtotal = subtotal
++    pedido.total = subtotal
++    pedido.stock_reservado = True
++    pedido.save(update_fields=['subtotal', 'total', 'stock_reservado', 'fecha_actualizacion'])
++    _evento(pedido, '', Estado.PENDIENTE, nota='Pedido recibido desde la tienda online')
++    return pedido, True
++
++
++def _devolver_stock(pedido):
++    for item in pedido.items.select_related('producto'):
++        pe = item.producto.para_empresa(pedido.empresa)
++        ProductoEmpresa.objects.filter(pk=pe.pk).update(stock=F('stock') + item.cantidad)
++
++
++@transaction.atomic
++def cambiar_estado(pedido_id, empresa, nuevo, usuario=None, nota=''):
++    """Cambia el estado respetando `TRANSICIONES`. Cancelar devuelve el stock
++    una única vez. El pedido se busca SIEMPRE dentro de `empresa`."""
++    pedido = PedidoOnline.objects.select_for_update().get(pk=pedido_id, empresa=empresa)
++    if nuevo not in PedidoOnline.Estado.values:
++        raise TiendaError('Estado inválido.')
++    if nuevo not in TRANSICIONES[pedido.estado]:
++        raise TiendaError(
++            f'No se puede pasar de "{pedido.get_estado_display()}" a '
++            f'"{PedidoOnline.Estado(nuevo).label}".'
++        )
++    if nuevo == Estado.ENVIADO and pedido.tipo_entrega != PedidoOnline.Entrega.ENVIO:
++        raise TiendaError('Solo los pedidos con envío a domicilio pueden marcarse como Enviado.')
++
++    if nuevo == Estado.CANCELADO:
++        if pedido.venta_id:
++            raise TiendaError(
++                'Este pedido ya tiene una venta registrada. Anula la venta desde Ventas '
++                '(eso devuelve el stock) en lugar de cancelar el pedido.'
++            )
++        if pedido.stock_reservado:
++            _devolver_stock(pedido)
++            pedido.stock_reservado = False
++
++    anterior = pedido.estado
++    pedido.estado = nuevo
++    pedido.save(update_fields=['estado', 'stock_reservado', 'fecha_actualizacion'])
++    _evento(pedido, anterior, nuevo, usuario, nota)
++    return pedido
++
++
++def _cliente_para(pedido):
++    """Cliente del ERP para la venta: se reutiliza por documento (dentro de la
++    empresa) o se crea uno nuevo. Sin documento se usa `WEB-<número>`."""
++    from clients.models import Client
++
++    documento = (pedido.cliente_documento or f'WEB-{pedido.numero:06d}')[:30]
++    cliente = Client.objects.filter(empresa=pedido.empresa, documento=documento).first()
++    if cliente:
++        return cliente
++    return Client.objects.create(
++        empresa=pedido.empresa, nombre=pedido.cliente_nombre[:150], documento=documento,
++        celular=pedido.cliente_telefono, email=pedido.cliente_email,
++        ciudad=pedido.ciudad_entrega, direccion=pedido.direccion_entrega,
++    )
++
++
++@transaction.atomic
++def facturar_pedido(pedido_id, empresa, usuario, metodo_pago_id):
++    """Registra la venta definitiva (`sales.Sale`) de un pedido ENTREGADO.
++
++    NO toca el stock (ya se descontó al reservar). Reutiliza la numeración de
++    factura, los pagos y el registro en caja de las ventas presenciales.
++    Idempotente: un pedido con venta nunca genera otra.
++    """
++    from cashregister import services as cashregister_services
++    from company.models import PaymentMethod
++    from sales.models import Sale, SaleItem
++    from sales.views import _crear_pagos_de_venta
++
++    pedido = PedidoOnline.objects.select_for_update().get(pk=pedido_id, empresa=empresa)
++    if pedido.venta_id:
++        raise TiendaError('Este pedido ya tiene una venta registrada.')
++    if pedido.estado != Estado.ENTREGADO:
++        raise TiendaError('Solo se puede registrar la venta de un pedido Entregado.')
++    if not pedido.stock_reservado:
++        raise TiendaError('El pedido no tiene stock reservado; revisa su historial antes de facturarlo.')
++
++    sesion = cashregister_services.caja_abierta_de(usuario, empresa)
++    if sesion is None:
++        raise TiendaError('Debes abrir una caja antes de registrar la venta.')
++
++    metodo = PaymentMethod.objects.filter(pk=metodo_pago_id, company__empresa=empresa, activo=True).first()
++    if metodo is None:
++        raise TiendaError('Selecciona un método de pago válido.')
++    if metodo.codigo == 'credito':
++        raise TiendaError('Los pedidos online no se pueden registrar a crédito.')
++
++    venta = Sale(
++        empresa=empresa, cliente=_cliente_para(pedido), vendedor=usuario, sesion_caja=sesion,
++        estado=Sale.Estado.COMPLETADA, observaciones=f'Pedido tienda online {pedido.numero_display}',
++    )
++    venta.save()
++    venta.asignar_numero_factura()
++
++    for item in pedido.items.select_related('producto'):
++        producto = item.producto
++        pe = producto.para_empresa(empresa)
++        iva = producto.impuesto_venta_porcentaje if producto.tipo_iva_venta == TipoIVA.GRAVADO else Decimal('0')
++        SaleItem(
++            venta=venta, producto=producto, cantidad=item.cantidad,
++            precio_unitario=item.precio_unitario, precio_compra=pe.precio_compra,
++            descuento=Decimal('0'), iva_porcentaje=iva,
++        ).save()
++
++    venta.recalcular()
++    try:
++        pagos = _crear_pagos_de_venta(venta, empresa, [str(metodo.pk)], [str(venta.total)])
++    except ValueError as exc:
++        raise TiendaError(str(exc)) from exc
++    venta.metodo_pago = pagos[0].metodo_pago.codigo
++    venta.save(update_fields=['metodo_pago'])
++    cashregister_services.registrar_venta_en_caja(venta)
++
++    pedido.venta = venta
++    pedido.save(update_fields=['venta', 'fecha_actualizacion'])
++    _evento(pedido, pedido.estado, pedido.estado, usuario, f'Venta {venta.numero} registrada')
++    return venta
++
++
++# ---------------------------------------------------------------- estadísticas
++
++def estadisticas(empresa):
++    pedidos = PedidoOnline.objects.filter(empresa=empresa)
++    por_estado = {e: 0 for e in PedidoOnline.Estado.values}
++    for fila in pedidos.values('estado').annotate(n=Count('id')):
++        por_estado[fila['estado']] = fila['n']
++    vigentes = pedidos.exclude(estado=Estado.CANCELADO)
++    return {
++        'por_estado': por_estado,
++        'total_pedidos': pedidos.count(),
++        'pedidos_abiertos': pedidos.exclude(estado__in=(Estado.ENTREGADO, Estado.CANCELADO)).count(),
++        'monto_vigente': vigentes.aggregate(t=Sum('total'))['t'] or Decimal('0'),
++        'monto_facturado': pedidos.filter(venta__isnull=False).aggregate(t=Sum('total'))['t'] or Decimal('0'),
++        'productos_visibles': ProductoEmpresa.objects.filter(empresa=empresa, visible_en_tienda=True).count(),
++        'productos_publicados': productos_publicados(empresa).count(),
++    }
+
+--- a/tienda/tests.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/tests.py	2026-10-24 03:47:51.721469513 +0000
+@@ -0,0 +1,363 @@
++"""
++Pruebas del módulo Tienda Online.
++
++Ejecutar:  python manage.py test tienda
++
++Cubren: activación por el Superadministrador, menú y bloqueo según el módulo,
++visibilidad de productos, aislamiento entre empresas, reserva de stock sin
++sobreventa, idempotencia, cancelación, y registro de la venta sin doble
++descuento ni duplicados.
++"""
++
++from decimal import Decimal
++
++from django.contrib.auth import get_user_model
++from django.test import TestCase
++from django.urls import reverse
++
++from cashregister.denominations import DENOMINACIONES
++from cashregister.models import CashSession
++from company import tesoreria
++from company.models import Company
++from inventory.models import Category, Product, ProductoEmpresa
++from platform_admin.models import EmpresaModulo, Modulo
++from sales.models import Sale
++from tenants.models import Empresa
++from tienda import services
++from tienda.models import PedidoOnline, TiendaConfig
++
++CustomUser = get_user_model()
++
++
++def arqueo(**valores):
++    return {str(d): valores.get(str(d), 0) for d in DENOMINACIONES}
++
++
++class TiendaBase(TestCase):
++
++    def setUp(self):
++        self.modulo, _ = Modulo.objects.get_or_create(
++            codigo='tienda_online', defaults={'nombre': 'Tienda Online', 'icono': 'bi-shop-window'},
++        )
++        self.a = Empresa.objects.create(nombre_comercial='Tienda A', nit='900000001-1', estado='activa')
++        self.b = Empresa.objects.create(nombre_comercial='Tienda B', nit='900000002-1', estado='activa')
++        for e in (self.a, self.b):
++            EmpresaModulo.objects.update_or_create(empresa=e, modulo=self.modulo, defaults={'activo': True})
++            for codigo in ('inventario', 'ventas', 'caja'):
++                otro, _ = Modulo.objects.get_or_create(codigo=codigo, defaults={'nombre': codigo.title()})
++                EmpresaModulo.objects.update_or_create(empresa=e, modulo=otro, defaults={'activo': True})
++            TiendaConfig.objects.create(empresa=e, publicada=True, permite_recogida=True, permite_envio=True)
++
++        self.admin_a = CustomUser.objects.create_user(
++            username='admin_a', password='x', role='admin', empresa=self.a, email='a@a.com')
++        self.admin_b = CustomUser.objects.create_user(
++            username='admin_b', password='x', role='admin', empresa=self.b, email='b@b.com')
++        self.super = CustomUser.objects.create_superuser(username='root', password='x', email='r@r.com')
++
++        self.pa_visible = self._producto(self.a, 'Celular A', 'A-1', stock=3, precio='100000', visible=True)
++        self.pa_oculto = self._producto(self.a, 'Oculto A', 'A-2', stock=5, precio='50000', visible=False)
++        self.pb_visible = self._producto(self.b, 'Celular B', 'B-1', stock=4, precio='70000', visible=True)
++
++    def _producto(self, empresa, nombre, codigo, stock, precio, visible):
++        cat, _ = Category.objects.get_or_create(empresa=empresa, nombre='General')
++        prod = Product.objects.create(empresa=empresa, nombre=nombre, categoria=cat, codigo=codigo)
++        pe = prod.para_empresa(empresa)
++        pe.stock, pe.precio_venta, pe.precio_compra = stock, Decimal(precio), Decimal('1000')
++        pe.visible_en_tienda = visible
++        pe.save()
++        return pe
++
++    def entrar(self, usuario, empresa):
++        self.client.force_login(usuario)
++        s = self.client.session
++        s['empresa_activa_id'] = empresa.pk
++        s.save()
++
++    def datos(self, **extra):
++        base = {
++            'cliente_nombre': 'Juan Pérez', 'cliente_telefono': '3001234567',
++            'tipo_entrega': 'recogida',
++        }
++        base.update(extra)
++        return base
++
++    def stock(self, pe):
++        return ProductoEmpresa.objects.get(pk=pe.pk).stock
++
++
++class ActivacionYMenuTests(TiendaBase):
++
++    def test_superadmin_activa_y_desactiva_sin_borrar_datos(self):
++        EmpresaModulo.objects.filter(empresa=self.a, modulo=self.modulo).update(activo=False)
++        self.client.force_login(self.super)
++        url = reverse('platform_admin:empresa_modulos', args=[self.a.pk])
++
++        self.client.post(url, {'modulos': [self.modulo.pk]})
++        self.assertTrue(EmpresaModulo.objects.get(empresa=self.a, modulo=self.modulo).activo)
++
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        self.client.post(url, {})  # ningún módulo seleccionado => se apagan
++        self.assertFalse(EmpresaModulo.objects.get(empresa=self.a, modulo=self.modulo).activo)
++        # Nada se borró: pedido, configuración y visibilidad siguen ahí.
++        self.assertTrue(PedidoOnline.objects.filter(pk=pedido.pk).exists())
++        self.assertTrue(TiendaConfig.objects.filter(empresa=self.a).exists())
++        self.assertTrue(ProductoEmpresa.objects.get(pk=self.pa_visible.pk).visible_en_tienda)
++        # La otra empresa no se vio afectada.
++        self.assertTrue(EmpresaModulo.objects.get(empresa=self.b, modulo=self.modulo).activo)
++
++    def test_menu_aparece_y_desaparece_y_el_acceso_se_bloquea(self):
++        self.entrar(self.admin_a, self.a)
++        url_panel = reverse('tienda:resumen')
++        resp = self.client.get(reverse('dashboard:index'))
++        self.assertContains(resp, url_panel)
++        self.assertEqual(self.client.get(url_panel).status_code, 200)
++
++        EmpresaModulo.objects.filter(empresa=self.a, modulo=self.modulo).update(activo=False)
++        resp = self.client.get(reverse('dashboard:index'))
++        self.assertNotContains(resp, url_panel)
++        self.assertEqual(self.client.get(url_panel).status_code, 403)
++        self.assertEqual(self.client.get(reverse('tienda:pedidos')).status_code, 403)
++
++    def test_modulo_apagado_cierra_la_tienda_publica(self):
++        url = reverse('tienda_publica:catalogo', args=[self.a.slug])
++        self.assertEqual(self.client.get(url).status_code, 200)
++        EmpresaModulo.objects.filter(empresa=self.a, modulo=self.modulo).update(activo=False)
++        self.assertEqual(self.client.get(url).status_code, 404)
++
++    def test_tienda_no_publicada_o_empresa_suspendida_da_404(self):
++        url = reverse('tienda_publica:catalogo', args=[self.a.slug])
++        TiendaConfig.objects.filter(empresa=self.a).update(publicada=False)
++        self.assertEqual(self.client.get(url).status_code, 404)
++        TiendaConfig.objects.filter(empresa=self.a).update(publicada=True)
++        Empresa.objects.filter(pk=self.a.pk).update(estado='suspendida')
++        self.assertEqual(self.client.get(url).status_code, 404)
++
++    def test_seed_modulos_no_activa_tienda_automaticamente(self):
++        from django.core.management import call_command
++        EmpresaModulo.objects.filter(modulo=self.modulo).delete()
++        call_command('seed_modulos', '--activar-en-empresas', verbosity=0)
++        self.assertFalse(EmpresaModulo.objects.filter(modulo=self.modulo).exists())
++
++
++class VisibilidadProductoTests(TiendaBase):
++
++    def _post_producto(self, pe, **extra):
++        p = pe.producto
++        datos = {
++            'nombre': p.nombre, 'categoria': p.categoria_id, 'codigo': p.codigo,
++            'tipo_iva_compra': 'gravado', 'impuesto_compra_porcentaje': '19',
++            'aplica_impoconsumo_compra': 'False', 'impoconsumo_compra_porcentaje': '8',
++            'tipo_iva_venta': 'gravado', 'impuesto_venta_porcentaje': '19',
++            'stock': str(pe.stock), 'stock_minimo': '0',
++            'precio_compra': '1000', 'precio_venta': str(pe.precio_venta),
++        }
++        datos.update(extra)
++        return self.client.post(reverse('inventory:product_update', args=[p.pk]), datos)
++
++    def test_editar_producto_activa_y_desactiva_visibilidad(self):
++        self.entrar(self.admin_a, self.a)
++        self._post_producto(self.pa_oculto, visible_en_tienda='on')
++        self.assertTrue(ProductoEmpresa.objects.get(pk=self.pa_oculto.pk).visible_en_tienda)
++        self._post_producto(self.pa_oculto)  # sin el campo => apagado
++        self.assertFalse(ProductoEmpresa.objects.get(pk=self.pa_oculto.pk).visible_en_tienda)
++
++    def test_con_modulo_apagado_editar_producto_no_borra_la_visibilidad(self):
++        EmpresaModulo.objects.filter(empresa=self.a, modulo=self.modulo).update(activo=False)
++        self.entrar(self.admin_a, self.a)
++        self._post_producto(self.pa_visible)
++        self.assertTrue(ProductoEmpresa.objects.get(pk=self.pa_visible.pk).visible_en_tienda)
++
++    def test_catalogo_publico_solo_muestra_visibles_de_su_empresa(self):
++        resp = self.client.get(reverse('tienda_publica:catalogo', args=[self.a.slug]))
++        self.assertContains(resp, 'Celular A')
++        self.assertNotContains(resp, 'Oculto A')
++        self.assertNotContains(resp, 'Celular B')
++        # El detalle de un producto oculto o de otra empresa no existe.
++        self.assertEqual(self.client.get(
++            reverse('tienda_publica:producto', args=[self.a.slug, self.pa_oculto.producto_id])).status_code, 404)
++        self.assertEqual(self.client.get(
++            reverse('tienda_publica:producto', args=[self.a.slug, self.pb_visible.producto_id])).status_code, 404)
++
++    def test_requisitos_de_publicacion(self):
++        sin_precio = self._producto(self.a, 'Sin precio', 'A-3', stock=2, precio='0', visible=True)
++        agotado = self._producto(self.a, 'Agotado', 'A-4', stock=0, precio='9000', visible=True)
++        resp = self.client.get(reverse('tienda_publica:catalogo', args=[self.a.slug]))
++        self.assertNotContains(resp, 'Sin precio')
++        self.assertNotContains(resp, 'Agotado')
++        self.assertTrue(services.razones_no_publicable(sin_precio))
++        self.assertTrue(services.razones_no_publicable(agotado))
++
++    def test_el_panel_no_puede_cambiar_visibilidad_de_otra_empresa(self):
++        self.entrar(self.admin_b, self.b)
++        resp = self.client.post(reverse('tienda:catalogo_visibilidad', args=[self.pa_visible.pk]))
++        self.assertEqual(resp.status_code, 404)
++        self.assertTrue(ProductoEmpresa.objects.get(pk=self.pa_visible.pk).visible_en_tienda)
++
++    def test_producto_oculto_sigue_funcionando_en_el_inventario(self):
++        self.entrar(self.admin_a, self.a)
++        resp = self.client.get(reverse('inventory:product_list'))
++        self.assertContains(resp, 'Oculto A')
++
++
++class PedidosEInventarioTests(TiendaBase):
++
++    def test_pedido_reserva_stock_y_no_permite_sobreventa(self):
++        pid = self.pa_visible.producto_id
++        pedido, creado = services.crear_pedido(self.a, {pid: 2}, self.datos())
++        self.assertTrue(creado)
++        self.assertEqual(self.stock(self.pa_visible), 1)
++        self.assertEqual(pedido.total, Decimal('200000.00'))
++        self.assertTrue(pedido.stock_reservado)
++        with self.assertRaises(services.TiendaError):
++            services.crear_pedido(self.a, {pid: 2}, self.datos())
++        self.assertEqual(self.stock(self.pa_visible), 1)
++        self.assertEqual(PedidoOnline.objects.filter(empresa=self.a).count(), 1)
++
++    def test_el_precio_lo_define_el_servidor(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos(precio='1'))
++        self.assertEqual(pedido.items.get().precio_unitario, Decimal('100000.00'))
++
++    def test_no_se_puede_pedir_producto_oculto_ni_de_otra_empresa(self):
++        for pe in (self.pa_oculto, self.pb_visible):
++            with self.assertRaises(services.TiendaError):
++                services.crear_pedido(self.a, {pe.producto_id: 1}, self.datos())
++        self.assertEqual(self.stock(self.pa_oculto), 5)
++        self.assertEqual(self.stock(self.pb_visible), 4)
++
++    def test_un_error_en_una_linea_revierte_todo(self):
++        otro = self._producto(self.a, 'Otro', 'A-9', stock=1, precio='5000', visible=True)
++        with self.assertRaises(services.TiendaError):
++            services.crear_pedido(self.a, {self.pa_visible.producto_id: 1, otro.producto_id: 5}, self.datos())
++        self.assertEqual(self.stock(self.pa_visible), 3)
++        self.assertEqual(PedidoOnline.objects.count(), 0)
++
++    def test_reenvio_del_formulario_no_duplica_pedido_ni_descuento(self):
++        pid = self.pa_visible.producto_id
++        p1, c1 = services.crear_pedido(self.a, {pid: 1}, self.datos(), clave='abc123')
++        p2, c2 = services.crear_pedido(self.a, {pid: 1}, self.datos(), clave='abc123')
++        self.assertTrue(c1)
++        self.assertFalse(c2)
++        self.assertEqual(p1.pk, p2.pk)
++        self.assertEqual(self.stock(self.pa_visible), 2)
++
++    def test_consecutivo_por_empresa(self):
++        p1, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        p2, _ = services.crear_pedido(self.b, {self.pb_visible.producto_id: 1}, self.datos())
++        p3, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        self.assertEqual((p1.numero, p2.numero, p3.numero), (1, 1, 2))
++
++    def test_cancelar_devuelve_stock_una_sola_vez(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 2}, self.datos())
++        services.cambiar_estado(pedido.pk, self.a, 'cancelado', self.admin_a)
++        self.assertEqual(self.stock(self.pa_visible), 3)
++        with self.assertRaises(services.TiendaError):
++            services.cambiar_estado(pedido.pk, self.a, 'cancelado', self.admin_a)
++        self.assertEqual(self.stock(self.pa_visible), 3)
++
++    def test_transiciones_invalidas(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        with self.assertRaises(services.TiendaError):
++            services.cambiar_estado(pedido.pk, self.a, 'entregado', self.admin_a)
++        with self.assertRaises(services.TiendaError):  # recogida no se "envía"
++            for estado in ('confirmado', 'en_preparacion', 'listo', 'enviado'):
++                services.cambiar_estado(pedido.pk, self.a, estado, self.admin_a)
++
++    def test_envio_exige_direccion_en_el_checkout_publico(self):
++        url_add = reverse('tienda_publica:carrito_agregar', args=[self.a.slug, self.pa_visible.producto_id])
++        self.client.post(url_add, {'cantidad': 1})
++        url = reverse('tienda_publica:checkout', args=[self.a.slug])
++        resp = self.client.post(url, self.datos(tipo_entrega='envio'))
++        self.assertEqual(resp.status_code, 200)
++        self.assertEqual(PedidoOnline.objects.count(), 0)
++        self.assertEqual(self.stock(self.pa_visible), 3)
++
++    def test_flujo_publico_completo(self):
++        self.client.post(reverse('tienda_publica:carrito_agregar', args=[self.a.slug, self.pa_visible.producto_id]),
++                         {'cantidad': 2})
++        resp = self.client.post(
++            reverse('tienda_publica:checkout', args=[self.a.slug]), self.datos(clave='k1'))
++        pedido = PedidoOnline.objects.get()
++        self.assertRedirects(resp, reverse('tienda_publica:pedido', args=[self.a.slug, pedido.token]))
++        self.assertEqual(self.stock(self.pa_visible), 1)
++        # El seguimiento solo funciona con el token y dentro de la empresa correcta.
++        self.assertEqual(self.client.get(reverse('tienda_publica:pedido', args=[self.a.slug, pedido.token])).status_code, 200)
++        self.assertEqual(self.client.get(reverse('tienda_publica:pedido', args=[self.b.slug, pedido.token])).status_code, 404)
++
++    def test_aislamiento_de_pedidos_en_el_panel(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        self.entrar(self.admin_b, self.b)
++        self.assertEqual(self.client.get(reverse('tienda:pedido_detalle', args=[pedido.pk])).status_code, 404)
++        self.assertEqual(self.client.post(reverse('tienda:pedido_estado', args=[pedido.pk]), {'estado': 'confirmado'}).status_code, 404)
++        self.assertNotContains(self.client.get(reverse('tienda:pedidos')), 'Juan Pérez')
++        pedido.refresh_from_db()
++        self.assertEqual(pedido.estado, 'pendiente')
++        with self.assertRaises(PedidoOnline.DoesNotExist):
++            services.cambiar_estado(pedido.pk, self.b, 'confirmado', self.admin_b)
++
++    def test_panel_de_la_empresa_ve_su_pedido_y_cambia_estado(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        self.entrar(self.admin_a, self.a)
++        self.assertContains(self.client.get(reverse('tienda:pedido_detalle', args=[pedido.pk])), 'Juan Pérez')
++        self.client.post(reverse('tienda:pedido_estado', args=[pedido.pk]), {'estado': 'confirmado'})
++        pedido.refresh_from_db()
++        self.assertEqual(pedido.estado, 'confirmado')
++        self.assertEqual(pedido.eventos.count(), 2)
++
++
++class VentaDesdePedidoTests(TiendaBase):
++
++    def setUp(self):
++        super().setUp()
++        self.company = Company.para_empresa(self.a)
++        tesoreria.asegurar_metodos_tesoreria(self.company)
++        self.efectivo = self.company.metodos_pago.get(codigo='efectivo')
++        self.sesion = CashSession.objects.create(
++            empresa=self.a, usuario=self.admin_a, saldo_inicial=0,
++            apertura_denominaciones=arqueo(**{'100000': 1}),
++        )
++
++    def _entregado(self, cantidad=2):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: cantidad}, self.datos(cliente_documento='123456'))
++        for estado in ('confirmado', 'en_preparacion', 'listo', 'entregado'):
++            services.cambiar_estado(pedido.pk, self.a, estado, self.admin_a)
++        return pedido
++
++    def test_registrar_venta_no_descuenta_stock_otra_vez_y_no_se_duplica(self):
++        pedido = self._entregado(2)
++        self.assertEqual(self.stock(self.pa_visible), 1)
++        ventas_antes = Sale.objects.count()
++
++        venta = services.facturar_pedido(pedido.pk, self.a, self.admin_a, self.efectivo.pk)
++        self.assertEqual(self.stock(self.pa_visible), 1)  # sin doble descuento
++        self.assertEqual(venta.total, Decimal('200000.00'))
++        self.assertEqual(venta.items.count(), 1)
++        self.assertEqual(Sale.objects.count(), ventas_antes + 1)
++        pedido.refresh_from_db()
++        self.assertEqual(pedido.venta_id, venta.pk)
++
++        with self.assertRaises(services.TiendaError):
++            services.facturar_pedido(pedido.pk, self.a, self.admin_a, self.efectivo.pk)
++        self.assertEqual(Sale.objects.count(), ventas_antes + 1)
++
++    def test_no_se_puede_cancelar_un_pedido_con_venta(self):
++        pedido = self._entregado(1)
++        services.facturar_pedido(pedido.pk, self.a, self.admin_a, self.efectivo.pk)
++        with self.assertRaises(services.TiendaError):
++            services.cambiar_estado(pedido.pk, self.a, 'cancelado', self.admin_a)
++
++    def test_solo_pedidos_entregados_y_con_caja_abierta(self):
++        pedido, _ = services.crear_pedido(self.a, {self.pa_visible.producto_id: 1}, self.datos())
++        with self.assertRaises(services.TiendaError):
++            services.facturar_pedido(pedido.pk, self.a, self.admin_a, self.efectivo.pk)
++        entregado = self._entregado(1)
++        CashSession.objects.filter(pk=self.sesion.pk).update(estado=CashSession.Estado.CERRADA)
++        with self.assertRaises(services.TiendaError):
++            services.facturar_pedido(entregado.pk, self.a, self.admin_a, self.efectivo.pk)
++        self.assertFalse(Sale.objects.filter(observaciones__contains=entregado.numero_display).exists())
++
++    def test_anular_la_venta_con_el_flujo_existente_devuelve_el_stock(self):
++        pedido = self._entregado(2)
++        venta = services.facturar_pedido(pedido.pk, self.a, self.admin_a, self.efectivo.pk)
++        self.entrar(self.admin_a, self.a)
++        self.client.post(reverse('sales:sale_void', args=[venta.pk]))
++        self.assertEqual(self.stock(self.pa_visible), 3)
+
+--- a/tienda/urls.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/urls.py	2026-10-24 03:45:17.361976699 +0000
+@@ -0,0 +1,19 @@
++"""Panel de la empresa, montado en `/tienda-online/` (ver erp_config/urls.py)."""
++
++from django.urls import path
++
++from . import views_admin as views
++
++app_name = 'tienda'
++
++urlpatterns = [
++    path('', views.resumen, name='resumen'),
++    path('diseno/', views.diseno, name='diseno'),
++    path('catalogo/', views.catalogo, name='catalogo'),
++    path('catalogo/<int:pk>/visibilidad/', views.catalogo_visibilidad, name='catalogo_visibilidad'),
++    path('pedidos/', views.pedidos, name='pedidos'),
++    path('pedidos/<int:pk>/', views.pedido_detalle, name='pedido_detalle'),
++    path('pedidos/<int:pk>/estado/', views.pedido_estado, name='pedido_estado'),
++    path('pedidos/<int:pk>/facturar/', views.pedido_facturar, name='pedido_facturar'),
++    path('configuracion/', views.configuracion, name='configuracion'),
++]
+
+--- a/tienda/urls_publicas.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/urls_publicas.py	2026-10-24 03:45:17.363107672 +0000
+@@ -0,0 +1,18 @@
++"""Tienda pública sin login, montada en `/tienda/` (ver erp_config/urls.py)."""
++
++from django.urls import path
++
++from . import views_public as views
++
++app_name = 'tienda_publica'
++
++urlpatterns = [
++    path('<slug:slug>/', views.catalogo, name='catalogo'),
++    path('<slug:slug>/producto/<int:pk>/', views.producto, name='producto'),
++    path('<slug:slug>/carrito/', views.carrito, name='carrito'),
++    path('<slug:slug>/carrito/agregar/<int:pk>/', views.carrito_agregar, name='carrito_agregar'),
++    path('<slug:slug>/carrito/actualizar/<int:pk>/', views.carrito_actualizar, name='carrito_actualizar'),
++    path('<slug:slug>/carrito/quitar/<int:pk>/', views.carrito_quitar, name='carrito_quitar'),
++    path('<slug:slug>/pedido/finalizar/', views.checkout, name='checkout'),
++    path('<slug:slug>/pedido/<uuid:token>/', views.pedido, name='pedido'),
++]
+
+--- a/tienda/views_admin.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/views_admin.py	2026-10-24 03:44:45.394522882 +0000
+@@ -0,0 +1,256 @@
++"""
++Panel administrativo de la Tienda Online (para la empresa).
++
++Cada vista exige, en este orden: sesión, rol y módulo `tienda_online` activo
++(el mismo decorador que protege el resto de módulos). Todos los objetos se
++buscan SIEMPRE dentro de `request.empresa`, así que una empresa nunca ve ni
++modifica la tienda, productos o pedidos de otra, aunque manipule los IDs.
++"""
++
++from django.contrib import messages
++from django.contrib.auth.decorators import login_required
++from django.core.paginator import Paginator
++from django.db.models import Q
++from django.shortcuts import get_object_or_404, redirect, render
++from django.urls import reverse
++from django.utils.http import url_has_allowed_host_and_scheme
++from django.views.decorators.http import require_POST
++
++from accounts.decorators import role_required
++from core.modulos import requiere_modulo
++from inventory.models import ProductoEmpresa
++
++from . import services
++from .forms import ConfiguracionForm, DisenoForm
++from .models import PedidoOnline, TiendaConfig
++
++ROLES_PANEL = ('admin', 'vendedor', 'gerente')
++ROLES_AJUSTES = ('admin',)
++ROLES_FACTURAR = ('admin', 'vendedor')
++SECCION = 'tienda_online'
++
++
++def _empresa(request):
++    return request.empresa
++
++
++def _render(request, plantilla, contexto):
++    contexto.setdefault('seccion_activa', SECCION)
++    return render(request, plantilla, contexto)
++
++
++def _url_publica(request, empresa):
++    return request.build_absolute_uri(reverse('tienda_publica:catalogo', args=[empresa.slug]))
++
++
++def _next_seguro(request, por_defecto):
++    destino = request.POST.get('next') or ''
++    if destino and url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}):
++        return destino
++    return por_defecto
++
++
++# ------------------------------------------------------------------ resumen
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++def resumen(request):
++    empresa = _empresa(request)
++    config = TiendaConfig.para_empresa(empresa)
++    stats = services.estadisticas(empresa)
++    recientes = PedidoOnline.objects.filter(empresa=empresa).order_by('-fecha_creacion', '-id')[:10]
++    return _render(request, 'tienda/admin/resumen.html', {
++        'titulo': 'Tienda online', 'config': config, 'stats': stats, 'recientes': recientes,
++        'url_publica': _url_publica(request, empresa),
++        'disponible': services.tienda_disponible(empresa, config),
++        'estados': PedidoOnline.Estado,
++        'seccion_tienda': 'resumen',
++    })
++
++
++# ------------------------------------------------------------------ diseño
++
++@login_required
++@role_required(*ROLES_AJUSTES)
++@requiere_modulo(services.CODIGO_MODULO)
++def diseno(request):
++    empresa = _empresa(request)
++    config = TiendaConfig.para_empresa(empresa)
++    if request.method == 'POST':
++        form = DisenoForm(request.POST, request.FILES, instance=config)
++        if form.is_valid():
++            form.save()
++            messages.success(request, 'Diseño de la tienda actualizado.')
++            return redirect('tienda:diseno')
++        messages.error(request, 'Corrige los errores del formulario.')
++    else:
++        form = DisenoForm(instance=config)
++    return _render(request, 'tienda/admin/diseno.html', {
++        'titulo': 'Diseño de tienda', 'form': form, 'config': config, 'seccion_tienda': 'diseno',
++    })
++
++
++# ------------------------------------------------------------------ catálogo
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++def catalogo(request):
++    empresa = _empresa(request)
++    qs = (
++        ProductoEmpresa.objects.filter(empresa=empresa)
++        .select_related('producto', 'producto__categoria')
++        .order_by('producto__nombre', 'id')
++    )
++    q = (request.GET.get('q') or '').strip()
++    if q:
++        qs = qs.filter(
++            Q(producto__nombre__icontains=q) | Q(producto__codigo__icontains=q) | Q(producto__marca__icontains=q)
++        )
++    filtro = request.GET.get('filtro') or 'todos'
++    if filtro == 'visibles':
++        qs = qs.filter(visible_en_tienda=True)
++    elif filtro == 'ocultos':
++        qs = qs.filter(visible_en_tienda=False)
++
++    pagina = Paginator(qs, 25).get_page(request.GET.get('page'))
++    filas = [
++        {'pe': pe, 'razones': services.razones_no_publicable(pe) if pe.visible_en_tienda else []}
++        for pe in pagina
++    ]
++    return _render(request, 'tienda/admin/catalogo.html', {
++        'titulo': 'Catálogo online', 'filas': filas, 'pagina': pagina, 'q': q, 'filtro': filtro,
++        'seccion_tienda': 'catalogo',
++    })
++
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++@require_POST
++def catalogo_visibilidad(request, pk):
++    empresa = _empresa(request)
++    pe = get_object_or_404(ProductoEmpresa, pk=pk, empresa=empresa)
++    pe.visible_en_tienda = not pe.visible_en_tienda
++    pe.save(update_fields=['visible_en_tienda'])
++    messages.success(
++        request,
++        f'"{pe.producto.nombre}" ahora está {"visible" if pe.visible_en_tienda else "oculto"} en la tienda online.',
++    )
++    return redirect(_next_seguro(request, reverse('tienda:catalogo')))
++
++
++# ------------------------------------------------------------------ pedidos
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++def pedidos(request):
++    empresa = _empresa(request)
++    qs = PedidoOnline.objects.filter(empresa=empresa).order_by('-fecha_creacion', '-id')
++    estado = request.GET.get('estado') or ''
++    if estado in PedidoOnline.Estado.values:
++        qs = qs.filter(estado=estado)
++    q = (request.GET.get('q') or '').strip()
++    if q:
++        filtro = Q(cliente_nombre__icontains=q) | Q(cliente_telefono__icontains=q)
++        if q.upper().startswith('WEB-'):
++            q = q[4:]
++        if q.isdigit():
++            filtro |= Q(numero=int(q))
++        qs = qs.filter(filtro)
++    pagina = Paginator(qs, 25).get_page(request.GET.get('page'))
++    return _render(request, 'tienda/admin/pedidos.html', {
++        'titulo': 'Pedidos online', 'pagina': pagina, 'estado': estado, 'q': q,
++        'estados': PedidoOnline.Estado.choices, 'seccion_tienda': 'pedidos',
++    })
++
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++def pedido_detalle(request, pk):
++    from cashregister import services as cashregister_services
++    from company.models import PaymentMethod
++
++    empresa = _empresa(request)
++    pedido = get_object_or_404(
++        PedidoOnline.objects.select_related('venta'), pk=pk, empresa=empresa,
++    )
++    siguientes = [
++        (valor, PedidoOnline.Estado(valor).label)
++        for valor in services.TRANSICIONES[pedido.estado]
++        if not (valor == PedidoOnline.Estado.ENVIADO and pedido.tipo_entrega != PedidoOnline.Entrega.ENVIO)
++    ]
++    puede_facturar = (
++        pedido.estado == PedidoOnline.Estado.ENTREGADO and pedido.venta_id is None
++        and (request.user.is_superuser or getattr(request, 'rol_en_empresa', None) in ROLES_FACTURAR)
++    )
++    metodos = []
++    caja_abierta = False
++    if puede_facturar:
++        metodos = [m for m in PaymentMethod.activos_de(empresa) if m.codigo != 'credito']
++        caja_abierta = cashregister_services.caja_abierta_de(request.user, empresa) is not None
++    return _render(request, 'tienda/admin/pedido_detalle.html', {
++        'titulo': f'Pedido {pedido.numero_display}', 'pedido': pedido,
++        'items': pedido.items.all(), 'eventos': pedido.eventos.select_related('usuario'),
++        'siguientes': siguientes, 'puede_facturar': puede_facturar,
++        'metodos_pago': metodos, 'caja_abierta': caja_abierta, 'seccion_tienda': 'pedidos',
++    })
++
++
++@login_required
++@role_required(*ROLES_PANEL)
++@requiere_modulo(services.CODIGO_MODULO)
++@require_POST
++def pedido_estado(request, pk):
++    empresa = _empresa(request)
++    pedido = get_object_or_404(PedidoOnline, pk=pk, empresa=empresa)
++    try:
++        services.cambiar_estado(
++            pedido.pk, empresa, request.POST.get('estado', ''), request.user,
++            (request.POST.get('nota') or '').strip(),
++        )
++        messages.success(request, f'Pedido {pedido.numero_display} actualizado.')
++    except services.TiendaError as exc:
++        messages.error(request, str(exc))
++    return redirect('tienda:pedido_detalle', pk=pedido.pk)
++
++
++@login_required
++@role_required(*ROLES_FACTURAR)
++@requiere_modulo(services.CODIGO_MODULO)
++@require_POST
++def pedido_facturar(request, pk):
++    empresa = _empresa(request)
++    pedido = get_object_or_404(PedidoOnline, pk=pk, empresa=empresa)
++    try:
++        venta = services.facturar_pedido(pedido.pk, empresa, request.user, request.POST.get('metodo_pago'))
++        messages.success(request, f'Venta {venta.numero} registrada para el pedido {pedido.numero_display}.')
++    except services.TiendaError as exc:
++        messages.error(request, str(exc))
++    return redirect('tienda:pedido_detalle', pk=pedido.pk)
++
++
++# ------------------------------------------------------------------ configuración
++
++@login_required
++@role_required(*ROLES_AJUSTES)
++@requiere_modulo(services.CODIGO_MODULO)
++def configuracion(request):
++    empresa = _empresa(request)
++    config = TiendaConfig.para_empresa(empresa)
++    if request.method == 'POST':
++        form = ConfiguracionForm(request.POST, instance=config)
++        if form.is_valid():
++            form.save()
++            messages.success(request, 'Configuración de la tienda actualizada.')
++            return redirect('tienda:configuracion')
++        messages.error(request, 'Corrige los errores del formulario.')
++    else:
++        form = ConfiguracionForm(instance=config)
++    return _render(request, 'tienda/admin/configuracion.html', {
++        'titulo': 'Configuración de la tienda', 'form': form, 'config': config,
++        'url_publica': _url_publica(request, empresa), 'seccion_tienda': 'configuracion',
++    })
+
+--- a/tienda/views_public.py	1970-01-01 00:00:00.000000000 +0000
++++ b/tienda/views_public.py	2026-10-24 03:45:17.360763385 +0000
+@@ -0,0 +1,256 @@
++"""
++Tienda pública (sin login), montada en `/tienda/<slug>/`.
++
++Seguridad:
++* La empresa se resuelve SOLO por el slug de la URL; `request.empresa`
++  (la empresa del usuario ERP que pudiera estar logueado) se ignora aquí.
++* Solo se leen `ProductoEmpresa` de esa empresa, visibles y con precio.
++  Nunca se exponen costos, stock exacto, ni datos de otros clientes: el
++  seguimiento del pedido exige el código UUID no adivinable del pedido.
++* Precio y existencias se vuelven a leer de la base de datos al comprar
++  (`services.crear_pedido`); el carrito de la sesión solo guarda cantidades.
++"""
++
++import uuid
++from decimal import Decimal
++
++from django.contrib import messages
++from django.core.paginator import Paginator
++from django.db.models import Q
++from django.http import Http404
++from django.shortcuts import get_object_or_404, redirect, render
++from django.views.decorators.http import require_POST
++
++from inventory.models import Category
++from tenants.models import Empresa
++
++from . import services
++from .forms import CheckoutForm
++from .models import PedidoOnline, TiendaConfig
++
++SESSION_KEY = 'tienda_carrito'
++STOCK_BAJO = 5
++
++
++# ------------------------------------------------------------------ helpers
++
++def _tienda(slug, exigir_abierta=True):
++    """(empresa, config) o 404. Con `exigir_abierta=False` (seguimiento de un
++    pedido ya hecho) basta con que el módulo y la empresa sigan activos."""
++    empresa = get_object_or_404(Empresa, slug=slug)
++    config = TiendaConfig.objects.filter(empresa=empresa).first()
++    if config is None:
++        raise Http404
++    if exigir_abierta:
++        if not services.tienda_disponible(empresa, config):
++            raise Http404
++    elif not (empresa.esta_activa and services.modulo_activo(empresa)):
++        raise Http404
++    return empresa, config
++
++
++def _leer_carrito(request, empresa):
++    bruto = request.session.get(SESSION_KEY, {}).get(str(empresa.pk), {})
++    carrito = {}
++    for clave, valor in bruto.items():
++        try:
++            pid, cant = int(clave), int(valor)
++        except (TypeError, ValueError):
++            continue
++        if cant > 0:
++            carrito[pid] = min(cant, services.MAX_UNIDADES_POR_LINEA)
++    return carrito
++
++
++def _guardar_carrito(request, empresa, carrito):
++    todos = request.session.get(SESSION_KEY, {})
++    todos[str(empresa.pk)] = {str(k): v for k, v in carrito.items() if v > 0}
++    request.session[SESSION_KEY] = todos
++    request.session.modified = True
++
++
++def _lineas(empresa, carrito):
++    """Líneas del carrito con datos frescos de la base. Las cantidades se
++    limitan a la existencia actual; los productos que ya no se pueden
++    comprar se descartan y se informan en `ajustes`."""
++    publicables = {
++        pe.producto_id: pe
++        for pe in services.productos_publicados(empresa).filter(producto_id__in=list(carrito))
++    }
++    lineas, ajustes, total = [], [], Decimal('0')
++    for pid, cantidad in carrito.items():
++        pe = publicables.get(pid)
++        if pe is None:
++            ajustes.append('Un producto de tu carrito ya no está disponible y fue retirado.')
++            continue
++        if cantidad > pe.stock:
++            cantidad = pe.stock
++            ajustes.append(f'Ajustamos la cantidad de "{pe.producto.nombre}" a las unidades disponibles.')
++        subtotal = (pe.precio_venta * cantidad).quantize(Decimal('0.01'))
++        total += subtotal
++        lineas.append({'pe': pe, 'producto': pe.producto, 'cantidad': cantidad, 'subtotal': subtotal})
++    return lineas, ajustes, total
++
++
++def _base(request, empresa, config, **extra):
++    carrito = _leer_carrito(request, empresa)
++    contexto = {
++        'empresa': empresa, 'config': config, 'slug': empresa.slug,
++        'carrito_unidades': sum(carrito.values()),
++    }
++    contexto.update(extra)
++    return contexto
++
++
++def _disponibilidad(pe):
++    if pe.stock <= 0:
++        return 'agotado'
++    if pe.stock <= STOCK_BAJO:
++        return 'pocas'
++    return 'disponible'
++
++
++# ------------------------------------------------------------------ catálogo
++
++def catalogo(request, slug):
++    empresa, config = _tienda(slug)
++    qs = services.productos_publicados(empresa, incluir_agotados=config.mostrar_agotados)
++    q = (request.GET.get('q') or '').strip()
++    if q:
++        qs = qs.filter(
++            Q(producto__nombre__icontains=q) | Q(producto__marca__icontains=q)
++            | Q(producto__modelo__icontains=q) | Q(producto__descripcion__icontains=q)
++        )
++    categoria_id = request.GET.get('categoria') or ''
++    if categoria_id.isdigit():
++        qs = qs.filter(producto__categoria_id=int(categoria_id))
++    pagina = Paginator(qs, 12).get_page(request.GET.get('page'))
++    for pe in pagina:
++        pe.disponibilidad = _disponibilidad(pe)
++    categorias = (
++        Category.objects.filter(
++            productos__disponibilidad__empresa=empresa,
++            productos__disponibilidad__visible_en_tienda=True,
++            productos__disponibilidad__activo=True,
++        ).distinct().order_by('nombre')
++    )
++    return render(request, 'tienda/publica/catalogo.html', _base(
++        request, empresa, config, pagina=pagina, q=q, categorias=categorias,
++        categoria_id=int(categoria_id) if categoria_id.isdigit() else None,
++    ))
++
++
++def producto(request, slug, pk):
++    empresa, config = _tienda(slug)
++    pe = get_object_or_404(
++        services.productos_publicados(empresa, incluir_agotados=config.mostrar_agotados), producto_id=pk,
++    )
++    pe.disponibilidad = _disponibilidad(pe)
++    maximo = min(pe.stock, services.MAX_UNIDADES_POR_LINEA)
++    return render(request, 'tienda/publica/producto.html', _base(
++        request, empresa, config, pe=pe, producto=pe.producto, maximo=maximo,
++        cantidades=range(1, max(maximo, 1) + 1),
++    ))
++
++
++# ------------------------------------------------------------------ carrito
++
++def carrito(request, slug):
++    empresa, config = _tienda(slug)
++    actual = _leer_carrito(request, empresa)
++    lineas, ajustes, total = _lineas(empresa, actual)
++    nuevo = {l['producto'].pk: l['cantidad'] for l in lineas}
++    if nuevo != actual:
++        _guardar_carrito(request, empresa, nuevo)
++    for aviso in dict.fromkeys(ajustes):
++        messages.warning(request, aviso)
++    return render(request, 'tienda/publica/carrito.html', _base(
++        request, empresa, config, lineas=lineas, total=total,
++        carrito_unidades=sum(nuevo.values()),
++    ))
++
++
++@require_POST
++def carrito_agregar(request, slug, pk):
++    empresa, config = _tienda(slug)
++    pe = services.productos_publicados(empresa).filter(producto_id=pk).first()
++    if pe is None:
++        messages.error(request, 'Ese producto no está disponible.')
++        return redirect('tienda_publica:catalogo', slug=slug)
++    try:
++        cantidad = max(1, int(request.POST.get('cantidad', 1)))
++    except (TypeError, ValueError):
++        cantidad = 1
++    actual = _leer_carrito(request, empresa)
++    nueva = min(actual.get(pe.producto_id, 0) + cantidad, pe.stock, services.MAX_UNIDADES_POR_LINEA)
++    actual[pe.producto_id] = nueva
++    _guardar_carrito(request, empresa, actual)
++    messages.success(request, f'"{pe.producto.nombre}" agregado al carrito.')
++    return redirect('tienda_publica:carrito', slug=slug)
++
++
++@require_POST
++def carrito_actualizar(request, slug, pk):
++    empresa, config = _tienda(slug)
++    actual = _leer_carrito(request, empresa)
++    try:
++        cantidad = int(request.POST.get('cantidad', 0))
++    except (TypeError, ValueError):
++        cantidad = 0
++    if cantidad <= 0:
++        actual.pop(pk, None)
++    elif pk in actual:
++        actual[pk] = min(cantidad, services.MAX_UNIDADES_POR_LINEA)
++    _guardar_carrito(request, empresa, actual)
++    return redirect('tienda_publica:carrito', slug=slug)
++
++
++@require_POST
++def carrito_quitar(request, slug, pk):
++    empresa, config = _tienda(slug)
++    actual = _leer_carrito(request, empresa)
++    actual.pop(pk, None)
++    _guardar_carrito(request, empresa, actual)
++    return redirect('tienda_publica:carrito', slug=slug)
++
++
++# ------------------------------------------------------------------ checkout
++
++def checkout(request, slug):
++    empresa, config = _tienda(slug)
++    actual = _leer_carrito(request, empresa)
++    lineas, ajustes, total = _lineas(empresa, actual)
++    if not lineas:
++        messages.info(request, 'Tu carrito está vacío.')
++        return redirect('tienda_publica:catalogo', slug=slug)
++
++    if request.method == 'POST':
++        form = CheckoutForm(request.POST, config=config)
++        if form.is_valid():
++            datos = form.cleaned_data
++            try:
++                pedido, creado = services.crear_pedido(
++                    empresa, {l['producto'].pk: l['cantidad'] for l in lineas}, datos,
++                    clave=datos.get('clave'),
++                )
++            except services.TiendaError as exc:
++                messages.error(request, str(exc))
++                return redirect('tienda_publica:carrito', slug=slug)
++            _guardar_carrito(request, empresa, {})
++            return redirect('tienda_publica:pedido', slug=slug, token=pedido.token)
++        messages.error(request, 'Revisa los datos del formulario.')
++    else:
++        form = CheckoutForm(config=config, initial={'clave': uuid.uuid4().hex})
++    for aviso in dict.fromkeys(ajustes):
++        messages.warning(request, aviso)
++    return render(request, 'tienda/publica/checkout.html', _base(
++        request, empresa, config, form=form, lineas=lineas, total=total,
++    ))
++
++
++def pedido(request, slug, token):
++    empresa, config = _tienda(slug, exigir_abierta=False)
++    pedido_obj = get_object_or_404(PedidoOnline, token=token, empresa=empresa)
++    return render(request, 'tienda/publica/pedido.html', _base(
++        request, empresa, config, pedido=pedido_obj, items=pedido_obj.items.all(),
++    ))

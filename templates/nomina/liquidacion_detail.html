@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-receipt me-1"></i> Liquidación · {{ liquidacion.empleado.nombre_completo }}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'nomina:periodo_detail' liquidacion.periodo_id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Período</a>
+        <a href="{% url 'nomina:liquidacion_pdf' liquidacion.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-pdf"></i> Descargar PDF</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-8">
+        <div class="erp-card p-3">
+            <div class="row small mb-3">
+                <div class="col-md-6">
+                    <div class="text-muted">Empleado</div>
+                    <div class="fw-semibold"><a href="{% url 'nomina:empleado_detail' liquidacion.empleado_id %}">{{ liquidacion.empleado.nombre_completo }}</a></div>
+                    <div>{{ liquidacion.empleado.tipo_documento }} {{ liquidacion.empleado.documento }}</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted">Período</div>
+                    <div class="fw-semibold">{{ liquidacion.periodo }}</div>
+                    <div>{{ liquidacion.periodo.fecha_inicio|date:"d/m/Y" }} – {{ liquidacion.periodo.fecha_fin|date:"d/m/Y" }}</div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Concepto</th><th>Tipo</th><th class="text-end">Valor</th></tr></thead>
+                    <tbody>
+                    {% for d in detalles %}
+                    <tr>
+                        <td>{{ d.concepto.nombre }}{% if d.descripcion %} <span class="text-muted small">({{ d.descripcion }})</span>{% endif %}</td>
+                        <td>{{ d.get_tipo_display }}</td>
+                        <td class="text-end {% if d.tipo == 'deduccion' %}text-danger{% endif %}">
+                            {% if d.tipo == 'deduccion' %}-{% endif %}${{ d.valor|floatformat:0 }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="2" class="text-end">Total devengado</td><td class="text-end">${{ liquidacion.total_devengado|floatformat:0 }}</td></tr>
+                        <tr><td colspan="2" class="text-end">Total deducciones</td><td class="text-end text-danger">-${{ liquidacion.total_deducciones|floatformat:0 }}</td></tr>
+                        <tr class="fw-bold"><td colspan="2" class="text-end">Neto a pagar</td><td class="text-end">${{ liquidacion.neto_pagar|floatformat:0 }}</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="erp-card p-3 mb-3">
+            <div class="text-muted small">Estado</div>
+            <div class="mb-2">
+                <span class="badge bg-{% if liquidacion.estado == 'pagada' %}success{% elif liquidacion.estado == 'calculada' %}info{% else %}secondary{% endif %} fs-6">
+                    {{ liquidacion.get_estado_display }}
+                </span>
+            </div>
+            {% if liquidacion.fecha_pago %}<div class="small">Pagado el {{ liquidacion.fecha_pago|date:"d/m/Y" }}</div>{% endif %}
+            {% if liquidacion.gasto %}
+            <div class="small mt-1">Gasto: <a href="{% url 'ingresos_egresos:gasto_detail' liquidacion.gasto_id %}">{{ liquidacion.gasto.numero }}</a></div>
+            {% endif %}
+            <div class="small text-muted mt-2">DIAN: {{ liquidacion.get_estado_dian_display }}</div>
+            {% if liquidacion.cune %}<div class="small text-muted">CUNE: {{ liquidacion.cune|truncatechars:20 }}</div>{% endif %}
+        </div>
+
+        {% if liquidacion.estado == 'calculada' %}
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Registrar pago</h6>
+            <form method="post" action="{% url 'nomina:liquidacion_pagar' liquidacion.pk %}">{% csrf_token %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Método de pago *</label>
+                    <select name="metodo_pago" class="form-select" required>
+                        <option value="">Selecciona…</option>
+                        {% for m in metodos %}
+                        <option value="{{ m.pk }}">{{ m.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Fecha</label>
+                    <input type="date" name="fecha" class="form-control" value="{% now 'Y-m-d' %}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Observaciones</label>
+                    <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn erp-btn-accent w-100" onclick="return confirm('¿Confirmar pago de ${{ liquidacion.neto_pagar|floatformat:0 }}? Se registrará un gasto.')">
+                    <i class="bi bi-check-circle"></i> Pagar ${{ liquidacion.neto_pagar|floatformat:0 }}
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

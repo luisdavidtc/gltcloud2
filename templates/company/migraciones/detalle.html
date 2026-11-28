@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block title %}Migración MIG-{{ lote.pk }} - GLT Cloud{% endblock %}
+{% block page_title %}Migración MIG-{{ lote.pk }}{% endblock %}
+{% block content %}
+<a href="{% url 'company:migraciones' %}" class="btn btn-outline-secondary btn-sm mb-3">Volver a Migraciones</a>
+<section class="erp-card p-3 p-md-4 mb-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <h2 class="h5">{{ lote.get_tipo_display }}</h2>
+            <div class="text-break">{{ lote.archivo }} · {{ lote.cantidad }} filas</div>
+            <div class="small text-muted">{{ lote.creado|date:"d/m/Y H:i" }} · {{ lote.creado_por }}{% if lote.fecha_corte %} · Corte {{ lote.fecha_corte|date:"d/m/Y" }}{% endif %}</div>
+        </div>
+        <span class="align-self-start badge text-bg-light">{{ lote.get_estado_display }}</span>
+    </div>
+</section>
+
+{% if lote.estado == 'borrador' %}
+<section class="erp-card p-3 p-md-4 mb-3">
+    <h2 class="h5">Relacionar columnas</h2>
+    <form method="post" class="row g-2">
+        {% csrf_token %}
+        {% for campo, elegida, encabezados in mapa %}
+        <div class="col-md-6 col-xl-4">
+            <label class="form-label" for="col_{{ campo.clave }}">{{ campo.etiqueta }}{% if campo.obligatorio %} *{% endif %}</label>
+            <select id="col_{{ campo.clave }}" name="col_{{ campo.clave }}" class="form-select">
+                <option value="">Sin relacionar</option>
+                {% for indice, encabezado in encabezados %}
+                    {% if encabezado %}<option value="{{ indice }}"{% if indice == elegida %} selected{% endif %}>{{ encabezado }} ({{ forloop.counter }})</option>{% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+        <div class="col-12"><button name="accion" value="mapeo" class="btn btn-outline-primary" type="submit">Guardar relación de columnas</button></div>
+    </form>
+</section>
+<section class="erp-card p-3 p-md-4 mb-3">
+    <h2 class="h5">Vista previa y validación</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge text-bg-success">{{ conteos.listo }} listos</span>
+        <span class="badge text-bg-warning">{{ conteos.advertencia }} con advertencias</span>
+        <span class="badge text-bg-danger">{{ conteos.error }} con errores</span>
+        <span class="badge text-bg-secondary">{{ conteos.excluido }} excluidos</span>
+    </div>
+    {% for error in errores_lote %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    {% if lote.resultado.error %}<div class="alert alert-warning">Último intento de {{ lote.resultado.usuario }}. {{ lote.resultado.error }}</div>{% endif %}
+    {% if resumen %}<div class="small mb-3">Débitos $ {{ resumen.debito|floatformat:2 }} · Créditos $ {{ resumen.credito|floatformat:2 }}</div>{% endif %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Fila</th><th>Resultado</th>{% for campo in campos %}<th class="text-nowrap">{{ campo.etiqueta }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for fila in pagina %}
+                <tr>
+                    <td><a href="{% url 'company:migracion_fila' lote.pk fila.numero %}" aria-label="Corregir o excluir fila {{ fila.numero }}">{{ fila.numero }} <i class="bi bi-pencil"></i></a></td>
+                    <td>
+                        <span class="{% if fila.estado == 'error' %}text-danger{% elif fila.estado == 'listo' %}text-success{% else %}text-muted{% endif %}">{{ fila.estado|capfirst }}</span>
+                        {% if fila.mensaje %}<div class="small" style="min-width: 12rem">{{ fila.mensaje }}</div>{% endif %}
+                    </td>
+                    {% for nombre, valor in fila.valores.items %}<td class="text-nowrap">{{ valor|default:"—"|truncatechars:96 }}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'company/migraciones/paginacion.html' %}
+</section>
+<section class="erp-card p-3 p-md-4">
+    <form method="post">
+        {% csrf_token %}
+        {% if conteos.advertencia %}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="actualizar" value="1" id="autorizar-actualizacion">
+            <label class="form-check-label" for="autorizar-actualizacion">Autorizo actualizar registros existentes con los campos informados.</label>
+        </div>
+        {% endif %}
+        {% if lote.fecha_corte and lote.tipo != 'contabilidad' %}
+        <p class="small text-muted">Este lote registra el saldo operativo. Carga el asiento de apertura desde la plantilla de apertura contable.</p>
+        {% endif %}
+        <button class="btn btn-primary" type="submit" name="accion" value="confirmar"{% if not puede_confirmar %} disabled{% endif %}>Confirmar importación</button>
+    </form>
+</section>
+{% else %}
+<section class="erp-card p-3 p-md-4">
+    <h2 class="h5">Resultado final</h2>
+    <p class="small text-muted">{{ lote.confirmado|date:"d/m/Y H:i" }} · Confirmado por {{ lote.confirmado_por }}</p>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for estado, total in conteos.items %}<span class="badge text-bg-light">{{ estado|capfirst }}: {{ total }}</span>{% endfor %}
+    </div>
+    {% if lote.resultado.asiento %}
+    <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'accounting:asientos_detail' lote.resultado.asiento %}">Ver asiento de apertura</a>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Fila</th><th>Resultado</th><th>Registro</th><th>Detalle</th></tr></thead>
+            <tbody>
+                {% for fila in pagina %}
+                <tr><td>{{ fila.numero }}</td><td>{{ fila.estado|capfirst }}</td>
+                    <td>{{ fila.referencia|default:"—" }}</td><td>{{ fila.mensaje|default:"—" }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'company/migraciones/paginacion.html' %}
+</section>
+{% endif %}
+{% endblock %}

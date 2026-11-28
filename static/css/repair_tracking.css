@@ -1,0 +1,98 @@
+.tracking-page {
+    --ink: #14263a;
+    --muted: #4b6074;
+    --line: #dbe6eb;
+    --accent: #087b72;
+    --accent-dark: #065b55;
+    margin: 0;
+    background: #f1f6f7;
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+.tracking-shell { width: min(100% - 2rem, 68rem); margin-inline: auto; }
+.tracking-header { background: #fff; border-bottom: 1px solid var(--line); }
+.tracking-brand { display: flex; align-items: center; gap: .75rem; min-height: 72px; padding-block: .65rem; }
+.tracking-brand strong,.tracking-brand div > span { display: block; overflow-wrap: anywhere; }
+.tracking-brand div > span { color: var(--muted); font-size: .81rem; }
+.tracking-logo { width: auto; max-width: 92px; height: 44px; object-fit: contain; }
+.tracking-brand-icon,.tracking-heading-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    color: var(--accent-dark);
+    background: #e4f4f1;
+    font-size: 1.05rem;
+}
+.tracking-main { padding-block: clamp(1.1rem, 4vw, 2.5rem); }
+.tracking-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 1.4rem;
+    padding: clamp(1.35rem, 4vw, 2.65rem);
+    border-radius: 21px;
+    background: radial-gradient(ellipse at right top, #176b69, transparent 65%), #152b3e;
+    color: #fff;
+}
+.tracking-eyebrow { margin: 0 0 .35rem; color: #b6e9e2; font-size: .81rem; font-weight: 700; }
+.tracking-hero h1 { margin: 0; font-size: clamp(2.1rem, 6vw, 3.55rem); font-weight: 800; letter-spacing: -.05em; line-height: 1.05; overflow-wrap: anywhere; }
+.tracking-device { margin: .65rem 0 0; color: #e1eef2; font-size: .95rem; overflow-wrap: anywhere; }
+.tracking-current { display: grid; gap: .4rem; justify-items: start; }
+.tracking-current > span { color: #e1eef2; font-size: .79rem; }
+.tracking-state { display: inline-flex; align-items: center; gap: .5rem; padding: .46rem .85rem; border-radius: 99px; background: #e6f0fa; color: #154b74; font-size: .88rem; }
+.tracking-state i { font-size: .48rem; }
+.tracking-state--esperando_repuestos,.tracking-state--en_reparacion { background: #fff0cf; color: #744b09; }
+.tracking-state--reparado,.tracking-state--entregado { background: #d9f6e7; color: #175b41; }
+.tracking-state--cancelado { background: #fbe5e5; color: #932e31; }
+.tracking-grid {
+    display: grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    grid-template-areas: "dates signature" "photos signature";
+    align-items: start;
+    grid-template-rows: auto 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+.tracking-dates { grid-area: dates; }
+.tracking-signature { grid-area: signature; }
+.tracking-photos { grid-area: photos; }
+.tracking-card { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 17px; padding: clamp(1rem, 2.5vw, 1.55rem); }
+.tracking-heading { display: flex; gap: .65rem; align-items: center; margin-bottom: 1rem; }
+.tracking-heading h2 { margin: 0; font-size: 1.12rem; font-weight: 750; letter-spacing: -.02em; }
+.tracking-milestones { margin: 0; }
+.tracking-milestones > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem .7rem; padding-block: .65rem; }
+.tracking-milestones > div + div { border-top: 1px solid var(--line); }
+.tracking-milestones dt { color: var(--muted); font-size: .88rem; font-weight: 500; }
+.tracking-milestones dd { margin: 0; font-weight: 690; font-variant-numeric: tabular-nums; }
+.tracking-signature .form-label { font-size: .89rem; font-weight: 650; }
+.tracking-signature .form-control { min-height: 44px; border-color: var(--line); border-radius: 9px; }
+.tracking-pad-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .65rem; }
+.tracking-pad-header p { margin: 0; font-size: .84rem; color: var(--muted); }
+.tracking-clear { border: 0; background: transparent; color: var(--accent-dark); min-height: 44px; padding-inline: .35rem; font-weight: 650; font-size: .84rem; }
+.tracking-pad { position: relative; border: 1px dashed #819da8; border-radius: 11px; background: #f6fafb; }
+.tracking-pad::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 24%; border-bottom: 1px solid #cddde2; pointer-events: none; }
+.repair-signature-pad { display: block; position: relative; width: 100%; height: auto; min-height: 128px; touch-action: none; cursor: crosshair; border-radius: 11px; }
+.tracking-error { color: #9a2e2c; font-size: .87rem; margin: .35rem 0 0; }
+.tracking-error:empty { display: none; }
+.tracking-consent { display: flex; align-items: start; gap: .65rem; margin-block: .85rem; padding: .7rem; border-radius: 9px; background: #f1f6f7; font-size: .88rem; cursor: pointer; }
+.tracking-consent input { flex: 0 0 auto; }
+.tracking-consent input:checked { background-color: var(--accent-dark); border-color: var(--accent-dark); }
+.tracking-save { width: 100%; min-height: 46px; background: var(--accent); border-radius: 9px; color: #fff; font-weight: 700; }
+.tracking-save:hover,.tracking-save:focus-visible { background: var(--accent-dark); color: #fff; }
+.tracking-page :focus-visible { outline: 3px solid #16877d; outline-offset: 2px; }
+.tracking-signed { display: flex; align-items: start; gap: .65rem; color: #215840; background: #e8f7ef; border-radius: 10px; padding: .85rem; }
+.tracking-signed p { margin: .2rem 0 0; font-size: .87rem; }
+.tracking-gallery { display: grid; grid-template-columns: repeat(3,minmax(0, 1fr)); gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.tracking-gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.tracking-empty { color: var(--muted); font-size: .89rem; margin: 0; padding: .7rem .85rem; background: #f4f8f9; border-radius: 9px; }
+.tracking-support { display: flex; align-items: start; justify-content: center; gap: .5rem; margin-top: 1.35rem; color: var(--muted); font-size: .87rem; }
+.tracking-support a { color: var(--accent-dark); font-weight: 650; }
+@media (max-width: 735px) {
+    .tracking-grid { grid-template-columns: minmax(0,1fr); grid-template-areas: "dates" "signature" "photos"; grid-template-rows: auto; }
+    .tracking-brand { min-height: 60px; }
+    .tracking-hero { border-radius: 16px; }
+}

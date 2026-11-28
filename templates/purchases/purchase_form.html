@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% load static  privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}
+<span>{{ titulo }}</span>
+<span class="compra-total-encabezado">
+    <i class="bi bi-cash-stack" aria-hidden="true"></i>
+    <span class="visually-hidden">Total de la compra</span>
+    <strong id="compraTotalDestacado">$ 0</strong>
+</span>
+{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" id="compraForm" data-abre-comprobante
+      data-proveedores-url="{% url 'purchases:provider_search' %}"
+      data-productos-url="{% url 'purchases:product_search' %}"
+      data-imagen-generica-url="{% static 'img/producto-generico.png' %}">
+    {% csrf_token %}{{ form.referencia_compra }}
+    {% if form.errors %}<div class="alert alert-danger">{{ form.errors }}</div>{% endif %}
+    {% if costos_con_iva %}<input type="hidden" name="costos_incluyen_iva" value="1">{% endif %}
+
+    <!-- ============ Encabezado ============ -->
+    <div class="erp-pos-topbar erp-animate-in">
+        <div class="erp-pos-topbar-titulo">
+            <i class="bi bi-cart-plus"></i>
+            <span>{% if compra_existente %}Editar {{ compra_existente.numero }}{% else %}Nueva compra{% endif %}</span>
+            <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">Borrador</span>
+        </div>
+        <div class="erp-pos-shortcuts">
+            <a href="{% url 'purchases:purchase_list' %}" class="erp-pos-shortcut">
+                <i class="bi bi-clock-history"></i> Historial
+            </a>
+            <button type="button" class="erp-pos-shortcut" id="abrirProductoRapido"
+                    aria-haspopup="dialog" aria-controls="productoRapidoModal">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Producto rápido
+            </button>
+            <button type="button" class="erp-pos-shortcut" data-atajo="proveedor">
+                <span class="erp-kbd">F3</span> Proveedor
+            </button>
+            <button type="button" class="erp-pos-shortcut" data-atajo="producto">
+                <span class="erp-kbd">F2</span> Producto
+            </button>
+            <button type="submit" name="accion" value="borrador" class="erp-pos-shortcut">
+                <span class="erp-kbd">F8</span> Borrador
+            </button>
+            <button type="submit" name="accion" value="confirmar" class="erp-pos-shortcut erp-pos-shortcut-primary">
+                <span class="erp-kbd erp-kbd-light">F9</span> Confirmar compra
+            </button>
+        </div>
+    </div>
+
+    {{ compra_inicial|json_script:'datosInicialesCompra' }}
+
+    <div class="row g-3 mt-1">
+        <!-- =================== Zona izquierda (70%): productos =================== -->
+        <div class="col-lg-8">
+            <div class="erp-card p-3 p-md-4 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos de la compra</div>
+                <div class="position-relative mb-3">
+                    <i class="bi bi-search erp-input-icon"></i>
+                    <input type="text" id="productoBuscar" class="form-control erp-input-search"
+                           placeholder="Buscar producto por nombre o código (F2)...">
+                    <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table erp-cart-table align-middle mb-0" id="itemsTabla">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width: 96px;">Cant.</th>
+                                <th style="width: 100px;">Costo unit.{% if costos_con_iva %} con IVA{% else %} sin IVA{% endif %}</th>
+                                <th style="width: 90px;">Dto.</th>
+                                <th class="text-end" style="width: 100px;">Subtotal</th>
+                                <th style="width: 34px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsBody">
+                            <tr id="filaVacia"><td colspan="6" class="text-center text-muted py-5">
+                                <i class="bi bi-box-seam d-block mb-2" style="font-size: 1.8rem;"></i>
+                                Agrega productos para comenzar tu compra.
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {% if puede_repartir %}
+            <!-- Reparto a sucursales (Fase 3) -->
+            <div class="erp-card p-3 p-md-4 mt-3 erp-animate-in" id="repartoCard">
+                <div class="erp-pos-section-label"><i class="bi bi-diagram-3"></i> Repartir a sucursales (opcional)</div>
+                <p class="small text-muted mb-2">
+                    Al confirmar la compra, lo que repartas sale de tu inventario y queda como traslado
+                    <strong>pendiente</strong>: la sucursal lo suma a su stock cuando confirme la recepción.
+                </p>
+                <div id="repartoFilas" class="d-flex flex-column gap-2 mb-2"></div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="repartoAgregar">
+                    <i class="bi bi-plus-lg"></i> Agregar reparto
+                </button>
+                {{ reparto_datos|json_script:"datosReparto" }}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- =================== Zona derecha (30%) =================== -->
+        <div class="col-lg-4">
+            <!-- Proveedor -->
+            <div class="erp-card p-3 mb-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-truck"></i> Proveedor</div>
+                <div class="position-relative">
+                    <input type="text" id="proveedorBuscar" class="form-control"
+                           placeholder="Buscar por nombre, NIT o teléfono (F3)">
+                    <div id="proveedorResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
+                </div>
+                {{ form.proveedor }}
+                {% for error in form.proveedor.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                <div id="proveedorSeleccionado" class="erp-cliente-chip d-none mt-2 flex-column align-items-start">
+                    <div class="d-flex w-100 align-items-center gap-2">
+                        <i class="bi bi-truck"></i>
+                        <span id="proveedorNombre" class="fw-semibold"></span>
+                        <button type="button" class="btn-close ms-auto" id="proveedorLimpiar" aria-label="Quitar"></button>
+                    </div>
+                    <small id="proveedorDetalle" class="text-muted"></small>
+                </div>
+            </div>
+
+            <!-- Datos de la compra -->
+            <div class="erp-card p-3 mb-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-file-earmark-text"></i> Datos de la compra</div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Forma de pago</label>
+                    {{ form.forma_pago }}
+                </div>
+                {% if form.fields.bodega.queryset.count > 1 %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Bodega de destino</label>
+                    {{ form.bodega }}
+                    <div class="form-text">Dónde entra la mercancía. Vacío: bodega principal.</div>
+                </div>
+                {% endif %}
+                <div class="mb-2" id="bloqueMetodoPago">
+                    <label class="form-label small fw-semibold mb-1">Pagar con</label>
+                    {{ form.metodo_pago }}
+                    <div class="form-text">Banco, CAJA MAYOR u otro método: se descuenta de su saldo.</div>
+                </div>
+                <script>
+                    (function () {
+                        const forma = document.getElementById('id_forma_pago');
+                        const bloque = document.getElementById('bloqueMetodoPago');
+                        if (!forma || !bloque) return;
+                        const actualizar = () => { bloque.style.display = forma.value === 'contado' ? '' : 'none'; };
+                        forma.addEventListener('change', actualizar);
+                        actualizar();
+                    })();
+                </script>
+                <div>
+                    <label class="form-label small fw-semibold mb-1">N.º factura del proveedor</label>
+                    {{ form.numero_factura_proveedor }}
+                    <div class="row g-2 mt-1">
+                        <div class="col-12"><label class="form-label" for="{{ form.tipo_documento.id_for_label }}">Tipo de documento</label>{{ form.tipo_documento }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.fecha_documento.id_for_label }}">Fecha del documento</label>{{ form.fecha_documento }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.vencimiento_documento.id_for_label }}">Vencimiento</label>{{ form.vencimiento_documento }}</div>
+                        <div class="col-12"><label class="form-label" for="{{ form.adjunto.id_for_label }}">Adjunto (máx. 5 MB)</label>{{ form.adjunto }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumen -->
+            <div class="erp-card p-3 mb-3 sticky-top erp-animate-in" style="top: 1rem;">
+                <div class="erp-pos-section-label"><i class="bi bi-calculator-fill"></i> Resumen financiero</div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Descuento (%)</label>
+                        {{ form.descuento_porcentaje }}
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">IVA (%)</label>
+                        {{ form.iva_porcentaje }}
+                    </div>
+                </div>
+                <hr class="my-2">
+                <dl class="row mb-0 small">
+                    <dt class="col-7 fw-normal text-muted">Subtotal{% if costos_con_iva %} con IVA{% endif %}</dt>
+                    <dd class="col-5 text-end" id="resumenSubtotal">$ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">Descuento</dt>
+                    <dd class="col-5 text-end" id="resumenDescuento">- $ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">Base gravable</dt>
+                    <dd class="col-5 text-end" id="resumenBase">$ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">IVA{% if costos_con_iva %} incluido{% endif %}</dt>
+                    <dd class="col-5 text-end" id="resumenIva">$ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">Otros impuestos</dt>
+                    <dd class="col-5 text-end" id="resumenOtrosImpuestos">$ 0</dd>
+                    <dt class="col-7 fw-bold border-top pt-2">Total compra</dt>
+                    <dd class="col-5 text-end fw-bold fs-4 border-top pt-2 erp-total-a-pagar" id="resumenTotal">$ 0</dd>
+                </dl>
+                <button type="submit" name="accion" value="confirmar" class="btn erp-btn-confirmar w-100 mt-3">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span class="d-block">Confirmar compra</span>
+                    <small class="d-block fw-normal opacity-75">Actualiza inventario y caja (F9)</small>
+                </button>
+                <button type="submit" name="accion" value="borrador" class="btn btn-outline-secondary w-100 mt-2">
+                    Guardar como borrador (F8)
+                </button>
+            </div>
+
+            <!-- Observaciones -->
+            <div class="erp-card p-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+                {{ form.observaciones }}
+                <p class="text-muted small mt-2 mb-0">
+                    <i class="bi bi-paperclip"></i> Los adjuntos (PDF/imagen de la factura) se podrán
+                    subir desde el detalle de la compra una vez confirmada.
+                </p>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="modal fade" id="productoRapidoModal" tabindex="-1" aria-labelledby="productoRapidoTitulo" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="productoRapidoForm" method="post" action="{% url 'purchases:producto_rapido' %}">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="productoRapidoTitulo">Producto rápido</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" id="productoRapidoErrores" role="alert" hidden></div>
+                {% for campo in producto_rapido_form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        {{ campo }}
+                        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar producto</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Plantilla de fila de ítem -->
+<template id="filaItemTemplate">
+    <tr class="item-fila">
+        <td>
+            <div class="d-flex align-items-center gap-2">
+                <img class="rounded erp-cart-item-img" src="{% static 'img/producto-generico.png' %}" alt="">
+                <div style="min-width: 0;">
+                    <div class="fw-semibold nombre-prod text-truncate" style="max-width: 160px;"></div>
+                    <small class="text-muted codigo-prod"></small>
+                    {% if request|puede:'inventario.editar' %}
+                    <a class="small d-block editar-prod" href="{% url 'inventory:product_update' 0 %}" target="_blank" rel="noopener">
+                        <i class="bi bi-pencil" aria-hidden="true"></i> Editar producto
+                    </a>
+                    {% endif %}
+                    <input type="hidden" name="producto_id" class="prod-id">
+                </div>
+            </div>
+        </td>
+        <td>
+            <div class="erp-qty-stepper">
+                <button type="button" class="erp-qty-btn qty-dec">−</button>
+                <input type="number" name="cantidad" class="erp-qty-input cantidad" value="1" min="1">
+                <button type="button" class="erp-qty-btn qty-inc">+</button>
+            </div>
+        </td>
+        <td><input type="number" name="costo_unitario" class="form-control form-control-sm erp-cart-mini-input costo" step="0.01" min="0"></td>
+        <td><input type="number" name="descuento_item" class="form-control form-control-sm erp-cart-mini-input descuento" value="0" step="0.01" min="0">
+            <details class="small mt-1"><summary>Impuestos</summary>
+                <label class="d-block">IVA %<input type="number" name="iva_item" class="form-control form-control-sm iva-item" min="0" max="100" step="0.01" placeholder="Global"></label>
+                <label class="d-block mt-1">Otro %<input type="number" name="otro_impuesto_item" class="form-control form-control-sm otro-impuesto-item" min="0" max="100" step="0.01" value="0"></label>
+            </details>
+            <label class="small d-block mt-1">Destino
+                <select class="form-select form-select-sm destino-item" name="activo_item">
+                    <option value="0">Inventario / operación habitual</option><option value="2">Gasto</option><option value="1">Activo fijo</option>
+                </select>
+            </label>
+            <div class="datos-activo small" hidden>
+                <label class="d-block mt-1">Categoría <select class="form-select form-select-sm" name="categoria_activo">
+                    <option value="">Selecciona una categoría</option>{% for categoria in categorias_activos %}<option value="{{ categoria.pk }}">{{ categoria }}</option>{% endfor %}
+                </select></label>
+                <label class="d-block mt-1">Serie <input class="form-control form-control-sm" name="serie_activo" maxlength="100"></label>
+                <label class="d-block mt-1">Ubicación <input class="form-control form-control-sm" name="ubicacion_activo" maxlength="150"></label>
+                <label class="d-block mt-1">Usuario responsable <input class="form-control form-control-sm" name="responsable_activo" maxlength="150"></label>
+            </div>
+        </td>
+        <td class="text-end fw-semibold subtotal-celda">$ 0</td>
+        <td><button type="button" class="btn btn-sm erp-btn-quitar quitar"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<style>
+.compra-total-encabezado {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--bs-body-color);
+    font-size: clamp(1.4rem, 2.4vw, 2.15rem);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.compra-total-encabezado i {
+    background: #007e70;
+    color: #fff;
+    border-radius: .4rem;
+    padding: .2em .35em;
+    font-size: .85em;
+}
+@media (max-width: 767.98px) {
+    .erp-navbar:has(.compra-total-encabezado) { padding-bottom: 3.4rem; }
+    .compra-total-encabezado {
+        top: auto;
+        bottom: .45rem;
+        transform: translateX(-50%);
+    }
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/cantidades.js' %}?v=1"></script>
+<script src="{% static 'js/purchase_form.js' %}?v=compras-activos-1"></script>
+<script src="{% static 'js/purchase_receipt.js' %}?v=1"></script>
+{% if puede_repartir %}<script src="{% static 'js/purchase_reparto.js' %}?v=unidades-1"></script>{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ tramite.titulo }} — {{ inst.nombre }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <a href="{{ url_volver }}" class="small"><i class="bi bi-arrow-left"></i> Volver al catálogo</a>
+    <h1 class="h3 fw-bold mt-2"><i class="bi {{ tramite.icono }} text-primary"></i> {{ tramite.titulo }}</h1>
+    <p class="text-muted">{{ tramite.descripcion }} <br><small>{{ tramite.dependencia }} · Plazo estimado: {{ tramite.plazo }}</small></p>
+    <div class="row g-3">
+        <div class="col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="h6 fw-bold">Requisitos</h2><ul class="mb-0">{% for r in tramite.requisitos %}<li>{{ r }}</li>{% endfor %}</ul></div></div></div>
+        <div class="col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="h6 fw-bold">Pasos</h2><ol class="mb-0">{% for s in tramite.pasos %}<li>{{ s }}</li>{% endfor %}</ol></div></div></div>
+        <div class="col-12"><div class="card"><div class="card-body">
+            <h2 class="h6 fw-bold">Formulario de muestra</h2>
+            <div class="alert alert-warning small"><i class="bi bi-cone-striped"></i> No se envía ninguna solicitud ni se guardan datos.</div>
+            <form data-demo="Funcionalidad en desarrollo: la solicitud no fue enviada." novalidate autocomplete="off" onsubmit="return false;">
+                <div class="row g-3">{% for f in campos %}<div class="{{ f.ancho }}"><label class="form-label" for="tr{{ forloop.counter0 }}">{{ f.etiqueta }}</label>{% if f.tipo == 'select' %}<select id="tr{{ forloop.counter0 }}" class="form-select">{% for o in f.opciones %}<option>{{ o }}</option>{% endfor %}</select>{% else %}<input id="tr{{ forloop.counter0 }}" type="{{ f.tipo }}" class="form-control">{% endif %}</div>{% endfor %}</div>
+                <div class="d-flex flex-wrap gap-2 mt-3"><button type="submit" class="btn btn-primary">Iniciar solicitud (demostración)</button><a class="btn btn-outline-secondary" href="{{ url_cita }}">Solicitar cita</a></div>
+            </form>
+        </div></div></div>
+    </div>
+</div>
+{% endblock %}

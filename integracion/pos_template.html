@@ -1,0 +1,5 @@
+{# Dentro de ventaForm, junto al token CSRF: #}
+{% if cotizacion_id %}<input type="hidden" name="cotizacion_id" value="{{ cotizacion_id }}">{% endif %}
+
+{# Antes de cargar sale_form.js, fuera del formulario: #}
+{% if cotizacion_inicial %}{{ cotizacion_inicial|json_script:'cotizacionInicial' }}{% endif %}

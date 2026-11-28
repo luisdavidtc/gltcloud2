@@ -1,0 +1,77 @@
+{% if bloque.tipo == 'encabezado' %}
+    <div class="dv-header">
+        {% if p.imagen or p.titulo %}
+        <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}{{ p.titulo }}{% endif %}</a>
+        {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
+        {% include 'tienda/componentes/buscador.html' with clase=bloque.id %}
+        {% include 'tienda/componentes/_carrito_boton.html' %}
+    </div>
+    <nav class="dv-links" aria-label="Navegación de la tienda">
+        {% for enlace in diseno_visual.paginas %}
+        <a href="{% if enlace.slug == 'inicio' %}{% url 'tienda_publica:catalogo' slug %}{% else %}{% url 'tienda_publica:pagina_visual' slug enlace.slug %}{% endif %}"{% if enlace.slug == pagina_visual.slug %} aria-current="page"{% endif %}>{{ enlace.nombre }}</a>
+        {% endfor %}
+        <a href="{{ url_catalogo }}">Catálogo</a>
+        <a href="{% url 'tienda_publica:seguimiento' slug %}">Mis pedidos</a>
+    </nav>
+{% elif bloque.tipo == 'pie' %}
+    {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}
+    {% include tema_dir|add:'/footer.html' %}
+    {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% endif %}
+{% elif bloque.tipo == 'logo' %}
+    {% if p.imagen %}<img class="dv-logo" src="{{ p.imagen }}" alt="{{ p.titulo|default:config.nombre_visible }}" referrerpolicy="no-referrer">
+    {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
+{% elif bloque.tipo == 'carrusel' and not p.imagen and not p.titulo and not p.texto %}
+    {% include 'tienda/componentes/banner_principal.html' with carrusel_id=bloque.id %}
+{% elif bloque.tipo == 'promociones' and not p.imagen and banners.promocional %}
+    {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}
+    <div class="dv-productos">{% include 'tienda/componentes/banners_laterales.html' with lista=banners.promocional %}</div>
+{% elif bloque.tipo == 'categorias' %}
+    <h2>{{ p.titulo|default:'Categorías' }}</h2>
+    <div class="dv-productos">
+        {% for c in categorias_inicio %}
+        <a class="dv-categoria" href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}">
+            {% if c.imagen_url %}<img src="{{ c.imagen_url }}" alt="" loading="lazy">{% endif %}
+            <strong>{{ c.nombre }}</strong>
+        </a>
+        {% empty %}{% if editor_previa %}<p>Las categorías con inventario publicado aparecen aquí.</p>{% endif %}{% endfor %}
+    </div>
+{% elif bloque.tipo == 'catalogo' or bloque.tipo == 'destacados' %}
+    {% if bloque.tipo == 'catalogo' %}
+    {% include 'tienda/publica/productos_visual.html' with lista=productos_diseno titulo=p.titulo|default:'Catálogo' %}
+    {% else %}
+    {% include 'tienda/publica/productos_visual.html' with lista=productos_destacados titulo=p.titulo|default:'Productos destacados' es_destacado=True %}
+    {% endif %}
+{% elif bloque.tipo == 'marcas' %}
+    <h2>{{ p.titulo|default:'Marcas' }}</h2>
+    <ul class="dv-links">{% for marca in marcas_diseno %}<li><a href="{{ url_catalogo }}&amp;q={{ marca|urlencode }}">{{ marca }}</a></li>{% endfor %}</ul>
+{% elif bloque.tipo == 'contacto' or bloque.tipo == 'social' or bloque.tipo == 'whatsapp' %}
+    {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}
+    {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% endif %}
+    {% if bloque.tipo == 'contacto' %}{% include 'tienda/componentes/contacto_pie.html' %}
+    {% elif bloque.tipo == 'social' %}
+    <div class="dv-links">{% for nombre, icono, url in redes %}<a href="{{ url }}"><i class="bi {{ icono }}" aria-hidden="true"></i> {{ nombre }}</a>{% endfor %}</div>
+    {% elif whatsapp_numero %}
+    <a class="btn btn-tienda" href="https://wa.me/{{ whatsapp_numero }}">{{ p.boton|default:'Escríbenos por WhatsApp' }}</a>
+    {% endif %}
+{% elif bloque.tipo == 'suscripcion' %}
+    <h2>{{ p.titulo|default:'Novedades de la tienda' }}</h2>
+    {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% endif %}
+    <form method="post" action="{% url 'tienda_publica:suscribir_novedades' slug %}">
+        {% csrf_token %}<input type="hidden" name="pagina" value="{{ pagina_visual.slug }}">
+        <label for="correo-{{ bloque.id }}">Correo electrónico</label>
+        <input class="form-control" type="email" id="correo-{{ bloque.id }}" name="email" maxlength="254" required>
+        <label><input type="checkbox" name="consentimiento" required> Acepto recibir novedades de esta tienda.</label>
+        <button class="btn btn-tienda" type="submit">{{ p.boton|default:'Suscribirme' }}</button>
+    </form>
+{% else %}
+    <div class="dv-media">
+        {% if p.imagen %}<img src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <div>
+            {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% elif bloque.tipo == 'banner' %}<h2>{{ config.eslogan|default:config.nombre_visible }}</h2>{% endif %}
+            {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% elif bloque.tipo == 'banner' and config.descripcion %}<p>{{ config.descripcion }}</p>{% endif %}
+            {% if p.boton or bloque.tipo == 'boton' or bloque.tipo == 'banner' %}
+            <a class="btn btn-tienda" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton|default:'Ver catálogo' }}</a>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}

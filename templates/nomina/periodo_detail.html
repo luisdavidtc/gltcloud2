@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-calendar3 me-1"></i> {{ periodo }}</h5>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'nomina:periodo_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Períodos</a>
+        {% if periodo.estado == 'abierto' %}
+        <form method="post" action="{% url 'nomina:periodo_liquidar' periodo.pk %}" class="d-inline">{% csrf_token %}
+            <button type="submit" class="btn btn-sm erp-btn-accent" onclick="return confirm('¿Calcular liquidaciones de todos los empleados activos?')">
+                <i class="bi bi-calculator"></i> Calcular liquidaciones
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'nomina:periodo_pdfs_zip' periodo.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-zip"></i> Descargar todos los PDF</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Liquidaciones</div><div class="fs-4 fw-semibold">{{ resumen.cantidad }}</div></div></div>
+    <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Total neto</div><div class="fs-4 fw-semibold">${{ resumen.total_neto|floatformat:0 }}</div></div></div>
+    <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Pagadas</div><div class="fs-4 fw-semibold">{{ resumen.pagadas }}</div></div></div>
+    <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Calculadas</div><div class="fs-4 fw-semibold">{{ resumen.calculadas }}</div></div></div>
+</div>
+
+<div class="erp-card p-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Empleado</th>
+                    <th class="text-end">Devengado</th>
+                    <th class="text-end">Deducciones</th>
+                    <th class="text-end">Anticipos</th>
+                    <th class="text-end">Neto</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for l in liquidaciones %}
+                <tr>
+                    <td><a href="{% url 'nomina:liquidacion_detail' l.pk %}">{{ l.empleado.nombre_completo }}</a></td>
+                    <td class="text-end">${{ l.total_devengado|floatformat:0 }}</td>
+                    <td class="text-end">${{ l.total_deducciones|floatformat:0 }}</td>
+                    <td class="text-end">${{ l.total_anticipos|floatformat:0 }}</td>
+                    <td class="text-end fw-semibold">${{ l.neto_pagar|floatformat:0 }}</td>
+                    <td><span class="badge bg-{% if l.estado == 'pagada' %}success{% elif l.estado == 'calculada' %}info{% else %}secondary{% endif %}">{{ l.get_estado_display }}</span></td>
+                    <td class="text-end">
+                        <a href="{% url 'nomina:liquidacion_detail' l.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a>
+                        <a href="{% url 'nomina:liquidacion_pdf' l.pk %}" class="btn btn-sm btn-outline-primary" title="PDF"><i class="bi bi-file-pdf"></i></a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Sin liquidaciones. Usa «Calcular liquidaciones».</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

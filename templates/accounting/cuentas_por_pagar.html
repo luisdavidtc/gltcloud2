@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
+    <h5 class="mb-0 mt-1"><i class="bi bi-credit-card me-1"></i> Cuentas por pagar</h5>
+  </div>
+  <span class="badge bg-light text-dark border">{{ cantidad }} · ${{ total_obligaciones|importe_cop }}</span>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2">
+    <div class="col-md-5"><input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Proveedor, NIT o compra…"></div>
+    <div class="col-md-3">
+      <select name="estado" class="form-select">
+        <option value="">Pendiente y parcial</option>
+        <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+        <option value="parcial" {% if estado == 'parcial' %}selected{% endif %}>Pago parcial</option>
+      </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i></button></div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="erp-card p-3"><div class="text-muted small">Obligaciones de compras a crédito</div><div class="fs-5 fw-semibold text-danger">${{ total_obligaciones|importe_cop }}</div></div></div>
+  <div class="col-md-6"><div class="erp-card p-3"><div class="text-muted small">Saldo contable (22xx / 23xx)</div><div class="fs-5 fw-semibold">${{ total_contable|importe_cop }}</div></div></div>
+</div>
+
+<div class="erp-card p-0 mb-3">
+  <table class="table table-hover mb-0 align-middle">
+    <thead><tr><th>Compra</th><th>Proveedor</th><th>Vence</th><th class="text-end">Total</th><th class="text-end">Saldo</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <td><a href="{% url 'purchases:purchase_detail' f.compra_id %}">{{ f.documento|default:f.numero_compra }}</a>
+            <div class="small text-muted">Emisión {{ f.emision|date:"d/m/Y" }}</div></td>
+        <td>{{ f.proveedor }}{% if f.nit %}<div class="small text-muted">{{ f.nit }}</div>{% endif %}</td>
+        <td>{% if f.vencimiento %}{{ f.vencimiento|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+        <td class="text-end">${{ f.valor_total|importe_cop }}</td>
+        <td class="text-end fw-semibold">${{ f.saldo|importe_cop }}</td>
+        <td><span class="badge bg-{% if f.estado == 'parcial' %}info{% else %}warning{% endif %} text-dark">{{ f.estado_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-4">No hay cuentas por pagar pendientes.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if filas %}<tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total</td><td class="text-end">${{ total_obligaciones|importe_cop }}</td><td></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+
+{% if cuentas_contables %}
+<div class="erp-card p-0">
+  <div class="px-3 py-2 border-bottom fw-semibold small">Cuentas contables de proveedores (referencia)</div>
+  <table class="table table-sm mb-0">
+    <tbody>
+    {% for c in cuentas_contables %}
+      <tr>
+        <td><a href="{% url 'accounting:libro_mayor_cuenta' c.cuenta_id %}"><code>{{ c.codigo }}</code></a> {{ c.nombre }}</td>
+        <td class="text-end">${{ c.saldo|importe_cop }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

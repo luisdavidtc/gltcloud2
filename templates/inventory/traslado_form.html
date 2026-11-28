@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:traslado_list' %}">Traslados</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Nuevo</li>
+    </ol>
+</nav>
+
+<div class="erp-card p-3 p-md-4 erp-animate-in" style="max-width: 760px;">
+    <p class="text-muted small">
+        El stock sale de <strong>{{ request.empresa.nombre_comercial }}</strong> ahora y queda <strong>en tránsito</strong>
+        hasta que la empresa de destino confirme la recepción. Si la rechaza o lo cancelas, vuelve a tu inventario.
+        Si una línea no se puede enviar, no se envía ninguna.
+    </p>
+    <form method="post" id="trasladoForm">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="id_destino">Empresa destino</label>
+            <select name="destino" id="id_destino" class="form-select" required>
+                <option value="">Elige…</option>
+                {% for d in destinos %}
+                <option value="{{ d.pk }}" {% if destino_sel == d.pk|stringformat:"s" %}selected{% endif %}>
+                    {{ d.nombre_comercial }}{% if d.empresa_principal_id %} (sucursal){% else %} (principal){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <label class="form-label fw-semibold">Productos a trasladar</label>
+        <div id="trasladoLineas" class="d-flex flex-column gap-2 mb-2"></div>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-3" id="trasladoAgregar">
+            <i class="bi bi-plus-lg"></i> Agregar producto
+        </button>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="id_observaciones">Observaciones</label>
+            <textarea name="observaciones" id="id_observaciones" rows="2" class="form-control">{{ observaciones }}</textarea>
+        </div>
+        {{ datos_js|json_script:"datosTraslado" }}
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Enviar traslado</button>
+            <a href="{% url 'inventory:traslado_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/traslado_form.js' %}?v=unidades-1"></script>
+{% endblock %}

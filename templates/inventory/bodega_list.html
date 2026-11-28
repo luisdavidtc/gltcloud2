@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-box-seam"></i> Inventario</li>
+        <li class="breadcrumb-item active" aria-current="page">Bodegas</li>
+    </ol>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-building me-1"></i> Bodegas · {{ empresa.nombre_comercial }}</h5>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'inventory:existencia_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-boxes"></i> Existencias</a>
+        <a href="{% url 'inventory:traslado_bodega_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-right"></i> Traslados</a>
+        {% if request|puede:'inventario.bodegas_gestionar' %}
+        {% if hay_varias %}<a href="{% url 'inventory:bodega_trasladar' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-truck"></i> Trasladar</a>{% endif %}
+        <a href="{% url 'inventory:bodega_create' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nueva bodega</a>
+        {% endif %}
+    </div>
+</div>
+<div class="btn-group btn-group-sm mb-3" role="group" aria-label="Estado">
+    <a class="btn btn-outline-secondary {% if estado == 'activas' %}active{% endif %}" href="?estado=activas">Activas</a>
+    <a class="btn btn-outline-secondary {% if estado == 'inactivas' %}active{% endif %}" href="?estado=inactivas">Desactivadas</a>
+    <a class="btn btn-outline-secondary {% if estado == 'todas' %}active{% endif %}" href="?estado=todas">Todas</a>
+</div>
+<div class="erp-card p-0 erp-animate-in">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Bodega</th><th>Código</th><th>Ubicación</th><th class="text-end">Referencias</th><th class="text-end">Unidades</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+            {% for b in bodegas %}
+                <tr>
+                    <td class="fw-semibold">{{ b.nombre }}{% if b.es_principal %} <span class="badge text-bg-primary">Principal</span>{% endif %}</td>
+                    <td class="small">{{ b.codigo }}</td>
+                    <td class="small">{{ b.direccion|default:"—" }}</td>
+                    <td class="text-end">{{ b.referencias }}</td>
+                    <td class="text-end fw-semibold">{{ b.unidades }}</td>
+                    <td>{% if b.activa %}<span class="badge text-bg-success">Activa</span>{% else %}<span class="badge text-bg-secondary">Desactivada</span>{% endif %}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory:bodega_detail' b.pk %}">Abrir</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay bodegas en este filtro.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

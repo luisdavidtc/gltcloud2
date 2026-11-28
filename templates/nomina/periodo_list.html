@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-calendar3 me-1"></i> Períodos de nómina</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'nomina:dashboard' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Nómina</a>
+        <a href="{% url 'nomina:periodo_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-calendar-plus"></i> Nuevo período</a>
+    </div>
+</div>
+
+<div class="erp-card p-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Período</th><th>Tipo</th><th>Fechas</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for p in periodos %}
+                <tr>
+                    <td><a href="{% url 'nomina:periodo_detail' p.pk %}">{{ p.anio }}-{{ p.mes|stringformat:"02d" }} #{{ p.numero_periodo }}</a></td>
+                    <td>{{ p.get_tipo_periodo_display }}</td>
+                    <td>{{ p.fecha_inicio|date:"d/m/Y" }} – {{ p.fecha_fin|date:"d/m/Y" }}</td>
+                    <td><span class="badge bg-{% if p.estado == 'abierto' %}success{% elif p.estado == 'liquidado' %}primary{% else %}secondary{% endif %}">{{ p.get_estado_display }}</span></td>
+                    <td class="text-end"><a href="{% url 'nomina:periodo_detail' p.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No hay períodos. Crea el primero.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

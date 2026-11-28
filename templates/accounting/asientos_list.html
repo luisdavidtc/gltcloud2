@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block extra_css %}<link href="{% static 'css/accounting.css' %}" rel="stylesheet">{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
+    <h5 class="mb-0 mt-1"><i class="bi bi-journal-plus me-1"></i> Asientos contables</h5>
+  </div>
+  <a href="{% url 'accounting:asientos_crear' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-plus-lg"></i> Nuevo asiento</a>
+</div>
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5"><input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Concepto, número, referencia…"></div>
+    <div class="col-md-3">
+      <select name="estado" class="form-select">
+        <option value="">Todos los estados</option>
+        {% for val,label in estados %}<option value="{{ val }}" {% if estado == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i></button></div>
+  </div>
+</form>
+<div class="erp-card p-0">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Número</th><th>Fecha</th><th>Concepto</th><th class="text-end">Débitos</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for a in asientos %}
+        <tr>
+          <td><code>{{ a.numero_completo }}</code></td>
+          <td>{{ a.fecha|date:"d/m/Y" }}</td>
+          <td>{{ a.concepto|truncatechars:50 }}</td>
+          <td class="text-end">${{ a.total_debito|importe_cop }}</td>
+          <td><span class="badge bg-{% if a.estado == 'contabilizado' %}success{% elif a.estado == 'anulado' %}secondary{% else %}warning{% endif %}">{{ a.get_estado_display }}</span></td>
+          <td class="text-end"><a href="{% url 'accounting:asientos_detail' a.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No hay asientos. Crea el primero o carga el plan de cuentas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if asientos.has_other_pages %}
+<nav class="mt-3"><ul class="pagination pagination-sm">
+  {% if asientos.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ asientos.previous_page_number }}&q={{ q }}&estado={{ estado }}">«</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">{{ asientos.number }} / {{ asientos.paginator.num_pages }}</span></li>
+  {% if asientos.has_next %}<li class="page-item"><a class="page-link" href="?page={{ asientos.next_page_number }}&q={{ q }}&estado={{ estado }}">»</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

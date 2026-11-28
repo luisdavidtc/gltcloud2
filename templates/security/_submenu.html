@@ -1,0 +1,37 @@
+{% load static %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-shield-lock"></i> Seguridad</li>
+        <li class="breadcrumb-item active" aria-current="page">
+            {% if activo == 'config' %}Configuración de seguridad
+            {% elif activo == 'historial' %}Historial de accesos
+            {% elif activo == 'tokens' %}Tokens emitidos
+            {% elif activo == 'auditoria' %}Auditoría
+            {% endif %}
+        </li>
+    </ol>
+</nav>
+
+<ul class="nav nav-pills erp-security-subnav mb-3 erp-animate-in">
+    <li class="nav-item">
+        <a class="nav-link {% if activo == 'config' %}active{% endif %}" href="{% url 'security:config' %}">
+            <i class="bi bi-sliders"></i> Configuración
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if activo == 'historial' %}active{% endif %}" href="{% url 'security:historial' %}">
+            <i class="bi bi-clock-history"></i> Historial de accesos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if activo == 'tokens' %}active{% endif %}" href="{% url 'security:tokens_emitidos' %}">
+            <i class="bi bi-key"></i> Tokens emitidos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if activo == 'auditoria' %}active{% endif %}" href="{% url 'security:auditoria' %}">
+            <i class="bi bi-journal-text"></i> Auditoría
+        </a>
+    </li>
+</ul>

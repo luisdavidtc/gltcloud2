@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-cart-plus"></i> Compras</li>
+        <li class="breadcrumb-item active" aria-current="page">Historial</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo">
+        <i class="bi bi-clock-history"></i>
+        <span>Historial de compras</span>
+    </div>
+    <div class="erp-pos-shortcuts">
+        <a href="{% url 'purchases:purchase_create' %}" class="erp-pos-shortcut erp-pos-shortcut-primary">
+            <i class="bi bi-plus-lg"></i> Nueva compra
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Buscar</label>
+            <div class="position-relative">
+                <i class="bi bi-search erp-input-icon"></i>
+                <input type="text" name="q" value="{{ q }}" class="form-control erp-input-search"
+                       placeholder="Proveedor, N.º de compra o factura...">
+            </div>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Estado</label>
+            <select name="estado" class="form-select">
+                <option value="">Todos</option>
+                {% for valor, etiqueta in estados %}
+                <option value="{{ valor }}" {% if estado_filtro == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Desde</label>
+            <input type="date" name="fecha_desde" value="{{ fecha_desde }}" class="form-control">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Hasta</label>
+            <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" class="form-control">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn erp-btn-accent flex-grow-1">
+                <i class="bi bi-funnel"></i> Filtrar
+            </button>
+            {% if q or estado_filtro or fecha_desde or fecha_hasta %}
+            <a href="{% url 'purchases:purchase_list' %}" class="btn btn-outline-secondary" title="Limpiar filtros">
+                <i class="bi bi-x-lg"></i>
+            </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- Tabla -->
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <div class="table-responsive">
+        <table class="table erp-cart-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>N.º compra</th>
+                    <th>Fecha</th>
+                    <th>Proveedor</th>
+                    <th>Estado</th>
+                    <th class="text-end">Total</th>
+                    <th>Usuario</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for compra in compras %}
+                <tr>
+                    <td class="fw-semibold">{{ compra.numero }}</td>
+                    <td>{{ compra.fecha|date:'d/m/Y H:i' }}</td>
+                    <td>{{ compra.proveedor }}</td>
+                    <td>
+                        <span class="erp-badge-soon" style="
+                            {% if compra.estado == 'confirmada' %}background: var(--erp-brand-accent-soft); color: #0da89f;
+                            {% elif compra.estado == 'anulada' %}background: rgba(220,38,38,.1); color: var(--erp-danger);
+                            {% else %}background: #EEF2F5; color: #64748B;{% endif %}
+                        ">{{ compra.get_estado_display }}</span>
+                    </td>
+                    <td class="text-end fw-semibold">$ {{ compra.total|floatformat:0 }}</td>
+                    <td>{{ compra.creado_por.get_full_name|default:compra.creado_por.username|default:'—' }}</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{% url 'purchases:purchase_detail' compra.pk %}" class="btn btn-sm btn-outline-secondary" title="Ver">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            {% if compra.estado == 'confirmada' %}
+                            <a href="{% url 'purchases:purchase_pdf' compra.pk %}" target="_blank" rel="noopener"
+                               class="btn btn-sm btn-outline-secondary" title="Abrir comprobante PDF">
+                                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
+                            </a>
+                            {% endif %}
+                            {% if compra.estado == 'borrador' %}
+                            <a href="{% url 'purchases:purchase_edit' compra.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <form method="post" action="{% url 'purchases:purchase_borrador_anular' compra.pk %}" class="d-inline"
+                                  onsubmit="return confirm('¿Anular el borrador {{ compra.numero }}? Esta acción no se puede deshacer.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm erp-btn-quitar" title="Anular">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox d-block mb-2" style="font-size: 1.8rem;"></i>
+                        {% if q or estado_filtro or fecha_desde or fecha_hasta %}
+                            No se encontraron compras con esos filtros.
+                        {% else %}
+                            Aún no se han registrado compras. <a href="{% url 'purchases:purchase_create' %}">Crea la primera</a>.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if compras.paginator.num_pages > 1 %}
+    <div class="erp-pagination">
+        <span class="erp-pagination-info">
+            Página {{ compras.number }} de {{ compras.paginator.num_pages }} — {{ compras.paginator.count }} compras
+        </span>
+        <div class="erp-pagination-nav">
+            {% if compras.has_previous %}
+            <a class="erp-page-btn" href="?page={{ compras.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if fecha_desde %}&fecha_desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&fecha_hasta={{ fecha_hasta }}{% endif %}">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            {% endif %}
+            {% for numero in compras.paginator.page_range %}
+                {% if numero == compras.number %}
+                <span class="erp-page-btn active">{{ numero }}</span>
+                {% elif numero > compras.number|add:'-3' and numero < compras.number|add:'3' %}
+                <a class="erp-page-btn" href="?page={{ numero }}{% if q %}&q={{ q }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if fecha_desde %}&fecha_desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&fecha_hasta={{ fecha_hasta }}{% endif %}">{{ numero }}</a>
+                {% endif %}
+            {% endfor %}
+            {% if compras.has_next %}
+            <a class="erp-page-btn" href="?page={{ compras.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if estado_filtro %}&estado={{ estado_filtro }}{% endif %}{% if fecha_desde %}&fecha_desde={{ fecha_desde }}{% endif %}{% if fecha_hasta %}&fecha_hasta={{ fecha_hasta }}{% endif %}">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}

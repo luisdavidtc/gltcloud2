@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Garantía #{{ garantia.pk }}{% endblock %}
+{% block page_title %}Garantía{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">{{ garantia.cobertura|default:garantia.get_origen_display }}</h4>
+        <p class="text-muted mb-0">{{ garantia.cliente.nombre_completo|default:garantia.cliente }}</p>
+    </div>
+    <span class="badge bg-secondary-subtle text-secondary fs-6">{{ garantia.get_estado_display }} · {{ garantia.estado_efectivo }}</span>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-7">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Datos</div>
+            <div class="card-body small">
+                <dl class="row mb-0">
+                    <dt class="col-4 text-muted">Origen</dt><dd class="col-8">{{ garantia.get_origen_display }}</dd>
+                    <dt class="col-4 text-muted">Inicio</dt><dd class="col-8">{{ garantia.fecha_inicio|date:"d/m/Y" }}</dd>
+                    <dt class="col-4 text-muted">Vencimiento</dt><dd class="col-8">{{ garantia.fecha_vencimiento|date:"d/m/Y" }}</dd>
+                    <dt class="col-4 text-muted">Equipo</dt>
+                    <dd class="col-8">{% if garantia.equipo %}<a href="{% url 'repairs:equipo_detail' garantia.equipo_id %}">{{ garantia.equipo }}</a>{% else %}—{% endif %}</dd>
+                    <dt class="col-4 text-muted">Orden</dt>
+                    <dd class="col-8">{% if garantia.orden %}<a href="{% url 'repairs:order_detail' garantia.orden_id %}">{{ garantia.orden.numero_orden }}</a>{% else %}—{% endif %}</dd>
+                    <dt class="col-4 text-muted">Condiciones</dt><dd class="col-8">{{ garantia.condiciones|default:"—" }}</dd>
+                </dl>
+            </div>
+        </div>
+        {% if garantia.reclamo_detalle %}
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Reclamo</div>
+            <div class="card-body small">
+                <p>{{ garantia.reclamo_detalle }}</p>
+                {% if garantia.reclamo_fecha %}<p class="text-muted mb-0">{{ garantia.reclamo_fecha|date:"d/m/Y H:i" }}</p>{% endif %}
+                {% if garantia.reclamo_resolucion %}<hr><p class="mb-0"><strong>Resolución:</strong> {{ garantia.reclamo_resolucion }}</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Acciones</div>
+            <div class="card-body">
+                {% if garantia.estado == 'activa' and garantia.vigente %}
+                <form method="post" action="{% url 'repairs:garantia_reclamo' garantia.pk %}" class="mb-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="reclamar">
+                    <label class="form-label small">Registrar reclamo</label>
+                    <textarea name="detalle" class="form-control form-control-sm mb-2" rows="3" required minlength="5" placeholder="Describe el problema..."></textarea>
+                    <button type="submit" class="btn btn-warning btn-sm w-100"><i class="bi bi-exclamation-triangle"></i> Reclamar</button>
+                </form>
+                {% endif %}
+                {% if garantia.estado == 'reclamada' %}
+                <form method="post" action="{% url 'repairs:garantia_reclamo' garantia.pk %}" class="mb-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="aprobar">
+                    <textarea name="detalle" class="form-control form-control-sm mb-2" rows="2" placeholder="Resolución (opcional)"></textarea>
+                    <button type="submit" class="btn btn-success btn-sm w-100 mb-2">Aprobar reclamo</button>
+                </form>
+                <form method="post" action="{% url 'repairs:garantia_reclamo' garantia.pk %}" class="mb-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="rechazar">
+                    <textarea name="detalle" class="form-control form-control-sm mb-2" rows="2" placeholder="Motivo del rechazo"></textarea>
+                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">Rechazar</button>
+                </form>
+                {% endif %}
+                {% if garantia.estado != 'anulada' %}
+                <form method="post" action="{% url 'repairs:garantia_reclamo' garantia.pk %}" onsubmit="return confirm('¿Anular esta garantía?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="anular">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100 mt-2">Anular garantía</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

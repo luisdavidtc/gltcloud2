@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:asientos_list' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Asientos</a>
+    <h5 class="mb-0 mt-1">{{ asiento.numero_completo }}</h5>
+  </div>
+  <div class="d-flex gap-2">
+    {% if asiento.estado == 'borrador' %}
+    <form method="post" action="{% url 'accounting:asientos_contabilizar' asiento.pk %}">{% csrf_token %}
+      <button class="btn btn-sm erp-btn-accent">Contabilizar</button>
+    </form>
+    {% endif %}
+    {% if asiento.estado != 'anulado' %}
+    <form method="post" action="{% url 'accounting:asientos_anular' asiento.pk %}" onsubmit="return confirm('¿Anular este asiento? Se generará reverso si estaba contabilizado.')">{% csrf_token %}
+      <input type="hidden" name="motivo" value="Anulación manual">
+      <button class="btn btn-sm btn-outline-danger">Anular</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-8">
+    <div class="erp-card p-3">
+      <div class="row small mb-2">
+        <div class="col-6"><span class="text-muted">Fecha</span><div class="fw-semibold">{{ asiento.fecha|date:"d/m/Y" }}</div></div>
+        <div class="col-6"><span class="text-muted">Estado</span><div><span class="badge bg-{% if asiento.estado == 'contabilizado' %}success{% elif asiento.estado == 'anulado' %}secondary{% else %}warning{% endif %}">{{ asiento.get_estado_display }}</span></div></div>
+        <div class="col-12 mt-2"><span class="text-muted">Concepto</span><div class="fw-semibold">{{ asiento.concepto }}</div></div>
+        {% if asiento.referencia %}<div class="col-12 mt-1"><span class="text-muted">Referencia</span><div>{{ asiento.referencia }}</div></div>{% endif %}
+      </div>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Cuenta</th><th class="text-end">Débito</th><th class="text-end">Crédito</th></tr></thead>
+        <tbody>
+        {% for l in lineas %}
+          <tr>
+            <td><code>{{ l.cuenta.codigo }}</code> {{ l.cuenta.nombre }}{% if l.descripcion %}<div class="small text-muted">{{ l.descripcion }}</div>{% endif %}</td>
+            <td class="text-end">{% if l.debito %}${{ l.debito|importe_cop }}{% endif %}</td>
+            <td class="text-end">{% if l.credito %}${{ l.credito|importe_cop }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="fw-semibold"><td>Totales</td><td class="text-end">${{ asiento.total_debito|importe_cop }}</td><td class="text-end">${{ asiento.total_credito|importe_cop }}</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="erp-card p-3 small">
+      <div class="text-muted">Tipo / Origen</div>
+      <div class="mb-2">{{ asiento.get_tipo_display }} · {{ asiento.get_origen_display }}</div>
+      {% if asiento.periodo %}<div class="text-muted">Período</div><div class="mb-2">{{ asiento.periodo.etiqueta }}</div>{% endif %}
+      <div class="text-muted">Creado por</div><div>{{ asiento.creado_por|default:"—" }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

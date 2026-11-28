@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{% if regenerando %}Regenerar{% else %}Activar{% endif %} 2FA - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Mi perfil y seguridad{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/twofactor.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <a href="{% url 'accounts:perfil_seguridad' %}" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1 mb-3">
+            <i class="bi bi-arrow-left"></i> Volver a Seguridad
+        </a>
+
+        <div class="card erp-card">
+            <div class="card-header bg-white d-flex align-items-center gap-2">
+                <i class="bi bi-qr-code text-secondary"></i>
+                <span class="fw-semibold">
+                    {% if regenerando %}Regenerar clave secreta{% else %}Activar Google Authenticator{% endif %}
+                </span>
+            </div>
+            <div class="card-body">
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show py-2 small" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                {% if regenerando %}
+                <div class="alert alert-warning small">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Al confirmar, tu clave secreta actual dejará de funcionar y se generarán 10 códigos de recuperación nuevos (los anteriores quedarán inválidos).
+                </div>
+                {% endif %}
+
+                <div class="row g-4">
+                    <div class="col-12 col-md-5 text-center">
+                        <p class="fw-semibold small mb-2">1. Escanea el código QR</p>
+                        <img src="{{ qr_data_uri }}" alt="Código QR para configurar 2FA" class="img-fluid erp-2fa-qr">
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <p class="fw-semibold small mb-2">O ingresa esta clave manualmente</p>
+                        <div class="erp-2fa-secret-box mb-3">{{ secreto_formateado }}</div>
+                        <p class="text-muted small">
+                            Abre Google Authenticator, Microsoft Authenticator, Authy, 2FAS o Aegis, y agrega una cuenta
+                            escaneando el QR o pegando esta clave manualmente.
+                        </p>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <p class="fw-semibold small mb-2">2. Confirma con el código generado</p>
+                <form method="post" class="row g-2 align-items-start" novalidate>
+                    {% csrf_token %}
+                    <div class="col-12 col-sm-6 col-md-4">
+                        {{ form.codigo }}
+                        {% if form.codigo.errors %}
+                            <div class="text-danger small mt-1">{{ form.codigo.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-4">
+                        <button type="submit" class="btn erp-btn-accent w-100">
+                            <i class="bi bi-check2-circle"></i> Confirmar y activar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

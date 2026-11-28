@@ -1,0 +1,1 @@
+<span class="badge {% if estado == 'borrador' %}bg-secondary{% elif estado == 'pendiente' %}bg-warning text-dark{% elif estado == 'aprobada' %}bg-primary{% elif estado == 'parcial' %}bg-info text-dark{% elif estado == 'recibida' or estado == 'confirmada' %}bg-success{% else %}bg-danger{% endif %}">{{ etiqueta }}</span>

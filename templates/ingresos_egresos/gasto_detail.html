@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load core_extras privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-up me-1"></i> Gasto {{ gasto.numero }} {% include 'ingresos_egresos/_estado_badge.html' with doc=gasto %}</h5>
+    <div class="d-flex gap-2">
+        {% if gasto.estado == 'confirmado' and request|puede:'egresos.anular' %}<button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"><i class="bi bi-x-octagon"></i> Anular</button>{% endif %}
+        {% if gasto.estado == 'anulado' and not correccion and request|puede:'egresos.crear' %}<a href="{% url 'ingresos_egresos:gasto_create' %}?corregir={{ gasto.pk }}" class="btn btn-sm erp-btn-accent"><i class="bi bi-pencil-square"></i> Registrar corrección</a>{% endif %}
+        <a href="{% url 'ingresos_egresos:gasto_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+    </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card p-3 mb-3"><h6 class="fw-bold mb-3">Detalle</h6><dl class="row mb-0 small">
+      <dt class="col-4 fw-normal text-muted">Categoría</dt><dd class="col-8">{{ gasto.categoria.nombre }}</dd>
+      <dt class="col-4 fw-normal text-muted">Descripción</dt><dd class="col-8">{{ gasto.descripcion }}</dd>
+      <dt class="col-4 fw-normal text-muted">Fecha</dt><dd class="col-8">{{ gasto.fecha|date:'d/m/Y' }}</dd>
+      <dt class="col-4 fw-normal text-muted">Método de pago</dt><dd class="col-8">{{ gasto.metodo_pago.nombre }}</dd>
+      <dt class="col-4 fw-normal text-muted">Proveedor</dt><dd class="col-8">{% if gasto.proveedor %}{{ gasto.proveedor.nombre_comercial|default:gasto.proveedor.razon_social }}{% else %}—{% endif %}</dd>
+      <dt class="col-4 fw-normal text-muted">N.º comprobante</dt><dd class="col-8">{{ gasto.numero_comprobante|default:'—' }}</dd>
+      <dt class="col-4 fw-normal text-muted">Comprobante</dt><dd class="col-8">{% if gasto.comprobante %}<a href="{{ gasto.comprobante.url }}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> Ver archivo</a>{% else %}—{% endif %}</dd>
+      <dt class="col-4 fw-normal text-muted">Observaciones</dt><dd class="col-8">{{ gasto.observaciones|default:'—'|linebreaksbr }}</dd>
+      <dt class="col-4 fw-normal text-muted">Registrado por</dt><dd class="col-8">{{ gasto.registrado_por.get_full_name|default:gasto.registrado_por.username }} · {{ gasto.fecha_registro|date:'d/m/Y H:i' }}</dd>
+      {% if gasto.corrige %}<dt class="col-4 fw-normal text-muted">Corrige a</dt><dd class="col-8"><a href="{% url 'ingresos_egresos:gasto_detail' gasto.corrige.pk %}">{{ gasto.corrige.numero }}</a></dd>{% endif %}
+      {% if correccion %}<dt class="col-4 fw-normal text-muted">Corregido por</dt><dd class="col-8"><a href="{% url 'ingresos_egresos:gasto_detail' correccion.pk %}">{{ correccion.numero }}</a></dd>{% endif %}
+    </dl></div>
+    {% if gasto.estado == 'anulado' %}<div class="erp-card p-3 border-danger"><h6 class="fw-bold text-danger mb-2">Anulación</h6><dl class="row mb-0 small">
+      <dt class="col-4 fw-normal text-muted">Anulado por</dt><dd class="col-8">{{ gasto.anulado_por.get_full_name|default:gasto.anulado_por.username }}</dd>
+      <dt class="col-4 fw-normal text-muted">Fecha</dt><dd class="col-8">{{ gasto.fecha_anulacion|date:'d/m/Y H:i' }}</dd>
+      <dt class="col-4 fw-normal text-muted">Motivo</dt><dd class="col-8">{{ gasto.motivo_anulacion }}</dd></dl></div>{% endif %}
+  </div>
+  <div class="col-lg-5"><div class="erp-card p-3 mb-3"><h6 class="fw-bold mb-2">Valor</h6><div class="fs-3 fw-bold">$ {{ gasto.valor|importe_cop }}</div></div>
+    <div class="erp-card p-3"><h6 class="fw-bold mb-2">Trazabilidad</h6>
+      <p class="small mb-1">{% if gasto.movimiento_caja %}<i class="bi bi-cash-coin"></i> Gasto en caja (movimiento #{{ gasto.movimiento_caja_id }}){% if gasto.sesion_caja %} · sesión {{ gasto.sesion_caja.numero }}{% endif %}{% elif gasto.movimiento_metodo %}<i class="bi bi-bank"></i> Egreso del saldo de {{ gasto.metodo_pago.nombre }}{% endif %}</p>
+      <p class="small text-muted mb-0">Se descontó una sola vez del dinero disponible.</p></div></div>
+</div>
+{% url 'ingresos_egresos:gasto_anular' gasto.pk as anular_url %}
+{% include 'ingresos_egresos/_anular_modal.html' with id_modal='modalAnular' url=anular_url etiqueta='Anular gasto' %}
+{% endblock %}

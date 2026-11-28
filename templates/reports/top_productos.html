@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Productos Más Vendidos - Reportes{% endblock %}
+{% block page_title %}Productos Más Vendidos{% endblock %}
+
+{% block content %}
+{% url 'reports:top_productos_excel' as url_excel %}
+{% url 'reports:top_productos_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Productos Más Vendidos</h4>
+        <p class="text-muted mb-0">Ranking por unidades vendidas, dentro del rango de fechas indicado.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Vendedor</label>
+                <select name="usuario" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for u in usuarios %}
+                    <option value="{{ u.id }}" {% if filtros.usuario_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+        <p class="text-muted small mb-0 mt-2">Nota: para acotar por método de pago o número de factura, use el reporte de Ventas por rango.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Ranking (top {{ productos|length }})</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Categoría</th>
+                    <th class="text-end">Unidades</th>
+                    <th class="text-end">Total vendido</th>
+                    <th class="text-end">Utilidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in productos %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ p.producto__codigo }}</td>
+                    <td>{{ p.producto__nombre }}</td>
+                    <td class="text-muted">{{ p.producto__categoria__nombre|default:'—' }}</td>
+                    <td class="text-end">{{ p.unidades }}</td>
+                    <td class="text-end">$ {{ p.total_vendido|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ p.utilidad|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay ventas para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

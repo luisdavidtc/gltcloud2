@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <a href="{% url 'accounting:comprobantes_list' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Comprobantes</a>
+    <h5 class="mb-0 mt-1">{{ comprobante.numero_completo }}</h5>
+  </div>
+  {% if comprobante.estado != 'anulado' %}
+  <form method="post" action="{% url 'accounting:comprobantes_anular' comprobante.pk %}" onsubmit="return confirm('¿Anular comprobante y su asiento?')">{% csrf_token %}
+    <button class="btn btn-sm btn-outline-danger">Anular</button>
+  </form>
+  {% endif %}
+</div>
+<div class="erp-card p-3 mb-3">
+  <div class="row small g-2">
+    <div class="col-md-3"><span class="text-muted">Tipo</span><div class="fw-semibold">{{ comprobante.get_tipo_display }}</div></div>
+    <div class="col-md-3"><span class="text-muted">Fecha</span><div class="fw-semibold">{{ comprobante.fecha|date:"d/m/Y" }}</div></div>
+    <div class="col-md-3"><span class="text-muted">Estado</span><div><span class="badge bg-{% if comprobante.estado == 'contabilizado' %}success{% elif comprobante.estado == 'anulado' %}secondary{% else %}warning{% endif %}">{{ comprobante.get_estado_display }}</span></div></div>
+    <div class="col-md-3"><span class="text-muted">Valor</span><div class="fw-semibold">${{ comprobante.valor|importe_cop }}</div></div>
+    <div class="col-12"><span class="text-muted">Concepto</span><div>{{ comprobante.concepto }}</div></div>
+    {% if comprobante.tercero_nombre %}<div class="col-12"><span class="text-muted">Tercero</span><div>{{ comprobante.tercero_nombre }} {{ comprobante.tercero_documento }}</div></div>{% endif %}
+    {% if comprobante.asiento %}<div class="col-12"><span class="text-muted">Asiento</span><div><a href="{% url 'accounting:asientos_detail' comprobante.asiento_id %}">{{ comprobante.asiento.numero_completo }}</a></div></div>{% endif %}
+  </div>
+</div>
+<div class="erp-card p-0">
+  <table class="table mb-0">
+    <thead><tr><th>Cuenta</th><th class="text-end">Débito</th><th class="text-end">Crédito</th></tr></thead>
+    <tbody>
+    {% for l in lineas %}
+      <tr>
+        <td><code>{{ l.cuenta.codigo }}</code> {{ l.cuenta.nombre }}</td>
+        <td class="text-end">{% if l.debito %}${{ l.debito|importe_cop }}{% endif %}</td>
+        <td class="text-end">{% if l.credito %}${{ l.credito|importe_cop }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

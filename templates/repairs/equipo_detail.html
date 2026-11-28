@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}{{ equipo }} - Equipos{% endblock %}
+{% block page_title %}Equipo{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">{{ equipo.tipo }} {% if equipo.marca %}· {{ equipo.marca }}{% endif %} {{ equipo.modelo }}</h4>
+        <p class="text-muted mb-0">{{ equipo.cliente.nombre_completo|default:equipo.cliente }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'repairs:order_create' %}?cliente={{ equipo.cliente_id }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-tools"></i> Nueva orden
+        </a>
+        <a href="{% url 'repairs:garantia_create' %}?equipo={{ equipo.pk }}&cliente={{ equipo.cliente_id }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-shield-check"></i> Garantía
+        </a>
+        <a href="{% url 'repairs:equipo_edit' equipo.pk %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-pencil"></i> Editar
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Datos del equipo</div>
+            <div class="card-body small">
+                {% if equipo.foto %}
+                <img src="{{ equipo.foto.url }}" alt="Equipo" class="img-fluid rounded mb-2" style="max-height:160px;">
+                {% endif %}
+                <dl class="row mb-0">
+                    <dt class="col-5 text-muted">Estado</dt><dd class="col-7">{{ equipo.get_estado_display }}</dd>
+                    <dt class="col-5 text-muted">Serie</dt><dd class="col-7">{{ equipo.numero_serie|default:"—" }}</dd>
+                    <dt class="col-5 text-muted">IMEI</dt><dd class="col-7">{{ equipo.imei|default:"—" }}</dd>
+                    <dt class="col-5 text-muted">IMEI 2</dt><dd class="col-7">{{ equipo.imei2|default:"—" }}</dd>
+                    <dt class="col-5 text-muted">Color</dt><dd class="col-7">{{ equipo.color|default:"—" }}</dd>
+                </dl>
+                {% if equipo.caracteristicas %}<p class="mt-2 mb-0">{{ equipo.caracteristicas }}</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Órdenes de servicio</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light"><tr><th>Orden</th><th>Estado</th><th>Recepción</th><th>Total</th></tr></thead>
+                    <tbody>
+                        {% for o in ordenes %}
+                        <tr>
+                            <td><a href="{% url 'repairs:order_detail' o.pk %}">{{ o.numero_orden }}</a></td>
+                            <td>{{ o.get_estado_display }}</td>
+                            <td>{{ o.fecha_recepcion|date:"d/m/Y" }}</td>
+                            <td class="text-end">$ {{ o.total|floatformat:0 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center py-3">Sin órdenes vinculadas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Garantías</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light"><tr><th>Cobertura</th><th>Vigencia</th><th>Estado</th></tr></thead>
+                    <tbody>
+                        {% for g in garantias %}
+                        <tr>
+                            <td><a href="{% url 'repairs:garantia_detail' g.pk %}">{{ g.cobertura|default:"Garantía" }}</a></td>
+                            <td class="small">{{ g.fecha_inicio|date:"d/m/Y" }} → {{ g.fecha_vencimiento|date:"d/m/Y" }}</td>
+                            <td>
+                                {% if g.estado_efectivo == 'vencida' %}<span class="badge bg-danger-subtle text-danger">Vencida</span>
+                                {% elif g.estado_efectivo == 'por_vencer' %}<span class="badge bg-warning-subtle text-warning-emphasis">Por vencer</span>
+                                {% else %}<span class="badge bg-success-subtle text-success">{{ g.get_estado_display }}</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-muted text-center py-3">Sin garantías.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

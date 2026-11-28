@@ -1,0 +1,471 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_css %}<link href="{% static 'css/repairs.css' %}?v=pos-1" rel="stylesheet">{% endblock %}
+{% block title %}Orden {{ orden.numero_orden }} - GLT Cloud{% endblock %}
+{% block page_title %}Orden de servicio {{ orden.numero_orden }}{% endblock %}
+
+{% block content %}
+{% if recien_creada %}{% include 'repairs/_orden_creada.html' %}{% endif %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <a href="{% url 'repairs:order_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a href="{% url 'repairs:order_print' orden.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Imprimir</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <!-- Datos del equipo -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-phone"></i> Equipo</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3 fw-normal text-muted">Equipo</dt><dd class="col-sm-9">{{ orden.equipo }}</dd>
+                    <dt class="col-sm-3 fw-normal text-muted">Marca</dt><dd class="col-sm-9">{{ orden.marca|default:"—" }}</dd>
+                    <dt class="col-sm-3 fw-normal text-muted">Modelo</dt><dd class="col-sm-9">{{ orden.modelo_equipo|default:"—" }}</dd>
+                    <dt class="col-sm-3 fw-normal text-muted">IMEI / Serial</dt><dd class="col-sm-9">{{ orden.imei|default:"—" }}</dd>
+                    {% if orden.fecha_entrega_prevista %}
+                    <dt class="col-sm-3 fw-normal text-muted">Entrega prevista</dt><dd class="col-sm-9">{{ orden.fecha_entrega_prevista|date:"d/m/Y" }}{% if orden.hora_entrega_prevista %} · {{ orden.hora_entrega_prevista|time:"H:i" }}{% endif %}</dd>
+                    {% endif %}
+                    {% if orden.costo_estimado is not None %}
+                    <dt class="col-sm-3 fw-normal text-muted">Costo estimado</dt><dd class="col-sm-9">$ {{ orden.costo_estimado|floatformat:2 }}</dd>
+                    {% endif %}
+                    {% if firma_data_uri %}
+                    <dt class="col-sm-3 fw-normal text-muted">Firma del cliente</dt>
+                    <dd class="col-sm-9">{{ orden.firma_nombre }} · {{ orden.firma_fecha|date:"d/m/Y H:i" }}
+                        <img class="repair-signature-preview" src="{{ firma_data_uri }}" alt="Firma de {{ orden.firma_nombre }}">
+                    </dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <!-- Falla y diagnóstico -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-clipboard-pulse"></i> Falla y diagnóstico</div>
+            <div class="card-body">
+                <h6 class="text-muted">Falla reportada</h6>
+                <p>{{ orden.falla_reportada|linebreaksbr }}</p>
+                <h6 class="text-muted mt-3">Diagnóstico</h6>
+                <p class="mb-0">{{ orden.diagnostico|default:"Sin diagnóstico aún."|linebreaksbr }}</p>
+                <h6 class="text-muted mt-3">Concepto de servicio (factura)</h6>
+                <p class="mb-0">{{ orden.concepto_display }}</p>
+            </div>
+        </div>
+
+        <!-- Repuestos -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-tools"></i> Repuestos</span>
+                {% if not orden.venta_id %}
+                <span class="badge bg-secondary-subtle text-secondary">Editable hasta facturar</span>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Descripción</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Precio unit.</th>
+                                <th class="text-end">Subtotal</th>
+                                {% if not orden.venta_id %}<th class="text-end" style="width:3rem;"></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for parte in repuestos %}
+                            <tr>
+                                <td>
+                                    {{ parte.descripcion }}
+                                    {% if parte.producto %}<small class="text-muted">({{ parte.producto.codigo }})</small>{% endif %}
+                                </td>
+                                <td class="text-end">{{ parte.cantidad }}</td>
+                                <td class="text-end">$ {{ parte.precio_unitario|floatformat:0 }}</td>
+                                <td class="text-end">$ {{ parte.subtotal|floatformat:0 }}</td>
+                                {% if not orden.venta_id %}
+                                <td class="text-end">
+                                    <form method="post" action="{% url 'repairs:order_remove_part' orden.pk parte.pk %}"
+                                          onsubmit="return confirm('¿Quitar este repuesto de la orden?');" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="{% if not orden.venta_id %}5{% else %}4{% endif %}" class="text-center text-muted py-3">Sin repuestos registrados.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if not orden.venta_id %}
+            <div class="card-footer bg-white border-top">
+                <form method="post" action="{% url 'repairs:order_add_part' orden.pk %}" id="formAgregarRepuesto" class="row g-2 align-items-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="producto_id" id="parteProductoId" value="">
+                    <div class="col-md-5 position-relative">
+                        <label class="form-label small fw-semibold mb-1">Producto / descripción</label>
+                        <input type="text" name="descripcion" id="parteDescripcion" class="form-control form-control-sm"
+                               placeholder="Buscar producto o escribir descripción libre" autocomplete="off" required>
+                        <div id="parteResultados" class="list-group position-absolute w-100 shadow-sm d-none"
+                             style="z-index:20; max-height:220px; overflow-y:auto;"></div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold mb-1">Cantidad</label>
+                        <input type="number" name="cantidad" id="parteCantidad" class="form-control form-control-sm" value="1" min="1" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold mb-1">Precio unit.</label>
+                        <input type="number" name="precio" id="partePrecio" class="form-control form-control-sm" value="0" step="0.01" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-plus-lg"></i> Agregar repuesto
+                        </button>
+                    </div>
+                </form>
+                <div class="form-text mt-1">Puedes elegir un producto del inventario o escribir una descripción libre. El stock se descuenta solo si eliges un producto del catálogo.</div>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if orden.observaciones %}
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-chat-left-text"></i> Observaciones / Historial</div>
+            <div class="card-body"><p class="mb-0" style="white-space: pre-line;">{{ orden.observaciones }}</p></div>
+        </div>
+        {% endif %}
+
+        <!-- Evidencia fotográfica -->
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-camera"></i> Evidencia fotográfica</div>
+            <div class="card-body">
+                <form method="post" action="{% url 'repairs:evidence_upload' orden.pk %}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
+                    {% csrf_token %}
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold">Foto</label>
+                        {{ evidencia_form.imagen }}
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small fw-semibold">Visibilidad</label>
+                        {{ evidencia_form.visibilidad }}
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small fw-semibold">Descripción</label>
+                        {{ evidencia_form.descripcion }}
+                    </div>
+                    <div class="col-sm-2 d-grid">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Subir</button>
+                    </div>
+                </form>
+
+                <h6 class="text-muted">Visibles para el cliente ({{ evidencias_cliente|length }})</h6>
+                <div class="row row-cols-2 row-cols-md-4 g-2 mb-3">
+                    {% for foto in evidencias_cliente %}
+                    <div class="col">
+                        <a href="{{ foto.imagen.url }}" target="_blank">
+                            <img src="{{ foto.imagen.url }}" class="img-fluid rounded border" style="aspect-ratio: 1; object-fit: cover; width: 100%;">
+                        </a>
+                        {% if foto.descripcion %}<p class="small text-muted mb-0 mt-1">{{ foto.descripcion }}</p>{% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="col-12"><p class="small text-muted mb-0">Sin fotos visibles para el cliente todavía.</p></div>
+                    {% endfor %}
+                </div>
+
+                <h6 class="text-muted">Uso interno de la empresa ({{ evidencias_internas|length }})</h6>
+                <div class="row row-cols-2 row-cols-md-4 g-2">
+                    {% for foto in evidencias_internas %}
+                    <div class="col">
+                        <a href="{{ foto.imagen.url }}" target="_blank">
+                            <img src="{{ foto.imagen.url }}" class="img-fluid rounded border" style="aspect-ratio: 1; object-fit: cover; width: 100%;">
+                        </a>
+                        {% if foto.descripcion %}<p class="small text-muted mb-0 mt-1">{{ foto.descripcion }}</p>{% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="col-12"><p class="small text-muted mb-0">Sin fotos internas todavía.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Estado -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-arrow-repeat"></i> Estado</div>
+            <div class="card-body">
+                <p class="mb-3">
+                    Estado actual:
+                    {% if orden.estado == 'entregado' %}<span class="badge bg-success">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'reparado' %}<span class="badge bg-info text-dark">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'en_reparacion' %}<span class="badge bg-primary">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'esperando_repuestos' %}<span class="badge bg-warning text-dark">{{ orden.get_estado_display }}</span>
+                    {% elif orden.estado == 'diagnostico' %}<span class="badge bg-secondary">{{ orden.get_estado_display }}</span>
+                    {% else %}<span class="badge bg-dark">{{ orden.get_estado_display }}</span>{% endif %}
+                </p>
+                {% if orden.estado != 'entregado' %}
+                <form method="post" action="{% url 'repairs:order_update_status' orden.pk %}">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ status_form.nuevo_estado.label }}</label>
+                        {{ status_form.nuevo_estado }}
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">{{ status_form.nota.label }}</label>
+                        {{ status_form.nota }}
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Actualizar estado</button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="alert alert-success mb-0 py-2"><i class="bi bi-check-circle"></i> Orden entregada al cliente.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Consulta pública (QR) -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-qr-code"></i> Consulta pública</div>
+            <div class="card-body text-center">
+                {% if qr_data_uri %}
+                <img src="{{ qr_data_uri }}" alt="QR de consulta" style="width: 140px; height: 140px;">
+                <p class="small text-muted mt-2 mb-0">
+                    El cliente puede escanear este código para ver el estado
+                    actualizado de su reparación desde su teléfono.
+                </p>
+                <a href="{{ url_publica }}" target="_blank" class="small d-inline-block mt-1 text-break">{{ url_publica }}</a>
+                {% else %}
+                <p class="small text-muted mb-0">No se pudo generar el código QR.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Facturación -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-receipt-cutoff"></i> Facturación</div>
+            <div class="card-body">
+                {% if orden.venta_id %}
+                <div class="alert alert-success mb-2 py-2">
+                    <i class="bi bi-check-circle"></i> Orden facturada como venta
+                    <strong>{{ orden.venta.numero }}</strong>.
+                </div>
+                <a href="{% url 'sales:sale_detail' orden.venta_id %}" class="btn btn-outline-primary btn-sm w-100">
+                    <i class="bi bi-cart-check"></i> Ver factura generada
+                </a>
+                {% else %}
+                {% if not caja_abierta %}
+                <div class="alert alert-warning py-2 px-3 small mb-2">
+                    <i class="bi bi-exclamation-triangle"></i> Debe abrir una caja antes de realizar ventas.
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm w-100" data-caja-trigger data-recargar-al-exito="true"
+                        data-estado-url="{% url 'cashregister:cash_status' %}"
+                        data-abrir-url="{% url 'cashregister:cash_open' %}">
+                    <i class="bi bi-unlock"></i> Abrir caja
+                </button>
+                {% else %}
+                <p class="small text-muted mb-2">
+                    Al facturar se creará automáticamente una venta con cada
+                    repuesto o producto como un concepto individual (nombre,
+                    cantidad, precio unitario y subtotal){% if orden.mano_obra > 0 %}
+                    y la mano de obra agregada ($ {{ orden.mano_obra|floatformat:0 }}){% endif %}.
+                    Total de la orden: $ {{ orden.total|floatformat:0 }}.
+                </p>
+                <form method="post" action="{% url 'repairs:order_invoice' orden.pk %}"
+                      onsubmit="return confirm('¿Facturar esta orden de servicio? Se creará una venta y no podrá facturarse de nuevo.');">
+                    {% csrf_token %}
+                    {% if credito_activo %}
+                    <label for="forma_pago_reparacion" class="form-label">Forma de pago</label>
+                    <select id="forma_pago_reparacion" name="forma_pago" class="form-select form-select-sm mb-2">
+                        <option value="contado">Contado en efectivo</option>
+                        <option value="credito">Venta a crédito</option>
+                    </select>
+                    {% endif %}
+                    <button type="submit" class="btn btn-success btn-sm w-100">
+                        <i class="bi bi-receipt"></i> Facturar reparación
+                    </button>
+                </form>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Cliente -->
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-person"></i> Cliente</div>
+            <div class="card-body">
+                <p class="mb-1 fw-semibold">{{ orden.cliente.nombre_completo }}</p>
+                <p class="mb-1 small text-muted">Documento: {{ orden.cliente.documento }}</p>
+                <p class="mb-0 small text-muted">Teléfono: {{ orden.cliente.telefono|default:"—" }}</p>
+            </div>
+        </div>
+
+        <!-- Resumen costos -->
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-receipt"></i> Resumen</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-7 fw-normal text-muted">Técnico</dt>
+                    <dd class="col-5 text-end">{{ orden.nombre_tecnico|default:"—" }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Recepción</dt>
+                    <dd class="col-5 text-end">{{ orden.fecha_recepcion|date:"d/m/Y" }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Entrega</dt>
+                    <dd class="col-5 text-end">{{ orden.fecha_entrega|date:"d/m/Y"|default:"—" }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Costo repuestos</dt>
+                    <dd class="col-5 text-end">$ {{ orden.costo_repuestos|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Mano de obra</dt>
+                    <dd class="col-5 text-end">$ {{ orden.mano_obra|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Costos directos</dt>
+                    <dd class="col-5 text-end">$ {{ orden.costo_directo|floatformat:2 }}</dd>
+                    <dt class="col-7 fw-normal text-muted">{% if orden.precios_incluyen_iva %}IVA incluido{% else %}IVA ({{ orden.iva_porcentaje|floatformat:0 }}%){% endif %}</dt>
+                    <dd class="col-5 text-end">$ {{ orden.iva_valor|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-bold border-top pt-2">Total</dt>
+                    <dd class="col-5 text-end fw-bold fs-5 border-top pt-2">$ {{ orden.total|floatformat:0 }}</dd>
+                </dl>
+                {% if not orden.venta_id %}
+                <hr class="my-3">
+                <form method="post" action="{% url 'repairs:order_update_costs' orden.pk %}" class="row g-2 align-items-end">
+                    {% csrf_token %}
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Mano de obra</label>
+                        <input type="number" name="mano_obra" class="form-control form-control-sm"
+                               value="{{ orden.mano_obra|stringformat:'f' }}" step="0.01" min="0">
+                    </div>
+                    <div class="col-6">
+                        {% if orden.precios_incluyen_iva %}
+                        <label class="form-label small fw-semibold mb-1" for="tipoIvaManoObra">IVA de mano de obra</label>
+                        <select name="tipo_iva_mano_obra" id="tipoIvaManoObra" class="form-select form-select-sm">
+                            {% for tipo, etiqueta in opciones_iva %}
+                            <option value="{{ tipo }}"{% if orden.tipo_iva_mano_obra == tipo %} selected{% endif %}>{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <label class="form-label small fw-semibold mb-1">IVA %</label>
+                        <input type="number" name="iva_porcentaje" class="form-control form-control-sm"
+                               value="{{ orden.iva_porcentaje|stringformat:'f' }}" step="0.01" min="0" max="100">
+                        {% endif %}
+                    </div>
+                    <div class="col-12">
+                        <label for="costo_directo" class="form-label small">Costos directos (envío u otros)</label>
+                        <input id="costo_directo" type="number" name="costo_directo" class="form-control form-control-sm"
+                               value="{{ orden.costo_directo|stringformat:'f' }}" min="0" step="0.01">
+                    </div>
+                    <div class="col-12">
+                        <label for="tecnico_servicio" class="form-label small">Técnico</label>
+                        <select id="tecnico_servicio" name="tecnico_servicio" class="form-select form-select-sm">
+                            <option value="">Sin asignar al catálogo de técnicos</option>
+                            {% if orden.tecnico_servicio_id and not orden.tecnico_servicio.activo %}
+                            <option value="{{ orden.tecnico_servicio_id }}" selected>{{ orden.tecnico_servicio }} (inactivo)</option>
+                            {% endif %}
+                            {% for tecnico in tecnicos_servicio %}
+                            <option value="{{ tecnico.pk }}"{% if tecnico.pk == orden.tecnico_servicio_id %} selected{% endif %}>{{ tecnico.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                            <i class="bi bi-save"></i> Actualizar costos
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if recien_creada %}<script>bootstrap.Modal.getOrCreateInstance(document.getElementById('ordenCreada')).show();</script>{% endif %}
+{% if not orden.venta_id %}
+<script>
+(function () {
+    const inputDesc = document.getElementById('parteDescripcion');
+    const inputProdId = document.getElementById('parteProductoId');
+    const inputPrecio = document.getElementById('partePrecio');
+    const resultados = document.getElementById('parteResultados');
+    if (!inputDesc || !resultados) return;
+
+    const productosUrl = '{% url "sales:product_search" %}';
+
+    function debounce(fn, ms) {
+        let t;
+        return function () {
+            clearTimeout(t);
+            const args = arguments;
+            t = setTimeout(function () { fn.apply(null, args); }, ms);
+        };
+    }
+
+    function formatear(valor) {
+        return '$ ' + Number(valor || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+    }
+
+    const buscar = debounce(function () {
+        const q = inputDesc.value.trim();
+        if (q.length < 1) {
+            resultados.classList.add('d-none');
+            resultados.innerHTML = '';
+            return;
+        }
+        fetch(productosUrl + '?q=' + encodeURIComponent(q))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                const lista = (data && data.resultados) ? data.resultados : [];
+                resultados.innerHTML = '';
+                if (!lista.length) {
+                    resultados.classList.add('d-none');
+                    return;
+                }
+                lista.slice(0, 12).forEach(function (p) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'list-group-item list-group-item-action py-2';
+                    const agotado = Number(p.stock) <= 0;
+                    item.innerHTML = '<div class="d-flex justify-content-between align-items-center">' +
+                        '<span><strong>' + (p.nombre || '') + '</strong>' +
+                        (p.codigo ? ' <small class="text-muted">(' + p.codigo + ')</small>' : '') +
+                        '</span>' +
+                        '<span class="small ' + (agotado ? 'text-danger' : 'text-muted') +
+                        '">Stock: ' + (p.stock != null ? p.stock : '—') +
+                        ' · ' + formatear(p.precio_venta) + '</span></div>';
+                    if (agotado) {
+                        item.classList.add('disabled');
+                    } else {
+                        item.addEventListener('click', function () {
+                            inputDesc.value = p.nombre || '';
+                            inputProdId.value = p.id || '';
+                            if (inputPrecio && p.precio_venta != null) {
+                                inputPrecio.value = p.precio_venta;
+                            }
+                            resultados.classList.add('d-none');
+                            resultados.innerHTML = '';
+                        });
+                    }
+                    resultados.appendChild(item);
+                });
+                resultados.classList.remove('d-none');
+            })
+            .catch(function () {
+                resultados.classList.add('d-none');
+            });
+    }, 250);
+
+    inputDesc.addEventListener('input', function () {
+        // Si el usuario escribe a mano, deja de estar vinculado a un producto
+        inputProdId.value = '';
+        buscar();
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!resultados.contains(e.target) && e.target !== inputDesc) {
+            resultados.classList.add('d-none');
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

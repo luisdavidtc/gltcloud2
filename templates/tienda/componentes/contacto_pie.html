@@ -1,0 +1,7 @@
+<ul class="tv-contacto">
+    {% if config.direccion_contacto %}<li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ config.direccion_contacto }}</li>{% endif %}
+    {% if config.telefono_contacto %}<li><i class="bi bi-telephone" aria-hidden="true"></i> <a href="tel:{{ config.telefono_contacto }}">{{ config.telefono_contacto }}</a></li>{% endif %}
+    {% if whatsapp_numero %}<li><i class="bi bi-whatsapp" aria-hidden="true"></i> <a href="https://wa.me/{{ whatsapp_numero }}" rel="noopener">WhatsApp {{ config.whatsapp_contacto }}</a></li>{% endif %}
+    {% if config.email_contacto %}<li><i class="bi bi-envelope" aria-hidden="true"></i> <a href="mailto:{{ config.email_contacto }}">{{ config.email_contacto }}</a></li>{% endif %}
+</ul>
+{% if redes %}<ul class="tv-redes">{% for nombre, icono, url in redes %}<li><a href="{{ url }}" rel="noopener" aria-label="{{ nombre }}"><i class="bi {{ icono }}" aria-hidden="true"></i></a></li>{% endfor %}</ul>{% endif %}

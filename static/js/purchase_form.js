@@ -1,0 +1,512 @@
+/**
+ * purchase_form.js — Lógica de la pantalla "Nueva compra" (Fase 3: ya
+ * con el diseño visual definitivo, misma lógica de Fase 2).
+ *
+ * Mismo patrón general que sale_form.js (arrays paralelos de ítems,
+ * recálculo en el cliente que el servidor vuelve a validar y es la
+ * fuente de verdad final), adaptado a los campos de una compra:
+ * costo_unitario en vez de precio_unitario, proveedor en vez de
+ * cliente, sin validación de stock (una compra *aumenta* stock).
+ */
+(function () {
+    const form = document.getElementById('compraForm');
+    if (!form) return;
+
+    const costosIncluyenIva = form.elements.costos_incluyen_iva?.value === '1';
+    const proveedoresUrl = form.dataset.proveedoresUrl;
+    const productosUrl = form.dataset.productosUrl;
+    const productoGenericoUrl = form.dataset.imagenGenericaUrl;
+
+    function debounce(fn, espera) {
+        let temporizador;
+        return function (...args) {
+            clearTimeout(temporizador);
+            temporizador = setTimeout(() => fn.apply(this, args), espera);
+        };
+    }
+
+    function formatearMoneda(valor, decimales = 0) {
+        return Number(valor || 0).toLocaleString('es-CO', {maximumFractionDigits: decimales});
+    }
+
+    // ================= Proveedor =================
+    const proveedorBuscar = document.getElementById('proveedorBuscar');
+    const proveedorResultados = document.getElementById('proveedorResultados');
+    const proveedorSelect = document.getElementById('id_proveedor');
+    const proveedorChip = document.getElementById('proveedorSeleccionado');
+    const proveedorNombre = document.getElementById('proveedorNombre');
+    const proveedorDetalle = document.getElementById('proveedorDetalle');
+    const proveedorLimpiar = document.getElementById('proveedorLimpiar');
+
+    const buscarProveedores = debounce(function () {
+        const q = proveedorBuscar.value.trim();
+        if (q.length < 2) { proveedorResultados.style.display = 'none'; return; }
+        fetch(proveedoresUrl + '?q=' + encodeURIComponent(q))
+            .then(r => r.json())
+            .then(data => {
+                proveedorResultados.innerHTML = '';
+                (data.resultados || []).forEach(p => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'list-group-item list-group-item-action';
+                    item.innerHTML = '<strong>' + p.nombre + '</strong><br><small class="text-muted">' +
+                        (p.documento || '') + (p.ciudad ? ' · ' + p.ciudad : '') + '</small>';
+                    item.addEventListener('click', () => seleccionarProveedor(p));
+                    proveedorResultados.appendChild(item);
+                });
+                proveedorResultados.style.display = (data.resultados || []).length ? 'block' : 'none';
+            });
+    }, 300);
+
+    function seleccionarProveedor(p) {
+        proveedorSelect.value = p.id;
+        proveedorBuscar.value = '';
+        proveedorResultados.style.display = 'none';
+
+        proveedorNombre.textContent = p.nombre;
+        let detalle = p.documento ? 'NIT/Doc: ' + p.documento : '';
+        if (p.condicion_pago_dias) detalle += (detalle ? ' · ' : '') + 'Plazo: ' + p.condicion_pago_dias + ' días';
+        if (parseFloat(p.cupo_credito) > 0) detalle += (detalle ? ' · ' : '') + 'Cupo: $' + formatearMoneda(p.cupo_credito);
+        proveedorDetalle.textContent = detalle;
+        proveedorChip.classList.remove('d-none');
+        proveedorChip.classList.add('d-flex');
+    }
+
+    if (proveedorLimpiar) {
+        proveedorLimpiar.addEventListener('click', () => {
+            proveedorSelect.value = '';
+            proveedorChip.classList.add('d-none');
+            proveedorChip.classList.remove('d-flex');
+        });
+    }
+
+    if (proveedorBuscar) {
+        proveedorBuscar.addEventListener('input', buscarProveedores);
+        document.addEventListener('click', (e) => {
+            if (!proveedorResultados.contains(e.target) && e.target !== proveedorBuscar) {
+                proveedorResultados.style.display = 'none';
+            }
+        });
+    }
+
+    // ================= Productos / carrito =================
+    const productoBuscar = document.getElementById('productoBuscar');
+    const productoResultados = document.getElementById('productoResultados');
+    const itemsBody = document.getElementById('itemsBody');
+    const filaVacia = document.getElementById('filaVacia');
+    const filaTemplate = document.getElementById('filaItemTemplate');
+
+    function toggleVacia() {
+        const hayFilas = itemsBody.querySelectorAll('.item-fila').length > 0;
+        if (filaVacia) filaVacia.style.display = hayFilas ? 'none' : '';
+    }
+
+    function recalcularFila(fila) {
+        const cantidad = parseFloat(fila.querySelector('.cantidad').value) || 0;
+        const costo = parseFloat(fila.querySelector('.costo').value) || 0;
+        const descuento = parseFloat(fila.querySelector('.descuento').value) || 0;
+        const subtotal = cantidadesInventario.importeLinea(cantidad, costo, descuento);
+        fila.querySelector('.subtotal-celda').textContent = '$ ' + formatearMoneda(subtotal, costosIncluyenIva ? 2 : 0);
+        return subtotal;
+    }
+
+    function recalcularTotales() {
+        const filas = Array.from(itemsBody.querySelectorAll('.item-fila'));
+        const importes = filas.map(recalcularFila);
+        const subtotal = importes.reduce((suma, importe) => suma + importe, 0);
+
+        const descuentoPct = parseFloat(document.getElementById('id_descuento_porcentaje').value) || 0;
+        const ivaPct = parseFloat(document.getElementById('id_iva_porcentaje').value) || 0;
+
+        let descuentoValor = subtotal * (descuentoPct / 100);
+        let baseGravable = subtotal - descuentoValor;
+        let ivaValor = baseGravable * (ivaPct / 100);
+        let total = baseGravable + ivaValor;
+        let otros = 0;
+        if (costosIncluyenIva) {
+            const subtotalCentavos = Math.round(subtotal * 100);
+            const descuentoPuntos = Math.round(Math.max(0, Math.min(100, descuentoPct)) * 100);
+            const ivaPuntos = Math.round(Math.max(0, Math.min(100, ivaPct)) * 100);
+            const descuentoCentavos = Math.round(subtotalCentavos * descuentoPuntos / 10000);
+            const totalCentavos = subtotalCentavos - descuentoCentavos;
+            const baseCentavos = Math.round(totalCentavos * 10000 / (10000 + ivaPuntos));
+            descuentoValor = descuentoCentavos / 100;
+            baseGravable = baseCentavos / 100;
+            ivaValor = (totalCentavos - baseCentavos) / 100;
+            total = totalCentavos / 100;
+        }
+
+        if (filas.some(fila => fila.querySelector('.iva-item')?.value || Number(fila.querySelector('.otro-impuesto-item')?.value))) {
+            const bruto = Math.round(subtotal * 100);
+            const descuento = Math.round(bruto * descuentoPct / 100);
+            const neto = bruto - descuento;
+            let acumulado = 0, asignado = 0, ivaCentavos = 0, otrosCentavos = 0;
+            filas.forEach((fila, indice) => {
+                acumulado += Math.round(importes[indice] * 100);
+                const nuevo = bruto ? Math.round(acumulado * neto / bruto) : 0;
+                const importe = nuevo - asignado;
+                asignado = nuevo;
+                const entrada = fila.querySelector('.iva-item').value;
+                const iva = entrada === '' ? ivaPct : Number(entrada);
+                const otro = Number(fila.querySelector('.otro-impuesto-item').value);
+                const base = costosIncluyenIva ? importe / (1 + (iva + otro) / 100) : importe;
+                const otroCalculado = Math.round(base * otro / 100);
+                if (costosIncluyenIva && iva) {
+                    const impuestos = importe - Math.round(base);
+                    const otroIncluido = Math.min(impuestos, otroCalculado);
+                    otrosCentavos += otroIncluido;
+                    ivaCentavos += impuestos - otroIncluido;
+                } else {
+                    otrosCentavos += otroCalculado;
+                    ivaCentavos += Math.round(base * iva / 100);
+                }
+            });
+            descuentoValor = descuento / 100;
+            ivaValor = ivaCentavos / 100;
+            otros = otrosCentavos / 100;
+            total = (costosIncluyenIva ? neto : neto + ivaCentavos + otrosCentavos) / 100;
+            baseGravable = total - ivaValor - otros;
+        }
+
+        const resumenBase = document.getElementById('resumenBase');
+        const fmt = (n) => '$ ' + formatearMoneda(n, resumenBase ? 2 : 0);
+        if (resumenBase) resumenBase.textContent = fmt(baseGravable);
+        document.getElementById('resumenSubtotal').textContent = fmt(subtotal);
+        document.getElementById('resumenDescuento').textContent = '- ' + fmt(descuentoValor);
+        document.getElementById('resumenIva').textContent = fmt(ivaValor);
+        const resumenOtros = document.getElementById('resumenOtrosImpuestos');
+        if (resumenOtros) resumenOtros.textContent = fmt(otros);
+        document.getElementById('resumenTotal').textContent = fmt(total);
+        const destacado = document.getElementById('compraTotalDestacado');
+        if (destacado) destacado.textContent = '$ ' + formatearMoneda(total, 2);
+    }
+
+    function vincularImpuestos(fila, producto) {
+        const iva = fila.querySelector('.iva-item');
+        if (!iva) return;
+        const otro = fila.querySelector('.otro-impuesto-item');
+        iva.value = producto.iva_compra ?? '';
+        otro.value = producto.otro_impuesto ?? 0;
+        iva.addEventListener('input', recalcularTotales);
+        otro.addEventListener('input', recalcularTotales);
+    }
+
+    function informarProducto(fila, producto) {
+        fila.querySelector('.nombre-prod').textContent = producto.nombre;
+        const detalle = producto.inventariable === false ? 'Servicio'
+            : producto.stock === undefined ? (producto.unidad_medida || 'UND')
+            : 'Stock actual: ' + producto.stock + ' ' + (producto.unidad_medida || 'UND');
+        fila.querySelector('.codigo-prod').textContent = producto.codigo + ' · ' + detalle;
+        const editar = fila.querySelector('.editar-prod');
+        if (editar) editar.href = editar.getAttribute('href').replace('/0/editar/', '/' + producto.id + '/editar/');
+    }
+
+    let actualizarAlVolver = false;
+    form.addEventListener('click', evento => {
+        if (evento.target.closest('.editar-prod')) actualizarAlVolver = true;
+    });
+    window.addEventListener('focus', async () => {
+        if (!actualizarAlVolver) return;
+        actualizarAlVolver = false;
+        const filas = new Map([...itemsBody.querySelectorAll('.item-fila')].map(f => [Number(f.querySelector('.prod-id').value), f]));
+        if (!filas.size) return;
+        try {
+            const response = await fetch(productosUrl + '?' + new URLSearchParams({ids: [...filas.keys()].join(',')}));
+            if (!response.ok) return;
+            const {resultados} = await response.json();
+            resultados.forEach(producto => {
+                const fila = filas.get(producto.id);
+                if (fila && fila.isConnected) {
+                    informarProducto(fila, producto);
+                    cantidadesInventario.configurar(fila.querySelector('.cantidad'), producto.unidad_medida);
+                }
+            });
+        } catch {
+            // Los cambios del producto se validan también al guardar el documento.
+        }
+    });
+
+    function agregarProducto(p) {
+        const existente = [...itemsBody.querySelectorAll('.item-fila .prod-id[value="' + p.id + '"]')]
+            .find(campo => campo.closest('tr').querySelector('.destino-item').value !== '1');
+        if (existente) {
+            const fila = existente.closest('tr');
+            const cant = fila.querySelector('.cantidad');
+            cantidadesInventario.mover(cant, 1);
+            cant.dispatchEvent(new Event('input'));
+            cerrarProductos();
+            productoBuscar.value = '';
+            return;
+        }
+
+        const clon = filaTemplate.content.cloneNode(true);
+        const fila = clon.querySelector('tr');
+        fila.querySelector('.nombre-prod').textContent = p.nombre;
+        informarProducto(fila, p);
+        fila.querySelector('.prod-id').value = p.id;
+        fila.querySelector('.costo').value = '0';
+        vincularImpuestos(fila, p);
+        const img = fila.querySelector('.erp-cart-item-img');
+        if (img && p.imagen) { img.src = p.imagen; }
+
+        const qtyInput = fila.querySelector('.cantidad');
+        cantidadesInventario.configurar(qtyInput, p.unidad_medida);
+        fila.querySelector('.qty-dec').addEventListener('click', () => {
+            cantidadesInventario.mover(qtyInput, -1);
+            qtyInput.dispatchEvent(new Event('input'));
+        });
+        fila.querySelector('.qty-inc').addEventListener('click', () => {
+            cantidadesInventario.mover(qtyInput, 1);
+            qtyInput.dispatchEvent(new Event('input'));
+        });
+
+        qtyInput.addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.costo').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.descuento').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.quitar').addEventListener('click', () => { fila.remove(); toggleVacia(); recalcularTotales(); });
+
+        if (filaVacia) filaVacia.style.display = 'none';
+        itemsBody.appendChild(fila);
+        recalcularFila(fila);
+        recalcularTotales();
+
+        cerrarProductos();
+        productoBuscar.value = '';
+    }
+
+    let productosAbiertos = false;
+    let versionProductos = 0;
+
+    function cerrarProductos() {
+        productosAbiertos = false;
+        ++versionProductos;
+        productoResultados.style.display = 'none';
+    }
+
+    function crearResultadoProducto(p) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'list-group-item list-group-item-action';
+        item.innerHTML = '<div class="d-flex align-items-center gap-2">' +
+            '<img alt="" style="width:32px;height:32px;object-fit:contain;background:var(--erp-app-bg,#F6F8FA);border-radius:6px;padding:2px;">' +
+            '<div><strong></strong><br><small class="text-muted"></small></div></div>';
+        item.querySelector('img').src = p.imagen || productoGenericoUrl;
+        item.querySelector('strong').textContent = p.nombre;
+        item.querySelector('small').textContent =
+            p.codigo + ' · Stock: ' + p.stock + ' ' + (p.unidad_medida || 'UND') + ' · Último costo: $' + formatearMoneda(p.precio_compra) +
+            ' · Costo promedio: $' + formatearMoneda(p.costo_promedio, 2);
+        item.addEventListener('click', () => agregarProducto(p));
+        return item;
+    }
+
+    async function cargarProductos(pagina, version) {
+        const parametros = new URLSearchParams({q: productoBuscar.value.trim(), page: pagina});
+        try {
+            const respuesta = await fetch(productosUrl + '?' + parametros);
+            if (!respuesta.ok) throw new Error();
+            const data = await respuesta.json();
+            if (version !== versionProductos) return;
+            productoResultados.querySelector('[data-mas-productos]')?.remove();
+            for (const p of data.resultados) {
+                productoResultados.appendChild(crearResultadoProducto(p));
+            }
+            if (data.pagina_siguiente) {
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.className = 'list-group-item list-group-item-action text-primary';
+                boton.dataset.masProductos = '';
+                boton.textContent = 'Cargar más productos';
+                boton.addEventListener('click', () => {
+                    boton.disabled = true;
+                    cargarProductos(data.pagina_siguiente, version);
+                });
+                productoResultados.appendChild(boton);
+            }
+            productoResultados.style.display = productoResultados.childElementCount ? 'block' : 'none';
+        } catch {
+            if (version !== versionProductos) return;
+            const boton = productoResultados.querySelector('[data-mas-productos]');
+            if (boton) {
+                boton.disabled = false;
+                boton.textContent = 'Reintentar carga';
+            } else cerrarProductos();
+        }
+    }
+
+    const buscarProductos = debounce(version => {
+        if (version === versionProductos) cargarProductos(1, version);
+    }, 300);
+
+    if (productoBuscar) {
+        const abrirProductos = () => {
+            if (productosAbiertos) return;
+            productosAbiertos = true;
+            productoResultados.replaceChildren();
+            cargarProductos(1, ++versionProductos);
+        };
+        productoBuscar.addEventListener('focus', abrirProductos);
+        productoBuscar.addEventListener('click', abrirProductos);
+        productoBuscar.addEventListener('input', () => {
+            productosAbiertos = true;
+            productoResultados.replaceChildren();
+            productoResultados.style.display = 'none';
+            buscarProductos(++versionProductos);
+        });
+        productoBuscar.addEventListener('keydown', e => {
+            if (e.key === 'Escape') cerrarProductos();
+        });
+        document.addEventListener('click', e => {
+            if (!productoResultados.contains(e.target) && e.target !== productoBuscar) cerrarProductos();
+        });
+    }
+
+    const abrirProductoRapido = document.getElementById('abrirProductoRapido');
+    const modalRapido = document.getElementById('productoRapidoModal');
+    if (modalRapido) {
+        const formRapido = document.getElementById('productoRapidoForm');
+        const erroresRapido = document.getElementById('productoRapidoErrores');
+        const guardarRapido = formRapido.querySelector('button[type="submit"]');
+        const modal = new bootstrap.Modal(modalRapido);
+        let productoNuevo = null;
+
+        abrirProductoRapido.addEventListener('click', () => modal.show());
+        modalRapido.addEventListener('shown.bs.modal', () => formRapido.elements.nombre.focus());
+        modalRapido.addEventListener('hide.bs.modal', e => {
+            if (guardarRapido.disabled) e.preventDefault();
+        });
+        modalRapido.addEventListener('hidden.bs.modal', () => {
+            if (!productoNuevo) {
+                abrirProductoRapido.focus();
+                return;
+            }
+            productoBuscar.value = productoNuevo.codigo;
+            ++versionProductos;
+            productosAbiertos = true;
+            productoResultados.replaceChildren(crearResultadoProducto(productoNuevo));
+            productoResultados.style.display = 'block';
+            productoBuscar.focus();
+            productoNuevo = null;
+        });
+
+        formRapido.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (guardarRapido.disabled) return;
+            erroresRapido.hidden = true;
+            guardarRapido.disabled = true;
+            try {
+                const respuesta = await fetch(formRapido.action, {
+                    method: 'POST',
+                    body: new FormData(formRapido),
+                });
+                const datos = await respuesta.json();
+                if (!respuesta.ok) {
+                    erroresRapido.textContent = Object.values(datos.errores || {}).flat().join(' ')
+                        || 'No se pudo guardar el producto.';
+                    erroresRapido.hidden = false;
+                    return;
+                }
+                if (!datos.producto) throw new Error();
+                productoNuevo = datos.producto;
+                formRapido.reset();
+            } catch {
+                erroresRapido.textContent = 'No se pudo guardar el producto.';
+                erroresRapido.hidden = false;
+            } finally {
+                guardarRapido.disabled = false;
+            }
+            if (productoNuevo) modal.hide();
+        });
+    }
+
+    document.getElementById('id_descuento_porcentaje').addEventListener('input', recalcularTotales);
+    document.getElementById('id_iva_porcentaje').addEventListener('input', recalcularTotales);
+
+    // ================= Atajos de teclado =================
+    function ejecutarAtajo(nombre) {
+        if (nombre === 'producto') { productoBuscar && productoBuscar.focus(); }
+        else if (nombre === 'proveedor') { proveedorBuscar && proveedorBuscar.focus(); }
+    }
+
+    document.querySelectorAll('[data-atajo]').forEach(btn => {
+        btn.addEventListener('click', () => ejecutarAtajo(btn.dataset.atajo));
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (modalRapido?.classList.contains('show') && ['F2', 'F3', 'F8', 'F9'].includes(e.key)) {
+            e.preventDefault();
+            return;
+        }
+        if (e.key === 'F2') { e.preventDefault(); ejecutarAtajo('producto'); }
+        else if (e.key === 'F3') { e.preventDefault(); ejecutarAtajo('proveedor'); }
+        else if (e.key === 'F8') {
+            e.preventDefault();
+            form.requestSubmit
+                ? form.requestSubmit(document.querySelector('button[name="accion"][value="borrador"]'))
+                : form.submit();
+        } else if (e.key === 'F9') {
+            e.preventDefault();
+            form.requestSubmit
+                ? form.requestSubmit(document.querySelector('button[name="accion"][value="confirmar"]'))
+                : form.submit();
+        }
+    });
+
+    // ================= Hidratar datos existentes (modo edición) =================
+    function hidratarFila(itemGuardado) {
+        const clon = filaTemplate.content.cloneNode(true);
+        const fila = clon.querySelector('tr');
+        fila.querySelector('.nombre-prod').textContent = itemGuardado.nombre;
+        informarProducto(fila, itemGuardado);
+        fila.querySelector('.prod-id').value = itemGuardado.id;
+        fila.querySelector('.cantidad').value = itemGuardado.cantidad;
+        fila.querySelector('.costo').value = itemGuardado.costo_unitario;
+        fila.querySelector('.descuento').value = itemGuardado.descuento;
+        vincularImpuestos(fila, itemGuardado);
+        const destino = fila.querySelector('.destino-item');
+        if (destino) {
+            destino.value = itemGuardado.es_activo_fijo ? '1' : itemGuardado.es_gasto ? '2' : '0';
+            const panel = fila.querySelector('.datos-activo');
+            panel.hidden = destino.value !== '1';
+            for (const campo of panel.querySelectorAll('[name]')) campo.value = itemGuardado[campo.name] || '';
+        }
+        const img = fila.querySelector('.erp-cart-item-img');
+        if (img && itemGuardado.imagen) { img.src = itemGuardado.imagen; }
+
+        const qtyInput = fila.querySelector('.cantidad');
+        cantidadesInventario.configurar(qtyInput, itemGuardado.unidad_medida);
+        fila.querySelector('.qty-dec').addEventListener('click', () => {
+            cantidadesInventario.mover(qtyInput, -1);
+            qtyInput.dispatchEvent(new Event('input'));
+        });
+        fila.querySelector('.qty-inc').addEventListener('click', () => {
+            cantidadesInventario.mover(qtyInput, 1);
+            qtyInput.dispatchEvent(new Event('input'));
+        });
+        qtyInput.addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.costo').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.descuento').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
+        fila.querySelector('.quitar').addEventListener('click', () => { fila.remove(); toggleVacia(); recalcularTotales(); });
+
+        itemsBody.appendChild(fila);
+        recalcularFila(fila);
+    }
+
+    const datosInicialesEl = document.getElementById('datosInicialesCompra');
+    itemsBody.addEventListener('change', event => {
+        if (!event.target.matches('.destino-item')) return;
+        event.target.closest('tr').querySelector('.datos-activo').hidden = event.target.value !== '1';
+    });
+    if (datosInicialesEl) {
+        try {
+            const datos = JSON.parse(datosInicialesEl.textContent);
+            if (datos.proveedor) { seleccionarProveedor(datos.proveedor); }
+            if (Array.isArray(datos.items) && datos.items.length) {
+                datos.items.forEach(hidratarFila);
+                if (filaVacia) filaVacia.style.display = 'none';
+            }
+        } catch (e) { /* sin datos iniciales válidos, se ignora */ }
+    }
+
+    toggleVacia();
+    recalcularTotales();
+})();

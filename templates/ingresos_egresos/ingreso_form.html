@@ -1,0 +1,361 @@
+{% extends 'base.html' %}
+{% load core_extras static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-in-down me-1"></i> Ingreso de dinero de un cliente</h5>
+    <a href="{% url 'ingresos_egresos:ingreso_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history"></i> Historial</a>
+</div>
+{% if corrige %}<div class="alert alert-info small">Estás corrigiendo el ingreso anulado <strong>{{ corrige.numero }}</strong> ({{ corrige.cliente.nombre_completo }}, $ {{ corrige.valor|importe_cop }}). Al guardar quedará enlazado a él.</div>{% endif %}
+
+<form method="post" id="formIngreso" onsubmit="this.querySelector('button[type=submit]').disabled = true;">{% csrf_token %}
+<input type="hidden" name="referencia" value="{{ referencia }}">
+{% if corrige %}<input type="hidden" name="corrige" value="{{ corrige.pk }}">{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="erp-card p-3">
+    <div class="mb-3">
+      <label class="form-label small fw-semibold mb-1">Cliente *</label>
+      <input type="hidden" name="cliente" id="clienteId" value="{{ cliente_inicial.pk|default:'' }}">
+      <div class="d-flex gap-2 align-items-start">
+        <div class="flex-grow-1 position-relative">
+          <input type="text" id="clienteBuscar" class="form-control" autocomplete="off" placeholder="Buscar por nombre, documento o teléfono..." value="{% if cliente_inicial %}{{ cliente_inicial.nombre_completo }} · {{ cliente_inicial.documento }}{% endif %}">
+          <div id="clienteLista" class="list-group position-absolute w-100 shadow-sm" style="z-index:20;"></div>
+        </div>
+        {% if request|puede:'clientes.crear' %}
+        <button type="button" class="btn erp-btn-accent flex-shrink-0" title="Nuevo cliente" data-bs-toggle="modal" data-bs-target="#modalNuevoCliente">
+          <i class="bi bi-person-plus"></i>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Valor *</label>
+        <div class="input-group"><span class="input-group-text">$</span><input data-importe-cop data-importe-decimales type="number" name="valor" id="valor" class="form-control" min="0.01" step="0.01" value="{{ datos.valor }}" required></div></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Método de pago *</label>
+        <select name="metodo_pago" class="form-select" required>
+          <option value="">Selecciona...</option>
+          {% for m in metodos %}<option value="{{ m.pk }}" {% if datos.metodo_pago == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Fecha *</label>
+        <input type="date" name="fecha" class="form-control" max="{{ hoy|date:'Y-m-d' }}" value="{{ datos.fecha|default:hoy|date:'Y-m-d' }}" required>
+        <div class="form-text">Efectivo: siempre la fecha de la caja abierta (hoy).</div></div>
+    </div>
+    <div class="mt-3"><label class="form-label small fw-semibold mb-1">Concepto *</label>
+      <input type="text" name="concepto" class="form-control text-uppercase" maxlength="150" value="{{ datos.concepto }}" placeholder="Ej: Abono a cuenta, anticipo de servicio..." required></div>
+    <div class="mt-3"><label class="form-label small fw-semibold mb-1">Observaciones</label>
+      <textarea name="observaciones" class="form-control text-uppercase" rows="2">{{ datos.observaciones }}</textarea></div>
+  </div></div>
+
+  <div class="col-lg-5">
+    <div class="erp-card p-3 mb-3" id="resumenCliente" style="display:none;">
+      <h6 class="fw-bold mb-2">Situación del cliente</h6>
+      <dl class="row mb-0 small">
+        <dt class="col-7 fw-normal text-muted">Deuda pendiente</dt><dd class="col-5 text-end fw-semibold text-danger" id="infoDeuda">—</dd>
+        <dt class="col-7 fw-normal text-muted">Saldo a favor</dt><dd class="col-5 text-end fw-semibold text-success" id="infoFavor">—</dd>
+      </dl>
+    </div>
+    <div class="erp-card p-3">
+      <h6 class="fw-bold mb-2">¿A qué se destina este dinero?</h6>
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="radio" name="destino" id="destSaldo" value="saldo" {% if datos.destino != 'deuda' %}checked{% endif %}>
+        <label class="form-check-label" for="destSaldo"><strong>Saldo a favor</strong> <span class="small text-muted">(para usarlo después)</span></label>
+      </div>
+      {% if creditos_activo %}
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="destino" id="destDeuda" value="deuda" {% if datos.destino == 'deuda' %}checked{% endif %}>
+        <label class="form-check-label" for="destDeuda"><strong>Pagar deudas pendientes</strong></label>
+      </div>
+      <div id="bloqueDeuda" class="mt-2 ps-4" style="display:none;">
+        <label class="form-label small fw-semibold mb-1">Aplicar a</label>
+        <select name="credito" id="credito" class="form-select form-select-sm mb-2"><option value="">Todas (la más antigua primero)</option></select>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="excedente_a_saldo" id="excedente" value="1" {% if datos.excedente_a_saldo %}checked{% endif %}>
+          <label class="form-check-label small" for="excedente">Si el valor supera la deuda, el excedente queda como saldo a favor</label></div>
+      </div>
+      {% endif %}
+      <button type="submit" class="btn erp-btn-accent w-100 mt-3"><i class="bi bi-check-circle"></i> Registrar ingreso</button>
+    </div>
+  </div>
+</div>
+</form>
+
+<!-- ============ Modal: Nuevo / buscar cliente (reutilizado del POS) ============ -->
+<div class="modal fade erp-modal-elegante" id="modalNuevoCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus-fill text-primary"></i> Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="position-relative mb-2">
+                    <input type="text" id="modalClienteBuscar" class="form-control"
+                           placeholder="Buscar por nombre, documento o teléfono...">
+                </div>
+                <div class="table-responsive mb-3" style="max-height: 220px; overflow-y: auto;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Documento</th><th>Nombre</th><th>Tipo</th>
+                                <th>Teléfono</th><th>Ciudad</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalClienteTabla">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Escribe para buscar…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <hr>
+                <h6 class="fw-semibold mb-3"><i class="bi bi-person-vcard"></i> Crear cliente nuevo</h6>
+                <form id="formNuevoCliente" novalidate
+                      data-crear-url="{% url 'clients:client_create_ajax' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Tipo de persona</label>
+                        <div class="d-flex gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaNatural" value="natural" checked>
+                                <label class="form-check-label" for="tipoPersonaNatural">Persona Natural</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaJuridica" value="juridica">
+                                <label class="form-check-label" for="tipoPersonaJuridica">Persona Jurídica</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tipo de identificación</label>
+                            <select name="tipo_identificacion" class="form-select">
+                                <option value="cedula_ciudadania" selected>Cédula de Ciudadanía</option>
+                                <option value="nit">NIT</option>
+                                <option value="cedula_extranjeria">Cédula de Extranjería</option>
+                                <option value="tarjeta_identidad">Tarjeta de Identidad</option>
+                                <option value="registro_civil">Registro Civil</option>
+                                <option value="pasaporte">Pasaporte</option>
+                                <option value="ppt">Permiso por Protección Temporal (PPT)</option>
+                                <option value="doc_extranjero">Documento de Identificación Extranjero</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Documento <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="flex-grow-1">
+                                    <input type="text" name="documento" class="form-control" required>
+                                </div>
+                                <div id="modalWrapDigitoVerificacion" class="d-none" style="width: 80px;">
+                                    <label class="form-label small fw-semibold mb-1" for="modalDigitoVerificacion">DV</label>
+                                    <input type="text" name="digito_verificacion" id="modalDigitoVerificacion" class="form-control" maxlength="1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nombre <span class="text-danger">*</span></label>
+                            <input type="text" name="nombre" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Apellido</label>
+                            <input type="text" name="apellido" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Correo</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Celular</label>
+                            <input type="text" name="celular" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Ciudad</label>
+                            <input type="text" name="ciudad" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Dirección</label>
+                            <input type="text" name="direccion" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Huella dactilar</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-fingerprint"></i></span>
+                                <input type="text" class="form-control" value="" placeholder="Próximamente — integración biométrica" disabled>
+                            </div>
+                            <div class="form-text">Campo reservado para futuras integraciones de lector de huella.</div>
+                        </div>
+                    </div>
+                    <div id="modalClienteErrores" class="text-danger small mt-2"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn erp-btn-accent">
+                            <i class="bi bi-save"></i> Guardar y seleccionar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/clients_modal.js' %}"></script>
+<script>
+(function () {
+  const buscar = document.getElementById('clienteBuscar'), lista = document.getElementById('clienteLista');
+  const idEl = document.getElementById('clienteId'), selCredito = document.getElementById('credito');
+  const urlBuscar = "{% url 'ingresos_egresos:cliente_buscar' %}";
+  const urlInfo = "{% url 'ingresos_egresos:cliente_info' 0 %}";
+  const clientesModalUrl = "{% url 'clients:client_modal_list' %}";
+  const dinero = v => '$ ' + Number(v || 0).toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  let temporizador = null;
+
+  function bloque() {
+    const d = document.getElementById('bloqueDeuda'), r = document.getElementById('destDeuda');
+    if (d) d.style.display = (r && r.checked) ? '' : 'none';
+  }
+  document.querySelectorAll('input[name=destino]').forEach(r => r.addEventListener('change', bloque));
+
+  async function cargarInfo(id) {
+    const resp = await fetch(urlInfo.replace('/0/', '/' + id + '/'));
+    if (!resp.ok) return;
+    const d = await resp.json();
+    document.getElementById('resumenCliente').style.display = '';
+    document.getElementById('infoDeuda').textContent = dinero(d.deuda);
+    document.getElementById('infoFavor').textContent = dinero(d.saldo_favor);
+    if (selCredito) {
+      const previo = "{{ datos.credito|default:'' }}";
+      selCredito.innerHTML = '<option value="">Todas (la más antigua primero)</option>' + d.creditos.map(c =>
+        '<option value="' + c.id + '"' + (String(c.id) === previo ? ' selected' : '') + '>Factura ' + c.factura + ' · saldo ' + dinero(c.saldo) + (c.vence ? ' · vence ' + c.vence : '') + '</option>').join('');
+    }
+  }
+
+  function seleccionarCliente(c) {
+    idEl.value = c.id;
+    buscar.value = c.nombre + ' · ' + c.documento;
+    lista.innerHTML = '';
+    cargarInfo(c.id);
+  }
+
+  buscar.addEventListener('input', () => {
+    idEl.value = '';
+    clearTimeout(temporizador);
+    const q = buscar.value.trim();
+    if (q.length < 2) { lista.innerHTML = ''; return; }
+    temporizador = setTimeout(async () => {
+      const r = await fetch(urlBuscar + '?q=' + encodeURIComponent(q));
+      const datos = await r.json();
+      lista.innerHTML = '';
+      datos.resultados.forEach(c => {
+        const a = document.createElement('button');
+        a.type = 'button'; a.className = 'list-group-item list-group-item-action small';
+        a.textContent = c.nombre + ' · ' + c.documento;
+        a.onclick = () => seleccionarCliente(c);
+        lista.appendChild(a);
+      });
+      if (!datos.resultados.length) lista.innerHTML = '<div class="list-group-item small text-muted">Sin resultados</div>';
+    }, 250);
+  });
+  document.getElementById('formIngreso').addEventListener('submit', e => {
+    if (!idEl.value) { e.preventDefault(); alert('Selecciona un cliente de la lista.'); e.target.querySelector('button[type=submit]').disabled = false; }
+  });
+
+  // ============ Modal: Nuevo cliente (mismo modal y endpoints que Ventas y Reparaciones) ============
+  const modalClienteEl = document.getElementById('modalNuevoCliente');
+  if (modalClienteEl) {
+    const modalCliente = window.bootstrap ? bootstrap.Modal.getOrCreateInstance(modalClienteEl) : null;
+    const modalClienteBuscar = document.getElementById('modalClienteBuscar');
+    const modalClienteTabla = document.getElementById('modalClienteTabla');
+    const formNuevoCliente = document.getElementById('formNuevoCliente');
+    const modalClienteErrores = document.getElementById('modalClienteErrores');
+    let modalBusquedaSeq = 0, modalBusquedaController = null, clienteCreando = false;
+
+    const filaVacia = mensaje => { modalClienteTabla.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">' + mensaje + '</td></tr>'; };
+
+    const buscarClientesModal = debounce(function () {
+      if (!modalClienteEl.classList.contains('show')) return;
+      const seq = ++modalBusquedaSeq;
+      if (modalBusquedaController) modalBusquedaController.abort();
+      modalBusquedaController = new AbortController();
+      fetch(clientesModalUrl + '?q=' + encodeURIComponent(modalClienteBuscar.value.trim()), { signal: modalBusquedaController.signal })
+        .then(r => { if (!r.ok) throw new Error('error'); return r.json(); })
+        .then(data => {
+          if (seq !== modalBusquedaSeq || !modalClienteEl.classList.contains('show')) return;
+          const resultados = data.resultados || [];
+          if (!resultados.length) { filaVacia('Sin clientes para mostrar.'); return; }
+          modalClienteTabla.innerHTML = '';
+          resultados.forEach(c => {
+            const fila = document.createElement('tr');
+            [c.documento, c.nombre, c.tipo_persona, c.telefono || '—', c.ciudad || '—'].forEach(v => {
+              const td = document.createElement('td'); td.textContent = v || ''; fila.appendChild(td);
+            });
+            const accion = document.createElement('td');
+            const boton = document.createElement('button');
+            boton.type = 'button'; boton.className = 'btn btn-sm btn-outline-primary'; boton.textContent = 'Elegir';
+            boton.addEventListener('click', () => { seleccionarCliente(c); modalCliente && modalCliente.hide(); });
+            accion.appendChild(boton); fila.appendChild(accion); modalClienteTabla.appendChild(fila);
+          });
+        })
+        .catch(err => { if (err.name !== 'AbortError' && seq === modalBusquedaSeq) filaVacia('No se pudo buscar clientes. Reintenta.'); });
+    }, 250);
+
+    modalClienteBuscar.addEventListener('input', buscarClientesModal);
+    modalClienteEl.addEventListener('shown.bs.modal', () => {
+      modalClienteErrores.textContent = '';
+      modalClienteBuscar.value = ''; modalClienteBuscar.focus();
+      filaVacia('Escribe para buscar…');
+    });
+    modalClienteEl.addEventListener('hide.bs.modal', e => { if (clienteCreando) e.preventDefault(); });
+
+    const actualizarDV = window.ClientesModal
+      ? window.ClientesModal.wireDigitoVerificacion({
+          form: formNuevoCliente,
+          wrapEl: document.getElementById('modalWrapDigitoVerificacion'),
+          inputEl: document.getElementById('modalDigitoVerificacion'),
+          tipoIdentificacionSelect: formNuevoCliente.querySelector('select[name="tipo_identificacion"]'),
+        })
+      : function () {};
+    modalClienteEl.addEventListener('hidden.bs.modal', () => { formNuevoCliente.reset(); modalClienteErrores.textContent = ''; actualizarDV(); });
+
+    formNuevoCliente.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (clienteCreando || !formNuevoCliente.reportValidity()) return;
+      if (!window.ClientesModal) { modalClienteErrores.textContent = 'Falta clients_modal.js'; return; }
+      clienteCreando = true;
+      const submit = formNuevoCliente.querySelector('[type=submit]');
+      submit.disabled = true;
+      const liberar = () => { clienteCreando = false; submit.disabled = false; };
+      modalClienteErrores.innerHTML = '';
+      window.ClientesModal.enviarClienteAjax({
+        form: formNuevoCliente,
+        url: formNuevoCliente.dataset.crearUrl,
+        onSuccess: cliente => { liberar(); seleccionarCliente(cliente); formNuevoCliente.reset(); actualizarDV(); modalCliente && modalCliente.hide(); },
+        onError: errores => {
+          liberar();
+          const mensajes = [];
+          Object.values(errores || {}).forEach(l => (l || []).forEach(m => mensajes.push(m)));
+          modalClienteErrores.textContent = mensajes.length ? mensajes.join(' ') : 'No se pudo crear el cliente. Revisa los datos.';
+        },
+        onNetworkError: () => { liberar(); modalClienteErrores.textContent = 'No se pudo conectar con el servidor. Intenta de nuevo.'; },
+      });
+    });
+  }
+
+  bloque();
+  if (idEl.value) cargarInfo(idEl.value);
+})();
+</script>
+{% endblock %}

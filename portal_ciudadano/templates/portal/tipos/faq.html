@@ -1,0 +1,8 @@
+<div class="accordion" id="portalFaq">
+    {% for q, r in p.preguntas %}
+    <div class="accordion-item">
+        <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ forloop.counter }}" aria-expanded="false" aria-controls="faq{{ forloop.counter }}">{{ q }}</button></h2>
+        <div id="faq{{ forloop.counter }}" class="accordion-collapse collapse" data-bs-parent="#portalFaq"><div class="accordion-body">{{ r }}</div></div>
+    </div>
+    {% endfor %}
+</div>

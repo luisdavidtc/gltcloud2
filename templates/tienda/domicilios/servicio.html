@@ -1,0 +1,72 @@
+{% extends 'tienda/domicilios/portal_base.html' %}
+{% block content %}
+<div data-refrescar data-modo="aviso" data-intervalo="15" data-firma="{{ firma }}" data-titulo="Servicio actualizado"
+     data-mensaje="Este servicio cambió. Actualiza para ver el estado actual."></div>
+<section class="erp-card p-3 mb-3">
+    <h1 class="h5">{{ pedido.numero_display }} · {{ servicio.get_estado_display }}</h1>
+    {% if servicio.abierto %}<p>Total del pedido <strong>$ {{ pedido.total|floatformat:"-2g" }}</strong></p>{% endif %}
+    {% if transicion_invalida %}
+    <div class="alert alert-danger" role="alert">
+        Ese cambio de estado no está disponible.
+        {% if nota_anterior %}<p class="mb-0">Tu nota anterior: {{ nota_anterior }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if acciones %}
+    <noscript><p class="small">Activa JavaScript y el permiso de ubicación del sitio para confirmar una entrega. Puedes reportar una incidencia aquí.</p></noscript>
+    <div class="portal-acciones">
+    {% for accion in acciones %}
+        {% if accion.form.nota %}
+        <details{% if accion.form.is_bound %} open{% endif %}>
+            <summary class="btn {% if accion.principal %}btn-primary{% else %}btn-outline-secondary{% endif %} w-100">{{ accion.texto }}</summary>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" data-paso{% if accion.es_entrega %} data-requiere-ubicacion{% endif %}>
+            {% csrf_token %}
+            {{ accion.form.estado }}{{ accion.form.latitud }}{{ accion.form.longitud }}
+            {% if accion.form.errors %}
+            <div class="alert alert-danger" role="alert">
+                {{ accion.form.non_field_errors }}{{ accion.form.estado.errors }}{{ accion.form.latitud.errors }}{{ accion.form.longitud.errors }}
+                {{ accion.form.foto.errors }}{{ accion.form.pin.errors }}{{ accion.form.nota.errors }}
+                {% if accion.form.foto %}<p class="mb-0">Selecciona la foto nuevamente antes de confirmar.</p>{% endif %}
+            </div>
+            {% endif %}
+            {% if accion.form.foto %}
+            <div class="mb-2">{{ accion.form.foto.label_tag }} {{ accion.form.foto }}</div>
+            {% endif %}
+            {% if accion.form.pin %}
+            <div class="mb-2">{{ accion.form.pin.label_tag }} {{ accion.form.pin }}</div>
+            <p class="small">Pide al cliente los cuatro dígitos de la página de su pedido.</p>
+            {% endif %}
+            {% if accion.form.nota %}
+            <div class="mb-2"><label for="{{ accion.form.nota.id_for_label }}">{% if accion.form.nota.field.required %}Describe la incidencia{% else %}Nota opcional{% endif %}</label>
+                {{ accion.form.nota }}</div>
+            {% endif %}
+            <p class="small portal-aviso" role="status" aria-live="polite" data-aviso-ubicacion></p>
+            <button class="btn {% if accion.principal %}btn-primary{% else %}btn-outline-secondary{% endif %} w-100" type="submit">{{ accion.texto }}</button>
+        </form>
+        {% if accion.form.nota %}</details>{% endif %}
+    {% endfor %}
+    </div>
+    {% elif servicio.abierto %}
+    <p class="mb-0" role="status">Despacho debe revisar la incidencia para que puedas continuar.</p>
+    {% endif %}
+</section>
+{% if servicio.abierto %}
+<section class="erp-card p-3 mb-3">
+    <h2 class="h6">{{ navegacion.etiqueta }}</h2>
+    <p>{{ navegacion.direccion }}</p>
+    <div class="portal-enlaces">
+        <a class="btn btn-outline-secondary" href="{{ navegacion.google }}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+        {% if navegacion.waze %}<a class="btn btn-outline-secondary" href="{{ navegacion.waze }}" target="_blank" rel="noopener noreferrer">Waze</a>{% endif %}
+    </div>
+    <h2 class="h6 mt-3">Contacto</h2>
+    <p>{{ pedido.cliente_nombre }}</p>
+    {% if telefono %}
+    <div class="portal-enlaces">
+        <a class="btn btn-outline-secondary" href="tel:+{{ telefono }}" rel="noopener noreferrer">Llamar</a>
+        <a class="btn btn-outline-secondary" href="https://wa.me/{{ telefono }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+    </div>
+    {% else %}<p class="small mb-0">No hay un número colombiano válido para contactar al cliente.</p>{% endif %}
+</section>
+{% endif %}
+<div class="erp-card p-3"><h2 class="h6">Seguimiento</h2>{% include 'tienda/domicilios/eventos.html' %}</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'tienda/domicilios/portal_base.html' %}
+{% block content %}
+<h1 class="h5">Servicios de {{ domiciliario }}</h1>
+<button type="button" class="btn btn-outline-secondary mb-3" data-sonido aria-pressed="false">Activar sonido de avisos</button>
+<div data-refrescar data-modo="reemplazar" data-intervalo="15" data-firma="{{ firma }}" data-total="{{ activos }}"
+     data-titulo="Nuevo servicio" data-mensaje="Tienes un servicio nuevo o actualizado.">
+    <form method="post" action="{% url 'tienda:domiciliario_disponibilidad' %}" class="erp-card p-3 mb-3">
+        {% csrf_token %}
+        <button class="btn btn-outline-secondary" type="submit" role="switch" aria-label="Disponibilidad para recibir servicios"
+                aria-checked="{{ domiciliario.disponible|yesno:'true,false' }}" name="disponible"
+                value="{{ domiciliario.disponible|yesno:'0,1' }}"{% if actual and domiciliario.disponible %} disabled aria-describedby="ayuda-disponibilidad"{% endif %}>
+            {% if domiciliario.disponible %}Estoy disponible{% else %}No disponible{% endif %}
+        </button>
+        {% if actual and domiciliario.disponible %}<p class="small mb-0" id="ayuda-disponibilidad">Podrás cambiar a no disponible cuando cierres el servicio actual.</p>{% endif %}
+    </form>
+    <section class="erp-card p-3 mb-3" aria-labelledby="titulo-actual">
+        <h2 class="h6" id="titulo-actual">Servicio actual</h2>
+        {% if actual %}
+        <p class="mb-2">{{ actual.pedido.numero_display }} · {{ actual.get_estado_display }}<br>
+           {{ actual.direccion_breve }} · <time datetime="{{ actual.creado|date:'c' }}">{{ actual.creado|date:"H:i" }}</time></p>
+        <a class="btn btn-primary w-100" href="{% url 'tienda:domiciliario_servicio' actual.token %}">Abrir servicio actual</a>
+        {% else %}<p class="mb-0">No tienes un servicio abierto.</p>{% endif %}
+    </section>
+    <section class="erp-card p-3" aria-labelledby="titulo-historial">
+        <h2 class="h6" id="titulo-historial">Historial reciente</h2>
+        <ul class="list-group list-group-flush">
+        {% for s in historial %}
+            <li class="list-group-item">
+                <a class="portal-enlace" href="{% url 'tienda:domiciliario_servicio' s.token %}">{{ s.pedido.numero_display }} · {{ s.get_estado_display }}</a>
+                <div class="small">{{ s.direccion_breve }} · <time datetime="{{ s.creado|date:'c' }}">{{ s.creado|date:"d/m/Y H:i" }}</time></div>
+            </li>
+        {% empty %}<li class="list-group-item">Aún no tienes servicios cerrados.</li>{% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

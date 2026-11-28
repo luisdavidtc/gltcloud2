@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-box-seam"></i> Inventario</li>
+        <li class="breadcrumb-item active" aria-current="page">Movimientos</li>
+    </ol>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-arrow-left-right me-1"></i> Movimientos · {{ empresa.nombre_comercial }}
+        {% if producto %}<span class="text-muted fs-6">· {{ producto.producto.nombre }} (stock actual {{ producto.stock }})</span>{% endif %}</h5>
+    <a href="{% url 'inventory:ajuste_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-sliders2"></i> Ajustes</a>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3 erp-animate-in">
+    {% if filtros.producto %}<input type="hidden" name="producto" value="{{ filtros.producto }}">{% endif %}
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-2"><label class="form-label small mb-1">Buscar</label>
+            <input type="search" name="q" value="{{ filtros.q }}" class="form-control form-control-sm" placeholder="Producto, documento o detalle"></div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Bodega</label>
+            <select name="bodega" class="form-select form-select-sm"><option value="">Todas</option>
+                {% for b in bodegas %}<option value="{{ b.pk }}" {% if filtros.bodega == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Origen</label>
+            <select name="origen" class="form-select form-select-sm"><option value="">Todos</option>
+                {% for v, n in origenes %}<option value="{{ v }}" {% if filtros.origen == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-1"><label class="form-label small mb-1">Sentido</label>
+            <select name="sentido" class="form-select form-select-sm"><option value="">Todos</option>
+                <option value="entrada" {% if filtros.sentido == 'entrada' %}selected{% endif %}>Entradas</option>
+                <option value="salida" {% if filtros.sentido == 'salida' %}selected{% endif %}>Salidas</option></select></div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Desde</label>
+            <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm"></div>
+        <div class="col-6 col-md-2"><label class="form-label small mb-1">Hasta</label>
+            <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm"></div>
+        <div class="col-12 col-md-1 d-grid"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i></button></div>
+    </div>
+</form>
+
+<div class="erp-card p-0 erp-animate-in">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Origen</th><th>Bodega</th><th>Documento</th>
+                <th class="text-end">Cantidad</th><th class="text-end">En la bodega</th><th class="text-end">Total empresa</th><th>Usuario</th></tr></thead>
+            <tbody>
+            {% for m in pagina %}
+                <tr>
+                    <td class="small">{{ m.fecha|date:"d/m/Y H:i" }}</td>
+                    <td>{{ m.producto.nombre }}<div class="small text-muted">{{ m.producto.codigo }}</div></td>
+                    <td>{{ m.get_origen_display }}{% if m.detalle %}<div class="small text-muted">{{ m.detalle }}</div>{% endif %}</td>
+                    <td class="small">{% if m.bodega %}{{ m.bodega.nombre }}{% else %}—{% endif %}</td>
+                    <td class="small">{% if m.ajuste_id %}<a href="{% url 'inventory:ajuste_detail' m.ajuste_id %}">{{ m.documento }}</a>{% else %}{{ m.documento|default:"—" }}{% endif %}</td>
+                    <td class="text-end fw-semibold {% if m.cantidad > 0 %}text-success{% else %}text-danger{% endif %}">{{ m.cantidad|stringformat:"+d" }}</td>
+                    <td class="text-end small">{% if m.bodega_stock_anterior is not None %}{{ m.bodega_stock_anterior }} → {{ m.bodega_stock_posterior }}{% else %}—{% endif %}</td>
+                    <td class="text-end small">{{ m.stock_anterior }} → {{ m.stock_posterior }}</td>
+                    <td class="small">{% if m.usuario %}{{ m.usuario.get_full_name|default:m.usuario.username }}{% else %}—{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No hay movimientos con esos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3 d-flex justify-content-center gap-2">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span class="small align-self-center">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,70 @@
+/* Tema: Catálogo lifestyle — editorial, formas redondeadas, bloques de color. */
+.tema-lifestyle{background:#f1f5f2;color:#22282a}
+.tema-lifestyle h1,.tema-lifestyle h2,.tema-lifestyle h3,.tema-lifestyle .tv-logo__nombre{font-weight:800;letter-spacing:-.02em}
+.tema-lifestyle .tv-topbar{background:var(--t-acento);color:var(--t-sobre-acento);text-align:center;font-weight:600;font-size:.85rem;padding:.45rem 1rem}
+.tema-lifestyle .tv-head{display:flex;align-items:center;gap:1.4rem;padding-top:1rem;padding-bottom:1rem;flex-wrap:wrap}
+.tema-lifestyle .tv-logo{font-size:1.6rem;color:var(--t-secundario)}
+.tema-lifestyle .tv-navbar{flex:1}
+.tema-lifestyle .tv-navbar__lista{display:flex;gap:.3rem;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.tema-lifestyle .tv-navbar__lista a{display:block;padding:.45rem .95rem;border-radius:999px;text-decoration:none;font-weight:600;font-size:.92rem}
+.tema-lifestyle .tv-navbar__lista a:hover{background:var(--t-secundario);color:var(--t-sobre-secundario)}
+.tema-lifestyle .tv-head__der{display:flex;align-items:center;gap:1rem;margin-left:auto}
+.tema-lifestyle .tv-head__buscador{width:210px}
+.tema-lifestyle .tv-buscador{border-radius:999px;border-color:#c5d0c8}
+.tema-lifestyle .tv-buscador__boton{background:transparent;color:var(--t-secundario)}
+.tema-lifestyle .tv-carrito{background:var(--t-secundario);color:var(--t-sobre-secundario);padding:.5rem 1rem;border-radius:999px}
+.tema-lifestyle .tv-carrito__texto{display:none}
+@media(min-width:576px){.tema-lifestyle .tv-carrito__texto{display:inline}}
+@media(max-width:991.98px){.tema-lifestyle .tv-navbar{display:none}.tema-lifestyle .tv-head__buscador{display:none}}
+.tema-lifestyle .tv-hero .tv-principal,.tema-lifestyle .tv-hero .tv-hero-defecto{border-radius:28px}
+.tema-lifestyle .tv-hero .tv-principal .tv-banner__img{aspect-ratio:21/9;min-height:280px}
+.tema-lifestyle .tv-hero .tv-hero-defecto{min-height:340px;padding:2.5rem 3rem}
+.tema-lifestyle .tv-hero .tv-hero-defecto::after{width:340px;height:340px;right:-80px;top:auto;bottom:-110px;background:var(--t-acento);opacity:1}
+.tema-lifestyle .tv-hero .tv-hero-defecto h2{font-size:clamp(2rem,5vw,3.4rem);line-height:1.05}
+.tema-lifestyle .tv-banner__texto{background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 70%);inset:0;display:flex;flex-direction:column;justify-content:center;max-width:36rem;padding:2rem 3rem}
+.tema-lifestyle .tv-banner__texto h2{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05}
+.tema-lifestyle .btn-tienda{border-radius:999px;padding:.55rem 1.3rem}
+.tema-lifestyle .tv-card .btn-tienda{padding:.45rem 1rem}
+.tema-lifestyle .tv-bloque{margin:3rem 0}
+.tema-lifestyle .tv-bloque__titulo{font-size:1.7rem}
+.tema-lifestyle .tv-cats--arco .tv-cats__lista{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem}
+@media(min-width:768px){.tema-lifestyle .tv-cats--arco .tv-cats__lista{grid-template-columns:repeat(6,1fr)}}
+.tema-lifestyle .tv-cats--arco .tv-cat{width:auto}
+.tema-lifestyle .tv-cats--arco .tv-cat__img{width:100%;height:auto;aspect-ratio:3/4;border-radius:999px 999px 18px 18px;background:color-mix(in srgb,var(--t-acento) 35%,#fff)}
+.tema-lifestyle .tv-cats--arco .tv-cat:hover .tv-cat__img{background:var(--t-acento)}
+.tema-lifestyle .tv-cats--arco .tv-cat__inicial{font-size:3rem;color:var(--t-secundario)}
+.tema-lifestyle .tv-cats--arco .tv-cat__nombre{font-size:.95rem}
+.tema-lifestyle .tv-dobles{display:grid;gap:1rem;margin:2.5rem 0}@media(min-width:768px){.tema-lifestyle .tv-dobles{grid-template-columns:1fr 1fr}}
+.tema-lifestyle .tv-lateral{border-radius:24px;min-height:240px}
+.tema-lifestyle .tv-lateral--ancho{min-height:170px}
+.tema-lifestyle .tv-card{border:0;border-radius:22px;box-shadow:0 2px 14px rgba(34,40,42,.07)}
+.tema-lifestyle .tv-card .producto-img{aspect-ratio:1/1.05}
+.tema-lifestyle .tv-card__cuerpo{padding:1rem 1.1rem 1.1rem}
+.tema-lifestyle .tv-pills{display:flex;gap:.5rem;list-style:none;padding:0;margin:0 0 1rem;overflow-x:auto;scrollbar-width:thin}
+.tema-lifestyle .tv-pills a{display:block;white-space:nowrap;padding:.4rem 1rem;border-radius:999px;background:#fff;border:1px solid #c5d0c8;text-decoration:none;font-weight:600;font-size:.9rem}
+.tema-lifestyle .tv-pills a[aria-current]{background:var(--t-secundario);color:var(--t-sobre-secundario);border-color:var(--t-secundario)}
+.tema-lifestyle .tv-footer{background:var(--t-secundario);color:var(--t-sobre-secundario);border-radius:36px 36px 0 0;margin-top:4rem;padding-top:2.8rem}
+.tema-lifestyle .tv-footer :focus-visible{outline-color:#fff;box-shadow:none}
+.tema-lifestyle .tv-footer__marca{font-size:clamp(2rem,6vw,3.6rem);font-weight:800;letter-spacing:-.03em;margin:0;line-height:1}
+.tema-lifestyle .tv-footer__lema{opacity:.85;margin:.4rem 0 1.5rem}
+.tema-lifestyle .tv-footer__cols{display:grid;gap:1.5rem}@media(min-width:768px){.tema-lifestyle .tv-footer__cols{grid-template-columns:1.4fr 1fr}}
+.tema-lifestyle .tv-banner__texto .btn{align-self:flex-start}
+.tema-lifestyle .tv-navbar{min-width:0}
+.tema-lifestyle .tv-navbar__lista{flex-wrap:nowrap}
+.tema-lifestyle .tv-navbar__lista a{white-space:nowrap}
+.tema-lifestyle .tv-head__buscador{width:180px}
+
+/* v2 */
+.tema-lifestyle .tv-header{background:rgba(241,245,242,.94);backdrop-filter:saturate(1.4) blur(8px)}
+@media(max-width:991.98px){body.tema-lifestyle:not(.es-previa) .tv-header{position:sticky;top:0;z-index:1020}}
+.tema-lifestyle .tv-hero-defecto{border-radius:28px}
+.tema-lifestyle .tv-hero-defecto::after{opacity:.95}
+.tema-lifestyle .tv-beneficios__lista{border-radius:24px;border:0;box-shadow:0 2px 14px rgba(34,40,42,.07)}
+.tema-lifestyle .tv-cta{background:var(--t-acento);color:var(--t-sobre-acento);border-radius:28px}
+.tema-lifestyle .tv-cta .btn-claro{background:var(--t-secundario);color:var(--t-sobre-secundario);border-color:var(--t-secundario)}
+.tema-lifestyle .tv-cta :focus-visible{outline-color:currentColor}
+.tema-lifestyle .tv-ficha__galeria{border:0;border-radius:28px}
+.tema-lifestyle .tv-lineas,.tema-lifestyle .tv-resumen{border:0;border-radius:24px;box-shadow:0 2px 14px rgba(34,40,42,.07)}
+.tema-lifestyle :is(.btn-lg,.btn-contorno){border-radius:999px}
+.tema-lifestyle .tv-qty{border-radius:999px}
+.tema-lifestyle .tv-toolbar{border-color:#cdd8d0}

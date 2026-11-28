@@ -1,0 +1,16 @@
+{% extends 'purchases/_doc_print_base.html' %}
+{% block titulo %}Orden de compra {{ orden.numero }}{% endblock %}
+{% block cabecera %}<h1>ORDEN DE COMPRA</h1><strong>{{ orden.numero }}</strong><br>{{ orden.fecha|date:'d/m/Y' }}<br>Estado: {{ orden.get_estado_display }}{% endblock %}
+{% block cuerpo %}
+<p><strong>Proveedor:</strong> {{ orden.proveedor.razon_social }} — NIT {{ orden.proveedor.nit }}<br>
+<strong>Bodega destino:</strong> {{ orden.bodega|default:'Bodega principal' }} · <strong>Entrega esperada:</strong> {{ orden.fecha_entrega_esperada|date:'d/m/Y'|default:'—' }}</p>
+<table><thead><tr><th>Código</th><th>Producto</th><th class="r">Cant.</th><th class="r">Costo unit.</th><th class="r">Desc.</th><th class="r">Subtotal</th></tr></thead><tbody>
+{% for it in items %}<tr><td>{{ it.producto.codigo }}</td><td>{{ it.producto.nombre }}</td><td class="r">{{ it.cantidad }}</td><td class="r">${{ it.costo_unitario|floatformat:2 }}</td><td class="r">${{ it.descuento|floatformat:2 }}</td><td class="r">${{ it.subtotal|floatformat:2 }}</td></tr>{% endfor %}
+<tr><td colspan="5" class="r">Subtotal</td><td class="r">${{ orden.subtotal|floatformat:2 }}</td></tr>
+<tr><td colspan="5" class="r">Descuento</td><td class="r">-${{ orden.descuento_valor|floatformat:2 }}</td></tr>
+<tr><td colspan="5" class="r">IVA ({{ orden.iva_porcentaje }}%)</td><td class="r">${{ orden.iva_valor|floatformat:2 }}</td></tr>
+<tr><td colspan="5" class="r"><strong>TOTAL</strong></td><td class="r"><strong>${{ orden.total|floatformat:2 }}</strong></td></tr>
+</tbody></table>
+{% if orden.observaciones %}<p><strong>Observaciones:</strong> {{ orden.observaciones }}</p>{% endif %}
+<div class="firmas"><div>Elaboró: {{ orden.creado_por|default:'' }}</div><div>Aprobó: {{ orden.aprobado_por|default:'' }}</div></div>
+{% endblock %}

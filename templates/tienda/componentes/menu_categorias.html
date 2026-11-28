@@ -1,0 +1,27 @@
+<nav class="tv-side-nav" aria-label="Categorías del catálogo">
+    <a href="{{ url_catalogo }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if orden %}&amp;orden={{ orden|urlencode }}{% endif %}"{% if es_catalogo and not categoria_id %} aria-current="page"{% endif %}>
+        <i class="bi bi-grid" aria-hidden="true"></i><span>Todo el catálogo</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </a>
+    {% for c in categorias_menu %}
+    <a href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if orden %}&amp;orden={{ orden|urlencode }}{% endif %}"{% if categoria_id == c.pk %} aria-current="page"{% endif %}>
+        <i class="bi bi-tag" aria-hidden="true"></i><span>{{ c.nombre }}</span><small>{{ c.total }}</small>
+    </a>
+    {% endfor %}
+</nav>
+{% if es_catalogo %}
+<div class="tv-side-filtros">
+    <form method="get" action="{% url 'tienda_publica:catalogo' slug %}">
+        <input type="hidden" name="ver" value="catalogo">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if categoria_id %}<input type="hidden" name="categoria" value="{{ categoria_id }}">{% endif %}
+        <label for="precio-{{ menu_id }}">Ordenar por precio</label>
+        <select id="precio-{{ menu_id }}" name="orden" class="form-select form-select-sm">
+            <option value="">Predeterminado</option>
+            <option value="precio_asc"{% if orden == 'precio_asc' %} selected{% endif %}>Menor a mayor</option>
+            <option value="precio_desc"{% if orden == 'precio_desc' %} selected{% endif %}>Mayor a menor</option>
+        </select>
+        <button class="btn btn-tienda btn-sm" type="submit">Aplicar</button>
+    </form>
+    <p><i class="bi bi-check-circle" aria-hidden="true"></i> Catálogo con existencias</p>
+</div>
+{% endif %}

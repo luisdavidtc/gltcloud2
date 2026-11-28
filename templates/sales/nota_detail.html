@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{{ nota.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ nota.get_tipo_display }} {{ nota.numero }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver a la venta {{ venta.numero }}</a>
+    <a href="{% url 'sales:nota_pdf' venta.pk nota.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf"></i> PDF</a></div>
+<div class="card"><div class="card-body">
+    <p class="mb-1"><strong>{{ nota.numero }}</strong> · {{ nota.fecha|date:"d/m/Y H:i" }} · {{ nota.usuario|default:"—" }}</p>
+    <p class="mb-1">Motivo: {{ nota.get_motivo_display }} — {{ nota.detalle }}</p>
+    <p class="mb-1">Valor: <strong>$ {{ nota.valor|floatformat:0 }}</strong>{% if nota.valor_a_cartera %} · aplicado a la cartera: $ {{ nota.valor_a_cartera|floatformat:0 }}{% endif %}
+        {% if nota.metodo_pago %} · {% if nota.tipo == 'credito' %}reembolsado{% else %}cobrado{% endif %} por {{ nota.metodo_pago.nombre }}{% endif %}</p>
+    {% if nota.tipo == 'credito' %}<p class="small text-muted">{% if nota.reingresa_stock %}Unidades reingresadas al inventario.{% else %}Sin reingreso al inventario.{% endif %}</p>
+    <table class="table table-sm mb-0"><thead><tr><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Valor unit.</th><th class="text-end">Subtotal</th></tr></thead><tbody>
+    {% for i in items %}<tr><td>{{ i.producto.nombre }}</td><td class="text-end">{{ i.cantidad }}</td><td class="text-end">{{ i.valor_unitario|floatformat:2 }}</td><td class="text-end">{{ i.subtotal|floatformat:2 }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div></div>
+{% endblock %}

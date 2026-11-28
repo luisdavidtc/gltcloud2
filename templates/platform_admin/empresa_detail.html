@@ -1,0 +1,163 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}{{ empresa.nombre_comercial }} - Superadmin{% endblock %}
+{% block page_title %}{{ empresa.nombre_comercial }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold mb-1">
+            {{ empresa.nombre_comercial }}
+            <span class="badge badge-estado-{{ empresa.estado }} align-middle">{{ empresa.get_estado_display }}</span>
+        </h4>
+        <p class="text-muted mb-0">NIT {{ empresa.nit }} · Creada el {{ empresa.fecha_creacion|date:"d/m/Y H:i" }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'platform_admin:empresa_update' empresa.pk %}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil"></i> Editar
+        </a>
+        <a href="{% url 'platform_admin:soporte_entrar' empresa.pk %}" class="btn btn-outline-warning">
+            <i class="bi bi-life-preserver"></i> Entrar en modo soporte
+        </a>
+        {% if empresa.estado == 'suspendida' or empresa.estado == 'cancelada' %}
+        <form method="post" action="{% url 'platform_admin:empresa_reactivar' empresa.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-play-circle"></i> Reactivar
+            </button>
+        </form>
+        {% else %}
+        <form method="post" action="{% url 'platform_admin:empresa_suspender' empresa.pk %}" class="d-inline"
+              onsubmit="return confirm('¿Suspender esta empresa? Sus usuarios no podrán operar mientras esté suspendida.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="bi bi-pause-circle"></i> Suspender
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-building text-primary"></i> Datos de la empresa</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-4">Razón social</dt><dd class="col-sm-8">{{ empresa.razon_social|default:"—" }}</dd>
+                    <dt class="col-sm-4">Dirección</dt><dd class="col-sm-8">{{ empresa.direccion|default:"—" }}</dd>
+                    <dt class="col-sm-4">Ciudad</dt><dd class="col-sm-8">{{ empresa.ciudad|default:"—" }}, {{ empresa.departamento|default:"—" }}, {{ empresa.pais }}</dd>
+                    <dt class="col-sm-4">Teléfono</dt><dd class="col-sm-8">{{ empresa.telefono|default:"—" }}</dd>
+                    <dt class="col-sm-4">WhatsApp</dt><dd class="col-sm-8">{{ empresa.whatsapp|default:"—" }}</dd>
+                    <dt class="col-sm-4">Correo</dt><dd class="col-sm-8">{{ empresa.email|default:"—" }}</dd>
+                    <dt class="col-sm-4">Moneda</dt><dd class="col-sm-8">{{ empresa.moneda }}</dd>
+                    <dt class="col-sm-4">Zona horaria</dt><dd class="col-sm-8">{{ empresa.zona_horaria }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-box-seam text-primary"></i> Plan y suscripción</span>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'platform_admin:empresa_suscripciones' empresa.pk %}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-clock-history"></i> Ver historial completo
+                    </a>
+                    <a href="{% url 'platform_admin:empresa_cambiar_plan' empresa.pk %}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-arrow-repeat"></i> Asignar / cambiar plan
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if suscripcion_actual %}
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-4">Plan actual</dt><dd class="col-sm-8">{{ suscripcion_actual.plan }}</dd>
+                    <dt class="col-sm-4">Estado</dt><dd class="col-sm-8"><span class="badge badge-estado-{{ suscripcion_actual.estado }}">{{ suscripcion_actual.get_estado_display }}</span></dd>
+                    <dt class="col-sm-4">Fecha de inicio</dt><dd class="col-sm-8">{{ suscripcion_actual.fecha_inicio|date:"d/m/Y H:i" }}</dd>
+                    <dt class="col-sm-4">Fecha de vencimiento</dt><dd class="col-sm-8">{{ suscripcion_actual.fecha_fin|date:"d/m/Y H:i"|default:"Sin definir" }}</dd>
+                </dl>
+                {% else %}
+                <p class="text-muted mb-0">Esta empresa todavía no tiene un plan asignado.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-grid-3x3-gap text-primary"></i> Módulos activos</span>
+                <a href="{% url 'platform_admin:empresa_modulos' empresa.pk %}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-toggles"></i> Administrar módulos
+                </a>
+            </div>
+            <div class="card-body">
+                {% if modulos_activos %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% for em in modulos_activos %}
+                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+                        <i class="bi {{ em.modulo.icono|default:'bi-check2' }}"></i> {{ em.modulo.nombre }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Esta empresa no tiene módulos activos todavía.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-people text-primary"></i> Usuarios de la empresa</div>
+            <div class="card-body p-0">
+                {% if usuarios %}
+                <ul class="list-group list-group-flush">
+                    {% for usuario in usuarios %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">{{ usuario.get_full_name|default:usuario.username }}</div>
+                            <div class="small text-muted">{{ usuario.username }} · {{ usuario.get_role_display }}</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if not usuario.is_active %}<span class="badge bg-secondary">Inactivo</span>{% endif %}
+                            <form method="post" action="{% url 'platform_admin:empresa_usuario_resetear_password' empresa.pk usuario.pk %}"
+                                  onsubmit="return confirm('¿Restablecer el código de acceso de {{ usuario.username }}? Se generará un nuevo código temporal de 6 dígitos.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Restablecer código de acceso">
+                                    <i class="bi bi-key"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0">Esta empresa todavía no tiene usuarios.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history text-primary"></i> Auditoría reciente de esta empresa</div>
+            <div class="card-body p-0">
+                {% if auditoria %}
+                <ul class="list-group list-group-flush">
+                    {% for evento in auditoria %}
+                    <li class="list-group-item">
+                        <div class="small text-muted">{{ evento.fecha_hora|date:"d/m/Y H:i" }} — {{ evento.usuario|default:"Sistema" }}</div>
+                        <div>{{ evento.accion }}</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0">No hay eventos de auditoría registrados para esta empresa.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,245 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venta {{ venta.pk }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+{% if impresion.tamano_ticket != 'carta' %}<link rel="stylesheet" href="{% static 'css/ticket_pos.css' %}?v=teal-80">{% endif %}
+{% if impresion.tamano_ticket == '80mm' %}
+<link rel="stylesheet" href="{% static 'css/ticket_80mm.css' %}">
+{% endif %}
+<style>
+    :root {
+        --primario: {{ branding.color_primario|default:'#2563eb' }};
+        --secundario: {{ branding.color_secundario|default:'#9333ea' }};
+    }
+    {% if impresion.tamano_ticket == 'carta' %}
+    @page { size: A4; margin: 12mm; }
+    {% else %}
+    @page { size: auto; margin: 0; }
+    .ticket-pos { --ticket-fuente: {{ fuente_ticket }}pt; --ticket-margen: {{ margen_ticket }}; }
+    {% endif %}
+</style>
+</head>
+<body>
+
+<div class="toolbar-no-print">
+    <button class="primario" onclick="window.print()">🖨️ Imprimir</button>
+    <a href="?formato=58mm"{% if impresion.tamano_ticket == '58mm' %} aria-current="true"{% endif %}>58 mm</a>
+    <a href="?formato=80mm"{% if impresion.tamano_ticket == '80mm' %} aria-current="true"{% endif %}>80 mm</a>
+    <a href="?formato=carta"{% if impresion.tamano_ticket == 'carta' %} aria-current="true"{% endif %}>Carta</a>
+    <button onclick="window.close()">Cerrar</button>
+</div>
+
+<div class="stage">
+{% if impresion.tamano_ticket == 'carta' %}
+    <!-- ============ FACTURA TAMAÑO CARTA ============
+         Preparado para facturación electrónica DIAN a futuro sin tocar
+         esta plantilla: hoy `venta.cufe` no existe (siempre vacío), así
+         que las 3 secciones marcadas "DIAN" de abajo simplemente no se
+         muestran. El día que se agregue facturación electrónica real,
+         basta con:
+           - Sale: agregar `cufe`, `fecha_autorizacion_dian`, `qr_dian_data_uri`.
+           - Poblar esos 3 campos al autorizar el documento ante la DIAN.
+         y estas secciones aparecen solas, con el mismo diseño. -->
+    <div class="invoice invoice-factura">
+        <div class="invoice-band">
+            <div class="invoice-band-brand">
+                {% if impresion.mostrar_logo and branding.logo_principal %}
+                <img class="invoice-logo-img" src="{{ branding.logo_principal.url }}" alt="Logo">
+                {% else %}
+                <div class="invoice-logo">{{ empresa.nombre_comercial|default:'ERP'|slice:':2'|upper }}</div>
+                {% endif %}
+                <div class="invoice-band-empresa">
+                    <h1>{{ empresa.nombre_comercial|default:'Mi Empresa' }}</h1>
+                    <p>{{ empresa.razon_social }}{% if empresa.nit %} · NIT {{ empresa.nit }}{% endif %}</p>
+                    <p>{{ empresa.direccion }}{% if empresa.municipio %}, {{ empresa.municipio }}{% endif %}{% if empresa.telefono %} · {{ empresa.telefono }}{% endif %}</p>
+                </div>
+            </div>
+            <div class="invoice-band-doc">
+                <h2>
+                    {% if venta.cufe %}Factura Electrónica de Venta{% else %}{{ facturacion.get_tipo_documento_display|default:'Factura de Venta' }}{% endif %}
+                </h2>
+                <span class="badge estado-{{ venta.estado }}">{{ venta.get_estado_display }}</span>
+            </div>
+        </div>
+
+        {% if facturacion.resolucion_dian %}
+        <!-- DIAN: franja de autorización de numeración, igual que hoy pero
+             a todo el ancho -- ya se muestra con los datos reales que
+             tengas cargados en Configuración de Empresa. -->
+        <div class="invoice-auth-bar">
+            Autorización de facturación N.° {{ facturacion.resolucion_dian }}
+            {% if facturacion.fecha_resolucion %} del {{ facturacion.fecha_resolucion|date:'d/m/Y' }}{% endif %}
+            {% if facturacion.fecha_vencimiento_resolucion %} · vigente hasta {{ facturacion.fecha_vencimiento_resolucion|date:'d/m/Y' }}{% endif %}
+            · {{ facturacion.get_tipo_documento_display }}
+        </div>
+        {% endif %}
+
+        <table class="factura-datos">
+            <tr>
+                <td class="fd-label">N.° Factura</td>
+                <td class="fd-value">{% if venta.numero_factura %}{{ facturacion.prefijo_facturacion }}{% if facturacion.prefijo_facturacion %}-{% endif %}{{ venta.numero_factura }}{% else %}Sin asignar{% endif %}</td>
+                <td class="fd-label">Fecha</td>
+                <td class="fd-value">{{ venta.fecha|date:'d/m/Y H:i' }}</td>
+            </tr>
+            <tr>
+                <td class="fd-label">Cliente</td>
+                <td class="fd-value" colspan="3">
+                    {{ venta.cliente.nombre }} {{ venta.cliente.apellido }}
+                    <span class="fd-sub">Documento: {{ venta.cliente.documento|default:'—' }}</span>
+                </td>
+            </tr>
+            {% if venta.cliente.direccion %}
+            <tr>
+                <td class="fd-label">Domicilio</td>
+                <td class="fd-value" colspan="3">{{ venta.cliente.direccion }}</td>
+            </tr>
+            {% endif %}
+            <tr>
+                <td class="fd-label">Ciudad</td>
+                <td class="fd-value">{{ venta.cliente.ciudad|default:'—' }}</td>
+                <td class="fd-label">Tel.</td>
+                <td class="fd-value">{{ venta.cliente.telefono|default:'—' }}</td>
+            </tr>
+            <tr>
+                <td class="fd-label">Vendedor</td>
+                <td class="fd-value">{{ venta.vendedor.get_full_name|default:venta.vendedor.username|default:'—' }}</td>
+                <td class="fd-label">Pago</td>
+                <td class="fd-value">
+                    {{ venta.forma_pago_display }}
+                    {% if venta.es_pago_mixto %}
+                    {% for pago in venta.pagos.all %}
+                    <span class="fd-sub">{{ pago.metodo_pago.nombre }}: {{ empresa.simbolo_moneda }}{{ pago.valor|floatformat:0 }}</span>
+                    {% endfor %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% if venta.fecha_autorizacion_dian %}
+            <tr>
+                <!-- DIAN: fecha de autorización del documento electrónico. -->
+                <td class="fd-label">Autorización DIAN</td>
+                <td class="fd-value" colspan="3">{{ venta.fecha_autorizacion_dian|date:'d/m/Y H:i' }}</td>
+            </tr>
+            {% endif %}
+        </table>
+
+        <table class="items">
+            <thead>
+                <tr>
+                    <td>Producto</td>
+                    <td class="r">Cantidad</td>
+                    <td class="r">Precio unit.</td>
+                    {% if ventas_cfg.mostrar_descuento %}<td class="r">Descuento</td>{% endif %}
+                    <td class="r">Subtotal</td>
+                </tr>
+            </thead>
+            <tbody>
+                {% if agrupar_servicio_tecnico %}
+                <tr>
+                    <td>
+                        <div class="item-name">{{ venta.orden_servicio.concepto_display }}</div>
+                        <div class="item-code">Servicio técnico · orden {{ venta.orden_servicio.numero_orden }}</div>
+                    </td>
+                    <td class="r">1</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ venta.subtotal|floatformat:0 }}</td>
+                    {% if ventas_cfg.mostrar_descuento %}<td class="r">{{ empresa.simbolo_moneda }}0</td>{% endif %}
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ venta.subtotal|floatformat:0 }}</td>
+                </tr>
+                {% else %}
+                {% for item in items %}
+                <tr>
+                    <td>
+                        <div class="item-name">{{ item.producto.nombre }}</div>
+                        {% if ventas_cfg.mostrar_codigo_barras %}<div class="item-code">{{ item.producto.codigo }}</div>{% endif %}
+                    </td>
+                    <td class="r">{{ item.cantidad|floatformat:"-3" }} {{ item.producto.unidad_medida }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ item.precio_unitario|floatformat:0 }}</td>
+                    {% if ventas_cfg.mostrar_descuento %}<td class="r">{{ empresa.simbolo_moneda }}{{ item.descuento|default:0|floatformat:0 }}</td>{% endif %}
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ item.subtotal|floatformat:0 }}</td>
+                </tr>
+                {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+
+        <div class="invoice-totales">
+            <table>
+                {% if ventas_cfg.mostrar_descuento and venta.descuento_valor %}
+                <tr><td class="lbl">Valor bruto</td><td class="r">{{ empresa.simbolo_moneda }}{{ venta.subtotal|floatformat:0 }}</td></tr>
+                <tr><td class="lbl">Descuento ({{ venta.descuento_porcentaje|floatformat:0 }}%)</td><td class="r">-{{ empresa.simbolo_moneda }}{{ venta.descuento_valor|floatformat:0 }}</td></tr>
+                {% endif %}
+                <tr><td class="lbl">Subtotal</td><td class="r">{{ empresa.simbolo_moneda }}{{ base_gravable|floatformat:0 }}</td></tr>
+                <tr><td class="lbl">IVA ({{ venta.iva_porcentaje|floatformat:0 }}%)</td><td class="r">{{ empresa.simbolo_moneda }}{{ venta.iva_valor|floatformat:0 }}</td></tr>
+                <tr class="total-final"><td>Total</td><td class="r">{{ empresa.simbolo_moneda }}{{ venta.total|floatformat:0 }}</td></tr>
+            </table>
+        </div>
+
+        <div class="invoice-legalzone">
+            <div class="legal">
+                {% if venta.cufe %}
+                <!-- DIAN: CUFE del documento autorizado. -->
+                <p class="invoice-cufe">CUFE: {{ venta.cufe }}</p>
+                {% endif %}
+                {% if facturacion.nota_legal or facturacion.politica_devolucion %}
+                <p class="legal-titulo">Términos y condiciones</p>
+                {% if facturacion.nota_legal %}{{ facturacion.nota_legal|linebreaksbr }}<br>{% endif %}
+                {% if facturacion.politica_devolucion %}{{ facturacion.politica_devolucion|linebreaksbr }}{% endif %}
+                {% endif %}
+            </div>
+            {% if venta.qr_dian_data_uri %}
+            <!-- DIAN: QR de autorización del documento electrónico. -->
+            <div class="invoice-qr">
+                <img src="{{ venta.qr_dian_data_uri }}" alt="QR DIAN">
+                <p>Autorización DIAN</p>
+            </div>
+            {% elif qr_data_uri %}
+            <div class="invoice-qr">
+                <img src="{{ qr_data_uri }}" alt="QR">
+                <p>Verifica tu compra</p>
+            </div>
+            {% endif %}
+            {% if facturacion.mensaje_agradecimiento %}
+            <div class="thanks">{{ facturacion.mensaje_agradecimiento }}</div>
+            {% endif %}
+        </div>
+
+        {% if empresa.direccion or empresa.telefono or empresa.sitio_web or empresa.correo %}
+        <div class="invoice-contact-bar">
+            {% if empresa.direccion %}
+            <div>
+                <span class="cb-label">Dirección</span>
+                <span class="cb-value">{{ empresa.direccion }}{% if empresa.municipio %}, {{ empresa.municipio }}{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if empresa.telefono %}
+            <div>
+                <span class="cb-label">Teléfono</span>
+                <span class="cb-value">{{ empresa.telefono }}</span>
+            </div>
+            {% endif %}
+            {% if empresa.sitio_web %}
+            <div>
+                <span class="cb-label">Sitio web</span>
+                <span class="cb-value">{{ empresa.sitio_web }}</span>
+            </div>
+            {% elif empresa.correo %}
+            <div>
+                <span class="cb-label">Correo</span>
+                <span class="cb-value">{{ empresa.correo }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+{% else %}
+    {% include 'sales/_ticket_termico.html' %}
+{% endif %}
+</div>
+
+{% if imprimir_automaticamente %}<script>window.addEventListener('load', () => window.print(), {once: true});</script>{% endif %}
+</body>
+</html>

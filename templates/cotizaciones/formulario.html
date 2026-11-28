@@ -1,0 +1,31 @@
+{% extends 'cotizaciones/base.html' %}{% load static %}
+{% block cotizacion_content %}
+<h1 class="tw-text-2xl tw-font-semibold">{% if cot.pk %}Editar {{ cot.codigo }}{% else %}Nueva cotización{% endif %}</h1>
+<form method="post" id="cotizacionForm" data-productos-url="{% url 'cotizaciones:productos' %}" class="tw-space-y-4">
+{% csrf_token %}{{ form.non_field_errors }}
+<div class="tw-grid tw-gap-4 lg:tw-grid-cols-[minmax(0,1fr)_320px]">
+<section class="erp-card tw-min-w-0 tw-p-4">
+<label for="buscarProducto" class="fw-semibold">Buscar producto por nombre o código</label>
+<input id="buscarProducto" class="form-control my-2" autocomplete="off" placeholder="Escribe y selecciona un producto">
+<div id="resultadosProductos" class="list-group mb-3" aria-live="polite"></div>
+{{ detalles.management_form }}{{ detalles.non_form_errors }}
+<div class="tw-overflow-x-auto"><table class="table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio con IVA</th><th>Importe</th><th>Quitar</th></tr></thead>
+<tbody id="lineasBody">{% for linea in detalles %}
+<tr class="cot-linea">{% for hidden in linea.hidden_fields %}{{ hidden }}{% endfor %}
+<td>{{ linea.producto }}{{ linea.producto.errors }}{{ linea.non_field_errors }}</td>
+<td>{{ linea.cantidad }}{{ linea.cantidad.errors }}</td><td>{{ linea.precio_unitario }}{{ linea.precio_unitario.errors }}</td>
+<td class="importe">$0</td><td>{{ linea.DELETE }}</td></tr>{% endfor %}</tbody></table></div>
+<button type="button" id="agregarLinea" class="btn btn-outline-secondary">Agregar fila</button>
+</section>
+<aside class="erp-card tw-p-4 tw-space-y-4">
+{% for field in form %}<div><label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+<div class="tw-rounded-xl tw-bg-teal-50 tw-p-4">
+<p>Subtotal: <strong id="cotSubtotal">$0</strong></p><p>Descuento: <strong id="cotDescuento">$0</strong></p>
+<p>IVA incluido: <strong id="cotIva">—</strong></p><p class="tw-text-xl">Total: <strong id="cotTotal">$0</strong></p>
+<small class="text-muted">El servidor recalcula todos los importes. No reserva inventario.</small></div>
+<button class="btn erp-btn-accent w-100" type="submit">Guardar cotización</button>
+</aside></div></form>
+<template id="lineaVacia"><tr class="cot-linea">{% for hidden in detalles.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+<td>{{ detalles.empty_form.producto }}</td><td>{{ detalles.empty_form.cantidad }}</td><td>{{ detalles.empty_form.precio_unitario }}</td><td class="importe">$0</td><td>{{ detalles.empty_form.DELETE }}</td></tr></template>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/cotizaciones.js' %}" defer></script>{% endblock %}

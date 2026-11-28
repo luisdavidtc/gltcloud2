@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Garantía {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Garantía · {{ venta.numero }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8"><div class="card"><div class="card-body">
+    <p class="small text-muted">Cliente: {{ venta.cliente.nombre_completo }}. La garantía inicia en la fecha de la venta. Si el producto se devuelve por completo, la garantía se anula sola.</p>
+    <form method="post">{% csrf_token %}
+        <table class="table table-sm align-middle"><thead><tr><th>Producto</th><th style="width:190px">Garantía</th></tr></thead><tbody>
+        {% for it, g in items %}<tr><td>{{ it.producto.nombre }}</td><td>
+            {% if g %}<span class="badge text-bg-success">Hasta {{ g.fecha_vencimiento|date:"d/m/Y" }}</span>
+            {% else %}<select name="meses_{{ it.pk }}" class="form-select form-select-sm"><option value="0">Sin garantía</option>{% for m in meses %}<option value="{{ m }}">{{ m }} mes{{ m|pluralize:"es" }}</option>{% endfor %}</select>{% endif %}</td></tr>{% endfor %}
+        </tbody></table>
+        <label class="form-label small fw-semibold">Condiciones</label><textarea name="condiciones" class="form-control" rows="2" placeholder="Cubre defectos de fábrica; no cubre golpes ni humedad…"></textarea>
+        <label class="form-label small fw-semibold mt-2">Observaciones</label><textarea name="observaciones" class="form-control" rows="2"></textarea>
+        <div class="d-flex gap-2 mt-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm">Cancelar</a><button class="btn btn-primary btn-sm">Registrar garantía</button></div>
+    </form></div></div></div></div>
+{% endblock %}

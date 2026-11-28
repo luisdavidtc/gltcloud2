@@ -1,0 +1,570 @@
+/*
+  Estilos compartidos para comprobantes imprimibles (ventas y servicio técnico).
+  Usado por templates/sales/sale_print.html y templates/repairs/order_print.html.
+  No depende de Bootstrap ni del layout del ERP: estas vistas son standalone.
+*/
+
+:root {
+    --primario: #2563eb;
+    --secundario: #9333ea;
+    --texto: #1f2937;
+    --muted: #6b7280;
+    --borde: #d1d5db;
+    --warn: #ea580c;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #e9ecf1;
+    margin: 0;
+    padding: 30px 16px;
+    color: var(--texto);
+}
+
+.toolbar-no-print {
+    max-width: 720px;
+    margin: 0 auto 16px auto;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.toolbar-no-print button, .toolbar-no-print a {
+    text-decoration: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    border: 1px solid var(--borde);
+    background: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.toolbar-no-print a[aria-current] { border-color: var(--primario); }
+
+.toolbar-no-print button.primario {
+    background: var(--primario);
+    color: #fff;
+    border-color: var(--primario);
+}
+
+.stage { display: flex; justify-content: center; }
+
+/* ===================== TICKET 58mm / 80mm ===================== */
+.ticket {
+    width: 302px;
+    background: #fff;
+    padding: 14px 16px 18px 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 11.5px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, .15);
+}
+.ticket.tamano-58mm { width: 226px; font-size: 10.5px; }
+
+.ticket .t-center { text-align: center; }
+.ticket .t-logo-img { max-width: 60px; max-height: 60px; margin: 0 auto 6px auto; display: block; }
+.ticket .t-logo {
+    width: 46px; height: 46px; border-radius: 8px;
+    background: var(--primario); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 18px; margin: 0 auto 6px auto;
+}
+.ticket h1 { font-size: 13.5px; margin: 0 0 2px 0; text-transform: uppercase; letter-spacing: .5px; }
+.ticket .sub { color: #444; font-size: 10.5px; margin: 0; }
+.ticket hr { border: none; border-top: 1px dashed #999; margin: 8px 0; }
+.ticket .doc-title { font-weight: bold; font-size: 12.5px; }
+.ticket .doc-meta { display: flex; justify-content: space-between; font-size: 11px; margin-top: 2px; }
+.ticket .estado-badge {
+    display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 20px;
+    color: #fff; font-weight: bold; font-size: 10.5px; text-transform: uppercase;
+}
+.ticket .campo { margin-top: 6px; }
+.ticket .campo .lbl { color: #555; font-size: 10px; text-transform: uppercase; letter-spacing: .4px; }
+.ticket .campo .val { font-weight: bold; font-size: 11.5px; }
+.ticket table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10.5px; }
+.ticket thead td { border-bottom: 1px dashed #999; font-weight: bold; padding-bottom: 3px; }
+.ticket td { padding: 3px 0; vertical-align: top; }
+.ticket .r { text-align: right; }
+.ticket .item-name { font-weight: bold; }
+.ticket .item-code { color: #666; font-size: 10px; }
+.ticket .totales td { padding: 2px 0; }
+.ticket .totales .lbl { color: #444; }
+.ticket .total-final td { border-top: 1px dashed #999; padding-top: 5px; font-weight: bold; font-size: 12.5px; }
+.ticket .footer-msg { text-align: center; font-size: 11px; margin-top: 8px; font-weight: bold; }
+.ticket .aviso, .ticket .legal { text-align: center; font-size: 9.5px; color: #444; margin-top: 8px; line-height: 1.5; }
+.ticket .qr-box { width: 72px; margin: 10px auto 0 auto; display: block; }
+.ticket .firma-box { margin-top: 14px; border-top: 1px dashed #999; padding-top: 4px; text-align: center; font-size: 9.5px; color: #777; }
+.ticket .firma-linea { border-top: 1px solid #999; margin: 22px 10px 4px 10px; }
+
+/* ===================== CARTA (A4 / Letter) ===================== */
+.invoice {
+    width: 720px;
+    background: #fff;
+    padding: 40px 46px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, .15);
+}
+.invoice-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    border-bottom: 3px solid var(--primario); padding-bottom: 18px;
+}
+.invoice-brand { display: flex; gap: 14px; align-items: center; }
+.invoice-logo-img { width: 58px; height: 58px; object-fit: contain; border-radius: 12px; }
+.invoice-logo {
+    width: 58px; height: 58px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--primario), var(--secundario));
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 22px;
+}
+.invoice-brand h1 { font-size: 19px; margin: 0; }
+.invoice-brand p { margin: 2px 0 0 0; font-size: 12px; color: var(--muted); }
+.invoice-doc { text-align: right; }
+.invoice-doc .badge {
+    color: #fff; font-size: 11px; font-weight: bold;
+    padding: 3px 10px; border-radius: 20px; display: inline-block; margin-bottom: 6px;
+    text-transform: uppercase;
+}
+.invoice-doc h2 { margin: 0; font-size: 20px; letter-spacing: .5px; }
+.invoice-doc p { margin: 2px 0 0 0; font-size: 12px; color: var(--muted); }
+
+.invoice-meta { display: flex; gap: 24px; margin-top: 22px; }
+.invoice-meta .box { flex: 1; }
+.invoice-meta .box h4 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); margin: 0 0 6px 0; border-bottom: 1px solid var(--borde); padding-bottom: 4px;
+}
+.invoice-meta .box p { margin: 2px 0; font-size: 13px; }
+.invoice-meta .box .label { color: var(--muted); font-size: 11.5px; }
+
+.invoice .falla-box {
+    margin-top: 20px; background: #f9fafb; border: 1px solid var(--borde);
+    border-radius: 8px; padding: 14px 16px;
+}
+.invoice .falla-box h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 6px 0; }
+.invoice .falla-box p { margin: 0 0 8px 0; font-size: 13px; }
+.invoice .falla-box p:last-child { margin-bottom: 0; }
+
+.invoice table.items { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
+.invoice table.items thead td {
+    background: #f3f4f6; font-weight: bold; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .4px; color: var(--muted); padding: 8px 10px;
+}
+.invoice table.items tbody td { padding: 10px; border-bottom: 1px solid #eee; }
+.invoice table.items .r { text-align: right; }
+.invoice .item-name { font-weight: 600; }
+.invoice .item-code { color: var(--muted); font-size: 11px; }
+
+.invoice-totales { display: flex; justify-content: flex-end; margin-top: 14px; }
+.invoice-totales table { width: 280px; font-size: 13px; }
+.invoice-totales td { padding: 4px 0; }
+.invoice-totales .lbl { color: var(--muted); }
+.invoice-totales .r { text-align: right; }
+.invoice-totales .total-final td { border-top: 2px solid var(--primario); padding-top: 8px; font-weight: bold; font-size: 17px; }
+
+.invoice-firmas { display: flex; justify-content: space-between; gap: 40px; margin-top: 50px; }
+.invoice-firmas .firma { flex: 1; text-align: center; }
+.invoice-firmas .linea { border-top: 1px solid var(--texto); margin-bottom: 6px; }
+.invoice-firmas .firma p { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+.invoice-footer {
+    margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--borde);
+    display: flex; justify-content: space-between; gap: 30px;
+    font-size: 10.5px; color: var(--muted); line-height: 1.6;
+}
+.invoice-footer .legal { max-width: 420px; }
+.invoice-footer .thanks { font-weight: 600; color: var(--primario); font-size: 14px; display: flex; align-items: center; white-space: nowrap; }
+.invoice-qr { text-align: center; }
+.invoice-qr img { width: 90px; height: 90px; }
+.invoice-qr p { font-size: 9.5px; color: var(--muted); margin: 4px 0 0 0; }
+
+/* ============================================================
+   Legibilidad en impresión
+   ------------------------------------------------------------
+   Ajuste puramente de estilos de impresión (no toca lógica de
+   facturación ni el diseño en pantalla): varios textos usaban
+   grises claros (--muted #6b7280, #444/#555/#666/#777) que en
+   muchas impresoras salen casi ilegibles. Todo dentro de
+   `@media print` para que la vista previa en pantalla no cambie,
+   solo lo que sale impreso. No se tocan los textos que van sobre
+   fondo de color (badges, encabezados), esos siguen en blanco
+   para que no queden invisibles sobre su propio fondo.
+   ============================================================ */
+@media print {
+    html, body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        color-adjust: exact;
+    }
+
+    /* Cuerpo del comprobante: negro puro y tamaño mínimo legible */
+    .invoice, .invoice p, .invoice td, .invoice th, .invoice li,
+    .ticket, .ticket p, .ticket td, .ticket th, .ticket li {
+        color: #000000 !important;
+    }
+    .invoice, .invoice table, .invoice-meta .box p, .invoice .falla-box p,
+    .invoice table.items, .invoice-totales table, .invoice-firmas .firma p {
+        font-size: 12px !important;
+    }
+
+    /* Textos que antes iban en gris claro (etiquetas, notas, pie de página) */
+    .ticket .sub, .ticket .campo .lbl, .ticket .item-code, .ticket .totales .lbl,
+    .ticket .aviso, .ticket .legal, .ticket .firma-box,
+    .invoice-brand p, .invoice-doc p, .invoice-meta .box h4, .invoice-meta .box .label,
+    .invoice .falla-box h4, .invoice table.items thead, .invoice .item-code,
+    .invoice-totales .lbl, .invoice-firmas .firma p, .invoice-footer .legal,
+    .invoice-qr p {
+        color: #000000 !important;
+        opacity: 1 !important;
+    }
+
+    /* Títulos en negrilla para reforzar jerarquía visual sin gris */
+    .invoice-brand h1, .invoice-doc h2, .invoice-meta .box h4,
+    .invoice .falla-box h4, .doc-title, .ticket h1 {
+        color: #000000 !important;
+        font-weight: bold !important;
+        opacity: 1 !important;
+    }
+}
+
+/* Estados de orden de servicio (colores por fase del workflow) */
+.estado-recibido { background: #6b7280; }
+.estado-diagnostico { background: #2563eb; }
+.estado-esperando_repuestos { background: #d97706; }
+.estado-en_reparacion { background: var(--warn); }
+.estado-reparado { background: #16a34a; }
+.estado-entregado { background: #15803d; }
+
+@media print {
+    body { background: #fff; padding: 0; }
+    .toolbar-no-print { display: none; }
+    .ticket, .invoice { box-shadow: none; }
+    /* Ancho físico real en papel térmico (antes solo se ajustaba en
+       pantalla con px); necesario para que el ticket aproveche todo
+       el ancho de 80 mm / 58 mm al imprimir. No afecta a la factura
+       carta, que ya tiene su propio @page en la plantilla. */
+    .ticket { width: 80mm !important; }
+    .ticket.tamano-58mm { width: 58mm !important; }
+}
+
+/* ============================================================
+   Rediseño visual de la factura tamaño carta (templates/sales/
+   sale_print.html) — solo estética, sin tocar la lógica de
+   facturación. Reglas nuevas + algunos ajustes sobre selectores
+   existentes (los de abajo, al ir después, ganan la cascada sin
+   que haya que tocar ni borrar nada de arriba). No afecta al
+   ticket térmico ni a order_print.html (reparaciones), que no usan
+   estas clases nuevas.
+   ============================================================ */
+
+/* Barra superior en degradé (antes: línea sólida de 3px) */
+.invoice-header {
+    border-bottom: none;
+    padding-bottom: 20px;
+    margin-bottom: 4px;
+    position: relative;
+}
+.invoice {
+    border-top: 5px solid var(--primario);
+    border-image: linear-gradient(90deg, var(--primario), var(--secundario)) 1;
+}
+
+.invoice-doc-titulo { color: var(--primario); }
+
+/* DIAN: franja de autorización de numeración (solo aparece si hay
+   resolución DIAN configurada en Configuración de Empresa). */
+.invoice-auth-bar {
+    margin-top: 16px;
+    padding: 7px 14px;
+    background: #f3f4f6;
+    border: 1px solid var(--borde);
+    border-radius: 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+    text-align: center;
+}
+
+/* DIAN: CUFE del documento electrónico autorizado. */
+.invoice-cufe {
+    font-family: 'Courier New', monospace;
+    font-size: 9.5px;
+    word-break: break-all;
+    margin-bottom: 6px !important;
+}
+
+/* Tabla de ítems: encabezado con tinte de marca + filas alternas,
+   más fácil de leer que la grilla plana anterior. */
+.invoice table.items thead td {
+    background: #f3f4f6; /* respaldo si el navegador no soporta color-mix() */
+    background: color-mix(in srgb, var(--primario) 10%, #f3f4f6);
+    border-bottom: 2px solid var(--primario);
+}
+.invoice table.items tbody tr:nth-child(even) td { background: #fafafa; }
+.invoice table.items tbody tr:last-child td { border-bottom: none; }
+
+/* Totales: tarjeta propia con el total final resaltado en color de
+   marca (antes: solo un borde superior). */
+.invoice-totales table {
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    overflow: hidden;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.invoice-totales td { padding: 6px 12px; }
+.invoice-totales .total-final td {
+    border-top: 1px solid var(--borde);
+    background: var(--primario);
+    color: #fff !important;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+.invoice-totales .total-final .lbl { color: #fff; }
+
+@media print {
+    .invoice { border-top-color: var(--primario) !important; }
+    .invoice-auth-bar { color: #000000 !important; border-color: #999 !important; }
+    .invoice-totales .total-final td, .invoice-totales .total-final .lbl { color: #ffffff !important; }
+}
+
+/* ============================================================
+   Rediseño visual "banner corporativo" de la factura carta y el
+   ticket térmico de VENTAS (templates/sales/sale_print.html),
+   inspirado en la referencia entregada por el cliente.
+
+   Todo lo de aquí en adelante está scopeado con los modificadores
+   `.invoice-factura` / `.ticket-factura`, que solo pone
+   sales/sale_print.html. Esto es intencional: el comprobante de
+   servicio técnico (templates/repairs/order_print.html) reutiliza
+   `.invoice` / `.ticket` "a secas" y sigue viéndose exactamente
+   igual que antes — no se le agregó ninguna de estas dos clases,
+   así que ninguna regla de aquí abajo lo alcanza.
+   ============================================================ */
+
+:root {
+    --marca-oscura: #111827; /* respaldo si el navegador no soporta color-mix() */
+    --marca-oscura: color-mix(in srgb, var(--primario) 78%, #05070f);
+    --marca-clara-acento: color-mix(in srgb, var(--secundario) 55%, #ffffff);
+    /* Línea de grilla marcada (negro casi puro) para que la factura se
+       vea como un formulario impreso -- igual que en la referencia --
+       en vez de los bordes gris claro (--borde) que usa el resto del ERP. */
+    --grilla: #1f2937;
+}
+
+/* ---------- FACTURA CARTA ---------- */
+
+/* El borde/gradiente superior del diseño anterior queda reemplazado
+   por el banner de marca de abajo. */
+.invoice.invoice-factura {
+    border-top: none;
+    border-image: none;
+    padding-top: 0;
+}
+
+/* Banner "a sangre" (ocupa todo el ancho de la hoja, sin el padding
+   del contenedor) con el logo/nombre de la empresa a la izquierda y
+   el tipo de documento a la derecha — igual que la referencia. */
+.invoice-factura .invoice-band {
+    background: var(--marca-oscura);
+    margin: 0 -46px 24px -46px;
+    padding: 26px 46px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+.invoice-factura .invoice-band-brand { display: flex; gap: 14px; align-items: center; }
+/* Placa de logo plana (sin degradado ni esquinas muy redondeadas): un
+   cuadro blanco sólido con las iniciales en el color de marca, más
+   parecido a la placa/isotipo de la referencia que a un ícono de app. */
+.invoice-factura .invoice-logo-img { background: #fff; padding: 4px; border-radius: 4px; }
+.invoice-factura .invoice-logo {
+    background: #fff; color: var(--marca-oscura); border-radius: 4px;
+}
+.invoice-factura .invoice-band-empresa h1 {
+    color: #fff; font-size: 21px; margin: 0; letter-spacing: .3px;
+}
+.invoice-factura .invoice-band-empresa p { color: rgba(255, 255, 255, .8); margin: 2px 0 0 0; font-size: 11.5px; }
+.invoice-factura .invoice-band-doc { text-align: right; }
+.invoice-factura .invoice-band-doc h2 {
+    color: var(--marca-clara-acento); margin: 0 0 8px 0; font-size: 30px;
+    font-weight: 800; letter-spacing: .5px; text-transform: uppercase; line-height: 1.15;
+}
+/* Etiqueta de estado plana (sin "pill" traslúcido): un simple texto en
+   mayúsculas con un filete inferior, look más de documento que de UI. */
+.invoice-factura .invoice-band-doc .badge {
+    background: none; border: none; border-radius: 0;
+    color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: 1px;
+    display: inline-block; text-transform: uppercase;
+    border-bottom: 2px solid rgba(255, 255, 255, .55); padding-bottom: 2px;
+}
+
+/* Colores del badge de estado de la venta (pendiente/completada/anulada
+   — igual de espíritu que los estado-* que ya existían para reparaciones,
+   sin chocar con esos nombres). */
+.estado-pendiente { background: #d97706; }
+.estado-completada { background: #16a34a; }
+.estado-anulada { background: #dc2626; }
+
+.invoice-factura .invoice-auth-bar { margin-top: 0; margin-bottom: 18px; }
+
+/* Cuadro de datos (número, fecha, cliente, domicilio, ciudad, pago...):
+   grilla de formulario con bordes marcados y etiquetas en negro sobre
+   blanco (sin relleno gris ni mayúsculas diminutas), igual que la
+   referencia -- la etiqueta se distingue solo por el negrita, no por
+   una caja de color aparte. */
+.invoice-factura table.factura-datos {
+    width: 100%; border-collapse: collapse; margin-bottom: 20px;
+    border: 1.5px solid var(--grilla); font-size: 13px; border-radius: 0;
+}
+.invoice-factura table.factura-datos td {
+    border: 1px solid var(--grilla); padding: 9px 14px; vertical-align: top;
+}
+.invoice-factura table.factura-datos .fd-label {
+    width: 130px; background: #fff; font-weight: 700;
+    font-size: 12.5px; color: #111827; white-space: nowrap;
+}
+.invoice-factura table.factura-datos .fd-value { font-weight: 500; }
+.invoice-factura table.factura-datos .fd-sub {
+    display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted);
+}
+
+/* Tabla de ítems con grilla completa y marcada (antes línea gris clara)
+   y encabezado en el color de marca -- filas lisas, sin cebra, como en
+   la referencia. */
+.invoice-factura table.items { border: 1.5px solid var(--grilla); border-collapse: collapse; }
+.invoice-factura table.items thead td {
+    background: var(--marca-oscura); color: #fff; border: 1px solid var(--marca-oscura);
+    font-size: 11.5px; letter-spacing: .5px;
+}
+.invoice-factura table.items tbody td { border: 1px solid var(--grilla); }
+/* Anula el cebreado (fondo gris en filas pares) del rediseño anterior:
+   la referencia usa filas lisas, todo el contraste lo da la grilla. */
+.invoice-factura table.items tbody tr:nth-child(even) td { background: #fff; }
+
+/* Totales: columna de etiqueta siempre oscura (Subtotal/Impuesto/Total)
+   con grilla marcada alrededor de todo el bloque, igual que en la
+   referencia (en vez de una sola línea inferior suelta). */
+.invoice-factura .invoice-totales table {
+    border: 1.5px solid var(--grilla); border-collapse: collapse;
+}
+.invoice-factura .invoice-totales td { border: 1px solid var(--grilla); padding: 7px 14px; }
+.invoice-factura .invoice-totales .lbl {
+    background: var(--marca-oscura); color: #fff !important; font-weight: 700;
+    text-transform: uppercase; font-size: 10.5px; letter-spacing: .4px;
+    border-color: var(--marca-oscura);
+}
+/* La columna de VALOR del total va en blanco (igual que las demás
+   filas) -- solo la columna de ETIQUETA queda oscura -- así que se
+   anula aquí el relleno de color sólido que el rediseño anterior le
+   daba a toda la fila del total. */
+.invoice-factura .invoice-totales .total-final td {
+    background: #fff; color: #111827 !important; font-weight: 700; font-size: 14px;
+}
+.invoice-factura .invoice-totales .total-final .lbl {
+    background: var(--marca-oscura); color: #fff !important; font-size: 13px;
+}
+
+/* Zona legal / QR / agradecimiento (antes "invoice-footer"; se separó
+   del nuevo pie de contacto de marca, que va después). */
+.invoice-factura .invoice-legalzone {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 30px;
+    margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--borde);
+    font-size: 10.5px; color: var(--muted); line-height: 1.6;
+}
+.invoice-factura .invoice-legalzone .legal { max-width: 420px; }
+.invoice-factura .invoice-legalzone .legal-titulo {
+    margin: 0 0 4px 0; font-weight: 700; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .5px; color: #111827;
+}
+.invoice-factura .invoice-legalzone .thanks {
+    font-weight: 700; color: var(--primario); font-size: 14px; white-space: nowrap;
+}
+
+/* Pie de contacto "a sangre", igual de ancho que el banner superior,
+   con los datos reales de la empresa en columnas (Dirección/Teléfono/
+   Sitio web o Correo). */
+.invoice-factura .invoice-contact-bar {
+    background: var(--marca-oscura);
+    margin: 24px -46px -40px -46px;
+    padding: 16px 46px;
+    display: flex; justify-content: space-around; gap: 20px; flex-wrap: wrap;
+}
+.invoice-factura .invoice-contact-bar > div { text-align: center; }
+.invoice-factura .invoice-contact-bar .cb-label {
+    display: block; color: var(--marca-clara-acento); font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .6px; margin-bottom: 3px;
+}
+.invoice-factura .invoice-contact-bar .cb-value { color: #fff; font-size: 12px; }
+
+@media print {
+    .invoice-factura .invoice-band, .invoice-factura .invoice-contact-bar {
+        background: var(--marca-oscura) !important;
+    }
+    .invoice-factura .invoice-band-empresa h1, .invoice-factura .invoice-band-empresa p,
+    .invoice-factura .invoice-band-doc h2, .invoice-factura .invoice-band-doc .badge,
+    .invoice-factura .invoice-contact-bar .cb-value, .invoice-factura .invoice-contact-bar .cb-label,
+    .invoice-factura table.items thead td, .invoice-factura .invoice-totales .lbl {
+        color: #ffffff !important; opacity: 1 !important;
+    }
+    .invoice-factura table.factura-datos .fd-label { color: #000000 !important; }
+}
+
+/* ---------- TICKET TÉRMICO 80mm / 58mm ---------- */
+
+/* Bloque de encabezado compacto y discreto: en pantalla usa el color
+   de marca (igual que el resto del documento), bien chico -- ya no es
+   una banda negra pesada. Solo al imprimir se fuerza negro sólido,
+   porque una térmica es monocroma y un color de marca claro puede
+   salir lavado/gris; en pantalla eso no aplica. */
+.ticket.ticket-factura { padding: 0 0 16px 0; }
+.ticket-factura .t-band {
+    background: var(--marca-oscura); color: #fff;
+    padding: 8px 14px 7px 14px; margin-bottom: 10px;
+}
+.ticket-factura .t-band .t-logo-img, .ticket-factura .t-band .t-logo {
+    max-width: 30px; max-height: 30px; width: 30px; height: 30px;
+    margin: 0 auto 4px auto; font-size: 12px; border-radius: 4px;
+}
+.ticket-factura .t-band h1 { color: #fff; font-size: 12px; margin: 0 0 1px 0; }
+.ticket-factura .t-band .sub { color: rgba(255, 255, 255, .8); font-size: 9.5px; margin: 0; }
+.ticket-factura .t-band .t-logo-img { background: #fff; padding: 2px; }
+.ticket-factura .t-body { padding: 0 16px; }
+.ticket-factura .doc-title {
+    border-top: 1px solid #000; border-bottom: 1px solid #000;
+    padding: 4px 0; margin: 4px 0 6px 0; letter-spacing: .5px;
+}
+.ticket-factura hr { border-top: 1px solid #000; }
+.ticket-factura table.totales .total-final td {
+    border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 5px 0;
+}
+.ticket-factura .legal-titulo {
+    margin: 0 0 2px 0; font-weight: 700; font-size: 10px;
+    text-transform: uppercase; letter-spacing: .5px; color: #111;
+}
+/* Bloque para solicitar factura electrónica: código de barras + texto
+   de apoyo, separado con línea punteada como el resto de secciones
+   del ticket. */
+.ticket-factura .solicitud-fe {
+    text-align: center; margin-top: 10px; padding-top: 8px;
+    border-top: 1px dashed #999;
+}
+.ticket-factura .solicitud-fe .barcode-box {
+    max-width: 100%; height: auto; display: block; margin: 0 auto;
+}
+.ticket-factura .solicitud-fe p {
+    font-size: 9.5px; color: #333; margin: 4px 0 0 0; line-height: 1.4;
+}
+.ticket-factura .contacto {
+    text-align: center; font-size: 10px; margin-top: 8px; padding-top: 6px;
+    border-top: 1px dashed #999; color: #333; line-height: 1.5;
+}
+
+@media print {
+    /* Solo al imprimir: negro sólido en vez del color de marca, por
+       fiabilidad en impresoras térmicas monocromas (ver nota arriba). */
+    .ticket-factura .t-band { background: #000 !important; }
+    .ticket-factura .t-band h1, .ticket-factura .t-band .sub { color: #ffffff !important; opacity: 1 !important; }
+}

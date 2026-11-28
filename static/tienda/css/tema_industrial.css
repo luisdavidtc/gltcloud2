@@ -1,0 +1,88 @@
+/* Tema: Industrial y mayorista — técnico, búsqueda protagonista, filtros laterales. */
+.tema-industrial{background:#e9ecef}
+.tema-industrial h1,.tema-industrial h2,.tema-industrial h3,.tema-industrial .tv-logo__nombre{font-weight:700;letter-spacing:-.01em}
+.tema-industrial .tv-topbar{background:#0f151a;color:#c9d1d8;font-size:.8rem}
+.tema-industrial .tv-topbar__fila{display:flex;justify-content:space-between;gap:1rem;padding-top:.35rem;padding-bottom:.35rem}
+.tema-industrial .tv-topbar__enlaces{display:flex;gap:1.1rem;white-space:nowrap}
+.tema-industrial .tv-topbar a{text-decoration:none}.tema-industrial .tv-topbar a:hover{text-decoration:underline}
+.tema-industrial .tv-head{background:var(--t-secundario);color:var(--t-sobre-secundario);border-bottom:5px solid var(--t-primario);padding:1rem 0}
+.tema-industrial .tv-head__fila{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
+.tema-industrial .tv-logo{color:var(--t-sobre-secundario)}
+.tema-industrial .tv-head__buscador{flex:1 1 360px;order:2}
+.tema-industrial .tv-carrito{order:3;color:var(--t-sobre-secundario)}
+.tema-industrial .tv-head .tv-buscador,.tema-industrial .tv-busqueda-hero .tv-buscador{border-radius:2px;border:2px solid var(--t-primario)}
+.tema-industrial .tv-head .tv-buscador__input{padding:.8rem 1rem}
+.tema-industrial :is(.tv-head,.tv-topbar,.tv-busqueda-hero,.tv-footer) :focus-visible{outline-color:#fff;box-shadow:none}
+@media(max-width:991.98px){.tema-industrial .tv-head__buscador{flex-basis:100%;order:5}.tema-industrial .tv-carrito{margin-left:auto}.tema-industrial .tv-topbar__fila>span:first-child{display:none}}
+.tema-industrial .tv-busqueda-hero{background:linear-gradient(var(--t-secundario),var(--t-secundario));color:var(--t-sobre-secundario);padding:2.2rem 0 2rem;position:relative}
+.tema-industrial .tv-busqueda-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:repeating-linear-gradient(135deg,var(--t-primario) 0 14px,transparent 14px 28px)}
+.tema-industrial .tv-busqueda-hero h1{font-size:clamp(1.5rem,3.4vw,2.3rem);margin:0 0 1rem;max-width:36rem}
+.tema-industrial .tv-busqueda-hero .tv-buscador{max-width:760px}
+.tema-industrial .tv-busqueda-hero .tv-buscador__input{padding:1rem 1.1rem;font-size:1.1rem}
+.tema-industrial .tv-busqueda-hero .tv-buscador__cat{font-size:1rem}
+.tema-industrial .tv-chips{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:1rem 0 0}
+.tema-industrial .tv-chips a{display:inline-flex;gap:.45rem;align-items:center;padding:.3rem .7rem;border:1px solid rgba(255,255,255,.35);border-radius:2px;text-decoration:none;font-size:.85rem}
+.tema-industrial .tv-chips a:hover{background:var(--t-primario);color:var(--t-sobre-primario);border-color:var(--t-primario)}
+.tema-industrial .tv-chips span{opacity:.7;font-size:.78rem}
+.tema-industrial .tv-inicio .container>.tv-portada{display:grid;gap:1rem;margin-top:1.6rem}
+@media(min-width:992px){.tema-industrial .tv-portada{grid-template-columns:2fr 1fr}.tema-industrial .tv-portada:not(:has(.tv-portada__laterales)){grid-template-columns:1fr}}
+.tema-industrial .tv-portada__laterales{display:grid;gap:1rem}
+.tema-industrial .tv-portada__principal{min-width:0}
+.tema-industrial :is(.tv-principal,.tv-lateral,.tv-hero-defecto,.tv-card){border-radius:2px}
+.tema-industrial .tv-principal .tv-banner__img{aspect-ratio:16/6}
+.tema-industrial .tv-hero-defecto{min-height:200px}
+.tema-industrial .tv-bloque__titulo{font-size:1.25rem;border-bottom:3px solid var(--t-primario);display:inline-block;padding-bottom:.2rem}
+.tema-industrial .tv-cats__lista{display:grid;grid-template-columns:repeat(2,1fr);gap:.7rem}
+@media(min-width:768px){.tema-industrial .tv-cats__lista{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1200px){.tema-industrial .tv-cats__lista{grid-template-columns:repeat(6,1fr)}}
+.tema-industrial .tv-cats--cuadro .tv-cat{width:auto;background:#fff;border:1px solid #c3cad1;border-left:5px solid var(--t-primario);padding:.8rem;align-items:flex-start;text-align:left;border-radius:2px;gap:.15rem;min-height:92px;justify-content:center}
+.tema-industrial .tv-cats--cuadro .tv-cat__img{display:none}
+.tema-industrial .tv-cats--cuadro .tv-cat:hover{background:#f8f9fa;border-color:var(--t-secundario);border-left-color:var(--t-primario)}
+.tema-industrial .tv-cat__nombre{font-size:.95rem}
+.tema-industrial .tv-card{border:1px solid #c3cad1}
+.tema-industrial .tv-card__precio{font-size:1.25rem}
+.tema-industrial .btn-tienda{border-radius:2px;color:var(--t-sobre-primario)}
+.tema-industrial .tv-catalogo-industrial{display:grid;gap:1.5rem}
+@media(min-width:992px){.tema-industrial .tv-catalogo-industrial{grid-template-columns:250px minmax(0,1fr)}}
+@media(max-width:991.98px){.tema-industrial .tv-filtros{display:none}}
+.tema-industrial .tv-filtros{background:#fff;border:1px solid #c3cad1;border-top:4px solid var(--t-primario);padding:1rem;align-self:start;position:sticky;top:1rem}
+.tema-industrial .tv-filtros__t{font-size:1rem;margin:0 0 .6rem}
+.tema-industrial .tv-filtros__lista{list-style:none;margin:0;padding:0}
+.tema-industrial .tv-filtros__lista a{display:flex;justify-content:space-between;gap:.5rem;padding:.45rem .5rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.tema-industrial .tv-filtros__lista a:hover{background:#f1f3f5}
+.tema-industrial .tv-filtros__lista a.is-activa{border-left-color:var(--t-primario);background:#f1f3f5;font-weight:700}
+.tema-industrial .tv-filtros__lista span{color:#5d6670;font-size:.8rem}
+.tema-industrial .tv-grid--lista{grid-template-columns:1fr;gap:.6rem}
+.tema-industrial .tv-grid--lista .tv-card{flex-direction:row;align-items:stretch}
+.tema-industrial .tv-grid--lista .tv-card__img{width:112px;flex:none}
+.tema-industrial .tv-grid--lista .tv-card__cuerpo{display:grid;grid-template-columns:1fr auto;grid-template-areas:"marca precio" "titulo precio" "disp accion";gap:.1rem 1rem;align-items:center}
+.tema-industrial .tv-grid--lista .tv-card__marca{grid-area:marca}.tema-industrial .tv-grid--lista .tv-card__titulo{grid-area:titulo}
+.tema-industrial .tv-grid--lista .tv-card__disp{grid-area:disp}.tema-industrial .tv-grid--lista .tv-card__precio{grid-area:precio;padding:0;text-align:right}
+.tema-industrial .tv-grid--lista .tv-card__accion{grid-area:accion;margin:0;min-width:160px}
+@media(max-width:575.98px){.tema-industrial .tv-grid--lista .tv-card__img{width:84px}.tema-industrial .tv-grid--lista .tv-card__cuerpo{grid-template-columns:1fr;grid-template-areas:"marca" "titulo" "precio" "disp" "accion"}.tema-industrial .tv-grid--lista .tv-card__precio{text-align:left}}
+.tema-industrial .tv-footer{background:var(--t-secundario);color:var(--t-sobre-secundario);border-top:5px solid var(--t-primario)}
+.tema-industrial .tv-footer__cols{padding-bottom:1.2rem;border-bottom:1px solid rgba(255,255,255,.18)}
+/* En la portada el buscador del héroe es el protagonista: se evita duplicarlo en el encabezado. */
+.tema-industrial:has(.tv-busqueda-hero) .tv-head__buscador{display:none}
+.tema-industrial:has(.tv-busqueda-hero) .tv-carrito{margin-left:auto}
+
+/* v2 */
+.tema-industrial .tv-hero-defecto{min-height:300px}
+.tema-industrial .tv-beneficios__lista{border-radius:2px;border-left:5px solid var(--t-primario)}
+.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(2,1fr)}
+@media(min-width:768px){.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1200px){.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(4,1fr)}}
+.tema-industrial .tv-cats--cuadro .tv-cat{display:grid;grid-template-columns:60px 1fr;grid-template-areas:"img nombre" "img total";column-gap:.9rem;align-items:center;min-height:84px;padding:.7rem}
+.tema-industrial .tv-cats--cuadro .tv-cat__img{display:grid;grid-area:img;width:60px;height:60px;border-radius:2px}
+.tema-industrial .tv-cats--cuadro .tv-cat__nombre{grid-area:nombre;align-self:end}
+.tema-industrial .tv-cats--cuadro .tv-cat__total{grid-area:total;align-self:start}
+.tema-industrial .tv-cta{border-radius:2px;border-left:6px solid var(--t-primario)}
+.tema-industrial .tv-ficha__galeria,.tema-industrial .tv-lineas,.tema-industrial .tv-resumen{border-radius:2px;border-color:#c3cad1}
+.tema-industrial :is(.btn-lg,.btn-contorno,.tv-qty){border-radius:2px}
+.tema-industrial .tv-toolbar{border-color:#c3cad1}
+.tema-industrial .tv-ficha__titulo{letter-spacing:-.01em}
+.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:minmax(0,1fr)}
+@media(min-width:576px){.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:768px){.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1200px){.tema-industrial .tv-cats--cuadro .tv-cats__lista{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tema-industrial .tv-cats--cuadro .tv-cat{min-width:0}

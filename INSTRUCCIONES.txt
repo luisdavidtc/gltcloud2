@@ -1,0 +1,26 @@
+FASE 3 — Mensajes claros de saldo insuficiente
+==============================================
+
+Requisitos: Fase 1 y 2 de Bancos instaladas (recomendado).
+
+Archivos a reemplazar:
+
+1) company/tesoreria.py
+2) ingresos_egresos/services.py
+3) nomina/services.py
+4) purchases/services.py
+
+Qué cambia:
+
+- Mensaje unificado con: cuenta, disponible, necesario, faltante y 3 opciones
+  (ingreso, traslado en Contabilidad → Bancos, otra cuenta).
+
+- Gastos / egresos en efectivo: mismo estilo de mensaje.
+
+- Nómina: antepone "No se pudo pagar la nómina de [empleado]…"
+
+- Compras: antepone "No se pudo pagar la compra [número]…"
+
+No requiere migrate.
+
+Prueba: intenta pagar un gasto o liquidación con una cuenta en $0 y verás el mensaje nuevo.

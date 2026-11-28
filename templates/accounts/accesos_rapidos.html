@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Accesos rápidos - GLT Cloud{% endblock %}
+{% block page_title %}Accesos rápidos{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <form method="post" class="card" id="formAccesosRapidos">
+            {% csrf_token %}
+            <input type="hidden" name="volver" value="{{ volver }}">
+            <div class="card-body">
+                <label class="form-label fw-semibold" for="moduloAcceso">Módulo</label>
+                <div class="input-group mb-3">
+                    <select id="moduloAcceso" class="form-select">
+                        <option value="">Selecciona un módulo</option>
+                        {% for acceso in opciones %}
+                        <option value="{{ acceso.codigo }}" data-icono="{{ acceso.icono }}">{{ acceso.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="button" id="agregarAcceso" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar
+                    </button>
+                </div>
+                <p id="accesosVacios" class="text-muted"{% if seleccionados %} hidden{% endif %}>Todavía no tienes accesos rápidos.</p>
+                <ul id="listaAccesos" class="list-group mb-3" aria-label="Orden de los accesos rápidos">
+                    {% for acceso in seleccionados %}
+                    {% include 'accounts/_fila_acceso_rapido.html' %}
+                    {% endfor %}
+                </ul>
+                <template id="plantillaAcceso">{% include 'accounts/_fila_acceso_rapido.html' with acceso=None %}</template>
+                <button class="btn btn-primary" type="submit">Guardar cambios</button>
+                <a class="btn btn-outline-secondary" href="{{ volver }}">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/accesos_rapidos.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-person{% if es_nuevo %}-plus{% endif %} me-1"></i> {{ titulo }}</h5>
+    <a href="{% if empleado %}{% url 'nomina:empleado_detail' empleado.pk %}{% else %}{% url 'nomina:empleado_list' %}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post">{% csrf_token %}
+<div class="erp-card p-3 p-md-4 mb-3">
+    <h6 class="mb-3">Datos personales</h6>
+    <div class="row g-3">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Tipo doc. *</label>
+            <select name="tipo_documento" class="form-select" required>
+                {% for val, label in tipos_documento %}
+                <option value="{{ val }}" {% if datos.tipo_documento == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Documento *</label>
+            <input type="text" name="documento" class="form-control" value="{{ datos.documento }}" required maxlength="30">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Nombres *</label>
+            <input type="text" name="nombres" class="form-control" value="{{ datos.nombres }}" required maxlength="120">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Apellidos *</label>
+            <input type="text" name="apellidos" class="form-control" value="{{ datos.apellidos }}" required maxlength="120">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Correo</label>
+            <input type="email" name="email" class="form-control" value="{{ datos.email }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+            <input type="text" name="telefono" class="form-control" value="{{ datos.telefono }}" maxlength="30">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha nacimiento</label>
+            <input type="date" name="fecha_nacimiento" class="form-control" value="{{ datos.fecha_nacimiento }}">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Dirección</label>
+            <input type="text" name="direccion" class="form-control" value="{{ datos.direccion }}" maxlength="255">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Ciudad</label>
+            <input type="text" name="ciudad" class="form-control" value="{{ datos.ciudad }}" maxlength="100">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Estado</label>
+            <select name="estado" class="form-select">
+                {% for val, label in estados %}
+                <option value="{{ val }}" {% if datos.estado == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3">
+    <h6 class="mb-3">Datos laborales</h6>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Cargo</label>
+            <input type="text" name="cargo" class="form-control" value="{{ datos.cargo }}" maxlength="120">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Centro de costo</label>
+            <input type="text" name="centro_costo" class="form-control" value="{{ datos.centro_costo }}" maxlength="80">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha ingreso</label>
+            <input type="date" name="fecha_ingreso" class="form-control" value="{{ datos.fecha_ingreso }}">
+        </div>
+        {% if not es_nuevo %}
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha retiro</label>
+            <input type="date" name="fecha_retiro" class="form-control" value="{{ datos.fecha_retiro }}">
+        </div>
+        {% endif %}
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Banco</label>
+            <input type="text" name="banco" class="form-control" value="{{ datos.banco }}" maxlength="80">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Cuenta bancaria</label>
+            <input type="text" name="cuenta_bancaria" class="form-control" value="{{ datos.cuenta_bancaria }}" maxlength="40">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Tipo de cuenta</label>
+            <select name="tipo_cuenta" class="form-select">
+                <option value="">—</option>
+                <option value="ahorros" {% if datos.tipo_cuenta == 'ahorros' %}selected{% endif %}>Ahorros</option>
+                <option value="corriente" {% if datos.tipo_cuenta == 'corriente' %}selected{% endif %}>Corriente</option>
+            </select>
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold mb-1">Observaciones</label>
+            <textarea name="observaciones" class="form-control" rows="2">{{ datos.observaciones }}</textarea>
+        </div>
+    </div>
+</div>
+
+{% if es_nuevo %}
+<div class="erp-card p-3 p-md-4 mb-3">
+    <h6 class="mb-3">Contrato inicial <span class="text-muted fw-normal">(opcional)</span></h6>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Tipo de contrato</label>
+            <select name="tipo" class="form-select">
+                {% for val, label in tipos_contrato %}
+                <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Salario base</label>
+            <input type="number" name="salario_base" class="form-control" min="0" step="0.01" value="{{ datos.salario_base }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Auxilio transporte</label>
+            <input type="number" name="auxilio_transporte" class="form-control" min="0" step="0.01" value="{{ datos.auxilio_transporte|default:'0' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha inicio contrato</label>
+            <input type="date" name="fecha_inicio" class="form-control" value="{{ datos.fecha_inicio }}">
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="text-end">
+    <button type="submit" class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Guardar</button>
+</div>
+</form>
+{% endblock %}

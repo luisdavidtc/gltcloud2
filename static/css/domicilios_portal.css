@@ -1,0 +1,49 @@
+/* Estilos locales para los componentes Bootstrap usados en el portal. */
+body { margin: 0; color: #172c35; background: #f3f6f7; font-family: system-ui, sans-serif; line-height: 1.5; }
+.portal-domicilio, .portal-domicilio * { box-sizing: border-box; }
+.portal-domicilio { max-width: 46rem; margin: auto; padding: 1rem; overflow-wrap: anywhere; }
+.portal-encabezado { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border-radius: .75rem; color: #fff; background: #0f2f3a; }
+.portal-domicilio .portal-marca { color: white; font-weight: 700; }
+.portal-domicilio .erp-card { background: white; border: 1px solid #cbd5da; border-radius: .75rem; }
+.portal-domicilio p, .portal-domicilio h1, .portal-domicilio h2 { margin: 0 0 .65rem; }
+.portal-domicilio .h5 { font-size: 1.25rem; }
+.portal-domicilio .h6 { font-size: 1rem; }
+.portal-domicilio .small { font-size: .875rem; }
+.portal-domicilio .mb-0 { margin-bottom: 0; }
+.portal-domicilio .mb-2 { margin-bottom: .5rem; }
+.portal-domicilio .mb-3 { margin-bottom: 1rem; }
+.portal-domicilio .mt-3 { margin-top: 1rem; }
+.portal-domicilio .p-3 { padding: 1rem; }
+.portal-domicilio .w-100 { width: 100%; }
+.portal-domicilio .btn, .portal-domicilio .portal-enlace { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: .55rem .8rem; }
+.portal-domicilio .btn { font: inherit; font-weight: 650; border: 1px solid; border-radius: .5rem; text-align: center; text-decoration: none; cursor: pointer; }
+.portal-domicilio .btn-primary { background: #12496a; border-color: #12496a; color: #fff; }
+.portal-domicilio .btn-outline-secondary { background: white; border-color: #54666f; color: #213b48; }
+.portal-domicilio .btn-outline-light { color: #fff; background: transparent; }
+.portal-domicilio .btn-warning { background: #ffe080; border-color: #947324; color: #382a11; }
+.portal-domicilio .btn:disabled { background: #e7edf0; border-color: #85959d; color: #334954; cursor: default; }
+.portal-domicilio :focus-visible { outline: 3px solid #bd5900; outline-offset: 2px; }
+.portal-domicilio [role=switch]::before { content: ''; flex: none; width: 2rem; height: 1.25rem; margin-right: .5rem; border: 1px solid #54666f; border-radius: 1rem; background: radial-gradient(circle at .57rem 50%, #54666f .36rem, transparent .39rem); }
+.portal-domicilio [role=switch][aria-checked=true]::before { background: radial-gradient(circle at 1.34rem 50%, white .36rem, #12496a .39rem); }
+.portal-acciones, .portal-enlaces { display: grid; gap: .75rem; }
+.portal-enlaces { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+.portal-acciones summary::after { content: ''; width: .5rem; height: .5rem; margin-left: .75rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.portal-acciones details[open] summary::after { transform: rotate(225deg); }
+.portal-domicilio .d-flex { display: flex; }
+.portal-domicilio .flex-wrap { flex-wrap: wrap; }
+.portal-domicilio .justify-content-between { justify-content: space-between; }
+.portal-domicilio .align-items-center { align-items: center; }
+.portal-domicilio .gap-2 { gap: .5rem; }
+.portal-acciones details[open] form { padding-top: .75rem; }
+.portal-domicilio label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.portal-domicilio input:not([type=hidden]), .portal-domicilio textarea { display: block; width: 100%; min-height: 48px; padding: .5rem; border: 1px solid #6b7f89; border-radius: .45rem; font: inherit; }
+.portal-domicilio .list-group { padding: 0; margin: 0; list-style: none; }
+.portal-domicilio .list-group-item { border-bottom: 1px solid #cbd5da; padding: .45rem 0; }
+.portal-domicilio .list-group-item:last-child { border: 0; }
+.portal-domicilio .alert { padding: .65rem .8rem; margin-bottom: .75rem; border: 1px solid; border-radius: .5rem; }
+.portal-domicilio .alert-info { background: #e1f1fa; color: #143751; }
+.portal-domicilio .alert-danger { background: #fce8e8; color: #781b1b; }
+.portal-domicilio .alert-warning { background: #fff2ce; color: #503b07; }
+.portal-domicilio .errorlist { margin: 0; padding-left: 1.25rem; }
+.portal-domicilio .portal-aviso:empty { margin: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

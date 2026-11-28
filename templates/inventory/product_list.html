@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}Inventario - GLT Cloud{% endblock %}
+{% block page_title %}Inventario{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-box-seam text-primary"></i> Productos</h5>
+    <div class="d-flex gap-2">
+        {% if request|puede:'inventario.categorias' %}
+        <a href="{% url 'inventory:category_list' %}" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
+        {% endif %}
+        {% if request|puede:'inventario.crear' %}
+        <a href="{% url 'inventory:product_import' %}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> Importar Excel</a>
+        <a href="{% url 'inventory:product_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo producto</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form class="row g-2 align-items-end" method="get">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Buscar</label>
+                <input type="text" name="q" value="{{ busqueda }}" class="form-control" autofocus
+                       placeholder="Nombre, código, marca, modelo... (o escanea un código de barras)">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Categoría</label>
+                <select name="categoria" class="form-select">
+                    <option value="">Todas</option>
+                    {% for cat in categorias %}
+                    <option value="{{ cat.id }}" {% if categoria_id == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="stock_bajo" value="1"
+                           id="stockBajo" {% if solo_stock_bajo %}checked{% endif %}>
+                    <label class="form-check-label" for="stockBajo">Solo stock bajo</label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="archivados" value="1"
+                           id="verArchivados" {% if ver_archivados %}checked{% endif %}>
+                    <label class="form-check-label" for="verArchivados">Ver archivados</label>
+                </div>
+                <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-funnel"></i> Filtrar</button>
+            </div>
+            <details class="col-12"{% if color_variante or talla_variante or solo_variantes or variantes_sin_stock %} open{% endif %}>
+                <summary class="small fw-semibold">Filtros de variantes</summary>
+                <div class="row mt-1 g-2 align-items-end">
+                    <div class="col-sm-3"><label for="filtroColor" class="form-label small">Color</label><input class="form-control form-control-sm" id="filtroColor" name="color" value="{{ color_variante }}"></div>
+                    <div class="col-sm-3"><label for="filtroTalla" class="form-label small">Talla</label><input class="form-control form-control-sm" id="filtroTalla" name="talla" value="{{ talla_variante }}"></div>
+                    <div class="col-sm-6"><label class="me-3"><input type="checkbox" name="variantes" value="1"{% if solo_variantes %} checked{% endif %}> Solo variantes</label>
+                        <label><input type="checkbox" name="variantes_sin_stock" value="1"{% if variantes_sin_stock %} checked{% endif %}> Variantes sin stock</label></div>
+                </div>
+            </details>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Código</th>
+                        <th>Categoría</th>
+                        <th>Marca / Modelo</th>
+                        <th class="text-end">P. Venta</th>
+                        <th class="text-center">Stock</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in productos %}
+                    <tr {% if ver_archivados %}class="table-secondary"{% endif %}>
+                        <td class="fw-semibold">
+                            {% if p.imagen %}
+                            <img src="{{ p.imagen.url }}" alt="" width="32" height="32" class="rounded me-2 object-fit-cover">
+                            {% endif %}
+                            {{ p.nombre }}
+                            {% if p.producto_base_id %}<span class="badge bg-primary-subtle text-primary-emphasis">Variante</span>{% endif %}
+                            {% if ver_archivados %}<span class="badge bg-secondary ms-1">Archivado</span>{% endif %}
+                            {% if not p.es_propio %}<span class="badge bg-light text-muted border ms-1" title="Catálogo compartido">Compartido</span>{% endif %}
+                        </td>
+                        <td>{{ p.codigo }}</td>
+                        <td><span class="badge bg-info text-dark">{{ p.categoria.nombre }}</span></td>
+                        <td>{{ p.marca|default:"—" }} {{ p.modelo }}</td>
+                        <td class="text-end">$ {{ p.precio_venta_real|floatformat:0 }}</td>
+                        <td class="text-center">
+                            {% if not p.inventariable %}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Servicio</span>
+                            {% elif p.stock_bajo_real %}
+                                <span class="badge bg-danger" title="Stock por debajo del mínimo">
+                                    <i class="bi bi-exclamation-triangle"></i> {{ p.stock_real|floatformat:"-3" }} {{ p.unidad_medida }}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success">{{ p.stock_real|floatformat:"-3" }} {{ p.unidad_medida }}</span>
+                            {% endif %}
+                            {% if p.ubicaciones_variante %}
+                            <div class="small text-muted">
+                                {% for ubicacion in p.ubicaciones_variante %}
+                                <div>{{ ubicacion.bodega.nombre }} · {{ ubicacion.stock|floatformat:"-3" }}</div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            {% if p.es_propio and request|puede:'inventario.editar' %}
+                            <a href="{% url 'inventory:product_update' p.pk %}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="bi bi-pencil"></i></a>
+                            {% endif %}
+                            {% if request|puede:'inventario.editar' %}
+                            <form method="post" action="{% url 'inventory:product_toggle_activo' p.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                {% if ver_archivados %}
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="Restaurar producto"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                {% else %}
+                                <button type="submit" class="btn btn-sm btn-outline-warning" title="Archivar producto"><i class="bi bi-archive"></i></button>
+                                {% endif %}
+                            </form>
+                            {% endif %}
+                            {% if p.es_propio and request|puede:'inventario.editar' %}
+                            <a href="{% url 'inventory:product_delete' p.pk %}" class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron productos.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include 'partials/_pagination.html' with page_obj=productos %}
+{% endblock %}

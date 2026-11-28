@@ -1,0 +1,13 @@
+{# Variables opcionales: con_categoria (bool), placeholder, clase #}
+<form method="get" action="{% url 'tienda_publica:catalogo' slug %}" class="tv-buscador {{ clase }}" role="search">
+    {% if con_categoria %}
+    <label class="visually-hidden" for="bq-cat-{{ clase|slugify }}">Categoría</label>
+    <select id="bq-cat-{{ clase|slugify }}" name="categoria" class="tv-buscador__cat">
+        <option value="">Todas</option>
+        {% for c in categorias_menu %}<option value="{{ c.pk }}" {% if categoria_id == c.pk %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <label class="visually-hidden" for="bq-{{ clase|slugify }}">Buscar productos</label>
+    <input id="bq-{{ clase|slugify }}" type="search" name="q" value="{{ q }}" class="tv-buscador__input" placeholder="{{ placeholder|default:'Buscar productos' }}" autocomplete="off">
+    <button type="submit" class="tv-buscador__boton"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar</span></button>
+</form>

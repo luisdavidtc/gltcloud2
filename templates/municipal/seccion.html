@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ seccion.titulo }} - {{ modulo.titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ modulo.titulo }}{% endblock %}
+
+{% block content %}
+{% include 'municipal/_aviso_demo.html' %}
+{% include 'municipal/_cabecera.html' with boton_nuevo=True %}
+{% if enlace_existente %}
+<div class="alert alert-info small d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span><i class="bi bi-info-circle"></i> Esta función ya existe en el ERP actual.</span>
+    <a class="btn btn-sm btn-outline-primary" href="{{ enlace_existente.url }}">{{ enlace_existente.etiqueta }}</a>
+</div>
+{% endif %}
+{% include 'municipal/_kpis.html' %}
+{% include 'municipal/_tabla.html' %}
+{% include 'municipal/_reportes.html' %}
+{% include 'municipal/_modal_form.html' %}
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/municipal.js' %}"></script>{% endblock %}

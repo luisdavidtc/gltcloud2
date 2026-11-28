@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Nota débito {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Nota débito · {{ venta.numero }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7"><div class="card"><div class="card-body">
+    <div class="alert alert-info small py-2">Cobra un valor adicional sobre la venta (intereses, ajuste de precio…).
+        {% if credito %}Se suma al saldo pendiente del crédito del cliente.{% else %}Se cobra ahora por el método que elijas.{% endif %}</div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+        <div class="row g-2">
+            <div class="col-md-5"><label class="form-label small fw-semibold">Valor *</label><input type="number" name="valor" step="0.01" min="0.01" class="form-control form-control-sm" required></div>
+            <div class="col-md-7"><label class="form-label small fw-semibold">Motivo *</label>
+                <select name="motivo" class="form-select form-select-sm" required>{% for v, n in motivos %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></div>
+            {% if not credito %}<div class="col-12"><label class="form-label small fw-semibold">Cobrar por *</label>
+                <select name="metodo" class="form-select form-select-sm" required><option value="">—</option>{% for m in metodos %}<option value="{{ m.pk }}">{{ m.nombre }}</option>{% endfor %}</select></div>{% endif %}
+        </div>
+        <label class="form-label small fw-semibold mt-2">Detalle *</label><textarea name="detalle" class="form-control" rows="2" minlength="5" required></textarea>
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="confirmar" id="confirmarNd" required><label class="form-check-label small" for="confirmarNd">Confirmo la emisión de esta nota débito. Queda registrada con mi usuario, fecha y motivo.</label></div>
+        <div class="d-flex gap-2 mt-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm">Cancelar</a><button class="btn btn-warning btn-sm">Emitir nota débito</button></div>
+    </form></div></div></div></div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% if config.mostrar_barra_superior and config.mensaje_promocional %}
+<div class="tv-announcement">{{ config.mensaje_promocional }}</div>
+{% endif %}
+<header class="tv-store-header">
+    <div class="container tv-store-header__row">
+        {% include 'tienda/componentes/_logo.html' %}
+        <div class="tv-store-search" id="buscar-tienda">
+            {% include 'tienda/componentes/buscador.html' with clase='encabezado' placeholder='Buscar productos, marcas y accesorios' %}
+        </div>
+
+        <div class="tv-store-header__actions">
+            {% if config.mostrar_contacto_encabezado and whatsapp_numero %}
+            <a class="tv-icon-link tv-header-contact" href="https://wa.me/{{ whatsapp_numero }}" aria-label="Contacto por WhatsApp"><i class="bi bi-whatsapp" aria-hidden="true"></i></a>
+            {% endif %}
+            {% if config.permite_envio or config.permite_recogida %}
+            <a class="tv-header-delivery" href="{% url 'tienda_publica:catalogo' slug %}#entrega-tienda">
+                <i class="bi {% if config.permite_envio %}bi-truck{% else %}bi-shop{% endif %}" aria-hidden="true"></i>
+                <span>{% if config.permite_envio %}Envío a domicilio{% else %}Recoge en tienda{% endif %}</span>
+            </a>
+            {% endif %}
+
+            <a class="tv-icon-link" href="{% url 'tienda_publica:seguimiento' slug %}" aria-label="Mis pedidos" title="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
+            <a class="tv-icon-link tv-header-bag" href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} productos">
+                <i class="bi bi-bag" aria-hidden="true"></i><span aria-hidden="true">{{ carrito_unidades|default:0 }}</span>
+            </a>
+        </div>
+    </div>
+</header>

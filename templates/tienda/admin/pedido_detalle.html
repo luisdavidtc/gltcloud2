@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+{% if reparto %}
+<a class="btn btn-primary mb-3" href="{% url 'tienda:domicilio_asignacion' pedido.pk %}" target="_blank" rel="noopener">
+    <i class="bi bi-truck" aria-hidden="true"></i> Solicitar recogida
+</a>
+{% endif %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+                <span>Productos</span><span class="badge text-bg-secondary">{{ pedido.get_estado_display }}</span>
+            </div>
+            <div class="table-responsive"><table class="table mb-0 align-middle">
+                <thead><tr><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Precio</th><th class="text-end">Subtotal</th></tr></thead>
+                <tbody>
+                {% for it in items %}
+                    <tr><td>{{ it.nombre }}<div class="small text-muted">{{ it.codigo }}</div></td>
+                    <td class="text-end">{{ it.cantidad }}</td><td class="text-end">${{ it.precio_unitario|floatformat:0 }}</td><td class="text-end">${{ it.subtotal|floatformat:0 }}</td></tr>
+                {% endfor %}
+                </tbody>
+                <tfoot><tr><th colspan="3" class="text-end">Total (IVA incluido)</th><th class="text-end">${{ pedido.total|floatformat:0 }}</th></tr></tfoot>
+            </table></div>
+        </div>
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Historial</div>
+            <ul class="list-group list-group-flush">
+            {% for e in eventos %}
+                <li class="list-group-item small">
+                    <strong>{{ e.fecha|date:"d/m/Y H:i" }}</strong> — {{ e.estado_nuevo }}
+                    {% if e.usuario %}· {{ e.usuario.get_username }}{% endif %}
+                    {% if e.nota %}<div class="text-muted">{{ e.nota }}</div>{% endif %}
+                </li>
+            {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Cliente</div><div class="card-body small">
+            <div class="fw-semibold">{{ pedido.cliente_nombre }}</div>
+            {% if pedido.cliente_documento %}<div>Documento: {{ pedido.cliente_documento }}</div>{% endif %}
+            <div>Tel.: {{ pedido.cliente_telefono }}</div>
+            {% if pedido.cliente_email %}<div>{{ pedido.cliente_email }}</div>{% endif %}
+            <hr class="my-2">
+            <div><strong>{{ pedido.get_tipo_entrega_display }}</strong></div>
+            {% if pedido.direccion_entrega %}<div>{{ pedido.direccion_entrega }}, {{ pedido.ciudad_entrega }}</div>{% endif %}
+            {% if pedido.notas_cliente %}<div class="mt-2 text-muted">“{{ pedido.notas_cliente }}”</div>{% endif %}
+        </div></div>
+
+        {% if siguientes %}
+        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Cambiar estado</div><div class="card-body">
+            <p class="mb-2">Estado actual <strong>{{ pedido.get_estado_display }}</strong></p>
+            {% if pago_en_linea and pedido.estado_pago != 'aprobado' %}
+            <p class="alert alert-warning py-2">El pedido solo puede avanzar cuando Wompi apruebe el pago.</p>
+            {% elif pedido.estado == 'confirmado' %}
+            <p class="text-muted small mb-2">Guarda «En preparación» para habilitar «Listo para entregar».</p>
+            {% endif %}
+            <form method="post" action="{% url 'tienda:pedido_estado' pedido.pk %}">
+                {% csrf_token %}
+                <label for="nuevoEstadoPedido" class="form-label">Nuevo estado</label>
+                <select name="estado" id="nuevoEstadoPedido" class="form-select mb-2">
+                    {% for valor, etiqueta in siguientes %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+                </select>
+                <input type="text" name="nota" class="form-control mb-2" maxlength="255" placeholder="Nota (opcional)">
+                <button type="submit" class="btn btn-primary w-100">Actualizar estado</button>
+                <div class="form-text">Cancelar devuelve las unidades al inventario.</div>
+            </form>
+        </div></div>
+        {% endif %}
+
+        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Pago</div><div class="card-body small">
+            {% if pago_en_linea %}
+                <p class="mb-2">Medio: <strong>En línea (Wompi)</strong> ·
+                    {% if pedido.estado_pago == 'aprobado' %}<span class="badge text-bg-success">Pagado</span>
+                    {% elif pedido.estado_pago == 'pendiente' %}<span class="badge text-bg-warning">Pendiente de pago</span>
+                    {% else %}<span class="badge text-bg-secondary">{{ pedido.get_estado_pago_display }}</span>{% endif %}</p>
+                {% if pedido.pago_vence_en and pedido.estado_pago != 'aprobado' and pedido.estado != 'cancelado' %}<p class="mb-2">Vence: {{ pedido.pago_vence_en|date:"d/m/Y H:i" }}</p>{% endif %}
+                {% if pedido.pago_aprobado_en %}<p class="mb-2">Aprobado: {{ pedido.pago_aprobado_en|date:"d/m/Y H:i" }}</p>{% endif %}
+                {% for pg in pagos %}<div class="border-top pt-1 mt-1"><code>{{ pg.referencia }}</code><br>{{ pg.get_estado_display }}{% if pg.metodo %} · {{ pg.metodo }}{% endif %} · ${{ pg.monto|floatformat:0 }}{% if pg.transaccion_id %}<br>Transacción: {{ pg.transaccion_id }}{% endif %}{% if pg.nota %}<br><span class="text-danger">{{ pg.nota }}</span>{% endif %}</div>{% endfor %}
+                {% if pedido.estado == 'cancelado' and pedido.estado_pago == 'aprobado' %}<div class="alert alert-danger mt-2 mb-0 py-2">Este pedido está cancelado pero tiene un pago aprobado: reembolsa desde tu panel de Wompi.</div>{% endif %}
+            {% else %}<p class="mb-0 text-muted">Pago manual (contra entrega / transferencia).</p>{% endif %}
+        </div></div>
+        <div class="card"><div class="card-header bg-white fw-semibold">Venta</div><div class="card-body">
+            {% if pedido.venta %}
+                <p class="mb-2"><i class="bi bi-check-circle text-success"></i> Venta registrada:
+                <a href="{% url 'sales:sale_detail' pedido.venta.pk %}">{{ pedido.venta.numero }}</a></p>
+            {% elif puede_facturar %}
+                {% if not caja_abierta %}
+                    <div class="alert alert-warning small mb-0">Abre tu caja para poder registrar la venta de este pedido.</div>
+                {% else %}
+                <form method="post" action="{% url 'tienda:pedido_facturar' pedido.pk %}">
+                    {% csrf_token %}
+                    {% if pago_en_linea %}
+                    <p class="small mb-2"><i class="bi bi-credit-card"></i> Pagado en línea: la venta se registra con el método <strong>Pago en línea (Wompi)</strong> y no suma al efectivo de la caja.</p>
+                    {% else %}
+                    <label class="form-label small fw-semibold">Método de pago recibido</label>
+                    <select name="metodo_pago" class="form-select mb-2" required>
+                        {% for m in metodos_pago %}<option value="{{ m.pk }}">{{ m.nombre }}</option>{% endfor %}
+                    </select>
+                    {% endif %}
+                    <button type="submit" class="btn btn-success w-100">Registrar venta</button>
+                    <div class="form-text">Crea la venta definitiva sin volver a descontar stock (ya se descontó al recibir el pedido).</div>
+                </form>
+                {% endif %}
+            {% else %}
+                <p class="small text-muted mb-0">La venta se registra cuando el pedido está Entregado.</p>
+            {% endif %}
+        </div></div>
+    </div>
+</div>
+{% endblock %}

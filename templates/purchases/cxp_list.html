@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo"><i class="bi bi-credit-card-2-front"></i><span>Cuentas por pagar a proveedores</span></div>
+    <div class="erp-pos-shortcuts"><a href="{% url 'purchases:orden_list' %}" class="erp-pos-shortcut"><i class="bi bi-file-earmark-text"></i> Órdenes de compra</a></div>
+</div>
+<div class="erp-card p-3 mb-3"><form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4"><input name="q" value="{{ q }}" class="form-control" placeholder="Proveedor, factura u orden..."></div>
+    <div class="col-md-3"><select name="estado" class="form-select">
+        <option value="activas" {% if estado == 'activas' %}selected{% endif %}>Activas</option>
+        <option value="vencidas" {% if estado == 'vencidas' %}selected{% endif %}>Vencidas</option>
+        <option value="pagada" {% if estado == 'pagada' %}selected{% endif %}>Pagadas</option>
+        <option value="todas" {% if estado == 'todas' %}selected{% endif %}>Todas</option></select></div>
+    <div class="col-md-2"><button class="btn erp-btn-primary w-100"><i class="bi bi-funnel"></i> Filtrar</button></div>
+    <div class="col-md-3 text-end fw-semibold">Saldo: ${{ total_saldo|floatformat:2 }}</div>
+</form></div>
+<div class="erp-card"><div class="table-responsive"><table class="table erp-cart-table align-middle mb-0">
+    <thead><tr><th>Compra</th><th>Proveedor</th><th>Factura</th><th>Orden</th><th>Vence</th><th>Estado</th><th class="text-end">Valor</th><th class="text-end">Saldo</th></tr></thead>
+    <tbody>{% for c in cuentas %}<tr>
+        <td><a href="{% url 'purchases:purchase_detail' c.compra.pk %}">{{ c.compra.numero }}</a></td>
+        <td>{{ c.compra.proveedor.nombre_comercial|default:c.compra.proveedor.razon_social }}</td>
+        <td>{{ c.compra.numero_factura_proveedor|default:'—' }}</td>
+        <td>{% if c.compra.orden_compra %}<a href="{% url 'purchases:orden_detail' c.compra.orden_compra.pk %}">{{ c.compra.orden_compra.numero }}</a>{% else %}—{% endif %}</td>
+        <td {% if c.fecha_vencimiento and c.fecha_vencimiento < hoy and c.estado != 'pagada' %}class="text-danger fw-semibold"{% endif %}>{{ c.fecha_vencimiento|date:'d/m/Y'|default:'—' }}</td>
+        <td>{{ c.get_estado_display }}</td><td class="text-end">${{ c.valor_total|floatformat:2 }}</td><td class="text-end fw-semibold">${{ c.saldo_pendiente|floatformat:2 }}</td>
+    </tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No hay cuentas por pagar.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

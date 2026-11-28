@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Cotizaciones · GLT Cloud{% endblock %}
+{% block page_title %}Cotizaciones{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/cotizaciones-tailwind.css' %}">
+{% endblock %}
+{% block content %}<div class="tw-space-y-4">{% block cotizacion_content %}{% endblock %}</div>{% endblock %}

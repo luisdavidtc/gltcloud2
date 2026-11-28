@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Migraciones - GLT Cloud{% endblock %}
+{% block page_title %}Migraciones{% endblock %}
+{% block content %}
+{% if 'contabilidad' in modulos_activos_codigos %}
+<a class="btn btn-outline-secondary mb-3" href="{% url 'activos:migracion' %}">Migrar activos fijos</a>
+{% endif %}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <section class="erp-card p-3 p-md-4 h-100">
+            <h2 class="h5"><i class="bi bi-file-earmark-arrow-up"></i> Nueva migración</h2>
+            <form method="post" enctype="multipart/form-data" class="row g-3">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="col-12 text-danger">{{ form.non_field_errors }}</div>{% endif %}
+                {% for campo in form %}
+                <div class="col-12">
+                    <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                    {{ campo }}
+                    {% if campo.name == 'fecha_corte' %}<div class="form-text">Obligatoria al importar saldos iniciales.</div>{% endif %}
+                    {% if campo.name == 'archivo' %}<div class="form-text">Hasta {{ limite }} filas y 5 MB. En Excel se lee la primera hoja.</div>{% endif %}
+                    {% for error in campo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+                <div class="col-12"><button class="btn btn-primary" type="submit">Cargar y revisar</button></div>
+            </form>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="erp-card p-3 p-md-4 h-100">
+            <h2 class="h5">Plantillas Excel</h2>
+            <div class="list-group list-group-flush">
+                {% for clave, etiqueta in tipos %}
+                <a class="list-group-item list-group-item-action px-0 d-flex justify-content-between gap-2"
+                   href="{% url 'company:migracion_plantilla' clave %}">
+                    <span>{{ etiqueta }}</span><i class="bi bi-download" aria-hidden="true"></i>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</div>
+<section class="erp-card p-3 p-md-4">
+    <h2 class="h5">Historial de migraciones</h2>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Lote</th><th>Fecha</th><th>Archivo</th><th>Tipo</th><th>Usuario</th><th>Filas</th><th>Estado</th></tr></thead>
+            <tbody>
+            {% for lote in historial %}
+                <tr>
+                    <td><a href="{% url 'company:migracion_detalle' lote.pk %}">MIG-{{ lote.pk }}</a></td>
+                    <td>{{ lote.creado|date:'d/m/Y H:i' }}</td>
+                    <td class="text-break">{{ lote.archivo }}</td>
+                    <td>{{ lote.get_tipo_display }}</td>
+                    <td>{{ lote.creado_por }}</td>
+                    <td>{{ lote.cantidad }}</td>
+                    <td>{{ lote.get_estado_display }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-muted">Aún no hay migraciones.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'company/migraciones/paginacion.html' with pagina=historial %}
+</section>
+{% endblock %}

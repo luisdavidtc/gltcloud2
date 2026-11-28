@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:recepcion_detail' recepcion.pk %}">{{ recepcion.numero }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Factura de compra</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo"><i class="bi bi-receipt"></i><span>Factura de compra · {{ recepcion.numero }}</span></div>
+</div>
+
+<form method="post" class="row g-3">
+    {% csrf_token %}
+    <div class="col-lg-7">
+        <div class="erp-card p-3 p-md-4 erp-animate-in">
+            <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Mercancía a facturar (solo lo aceptado)</div>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Producto</th><th class="text-end">Cant.</th><th class="text-end">Costo unit.</th></tr></thead>
+                <tbody>
+                    {% for it in items %}{% if it.cantidad_aceptada %}
+                    <tr><td>{{ it.producto.nombre }}</td><td class="text-end">{{ it.cantidad_aceptada }}</td><td class="text-end">$ {{ it.costo_unitario|floatformat:0 }}</td></tr>
+                    {% endif %}{% endfor %}
+                </tbody>
+            </table>
+            <p class="small text-muted mt-2 mb-0">
+                El descuento ({{ orden.descuento_porcentaje|floatformat:0 }}%) y el IVA ({{ orden.iva_porcentaje|floatformat:0 }}%) se toman de la orden {{ orden.numero }}.
+                El inventario ya entró al confirmar la recepción: <strong>no se vuelve a sumar</strong>.
+            </p>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="erp-card p-3 p-md-4 erp-animate-in">
+            <div class="erp-pos-section-label"><i class="bi bi-credit-card"></i> Pago</div>
+            <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Forma de pago</label>
+                {{ form.forma_pago }}
+            </div>
+            <div class="mb-2" id="bloqueMetodoPago">
+                <label class="form-label small fw-semibold mb-1">Pagar con</label>
+                {{ form.metodo_pago }}
+                <div class="form-text">Efectivo exige caja abierta; banco o CAJA MAYOR descuentan de su saldo.</div>
+            </div>
+            <div class="small text-muted mb-2" id="bloqueCredito">
+                A crédito se crea la <strong>cuenta por pagar</strong>{% if plazo %} con vencimiento a {{ plazo }} días{% endif %}.
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold mb-1">N.º factura del proveedor</label>
+                {{ form.numero_factura_proveedor }}
+            </div>
+            <button type="submit" class="btn erp-btn-confirmar w-100"
+                    onclick="return confirm('¿Generar la factura de compra? Se registrará el pago o la cuenta por pagar.');">
+                <i class="bi bi-receipt"></i> Generar factura de compra
+            </button>
+        </div>
+    </div>
+</form>
+<script>
+(function () {
+    const forma = document.getElementById('id_forma_pago');
+    const metodo = document.getElementById('bloqueMetodoPago');
+    const credito = document.getElementById('bloqueCredito');
+    const actualizar = () => {
+        metodo.style.display = forma.value === 'contado' ? '' : 'none';
+        credito.style.display = forma.value === 'credito' ? '' : 'none';
+    };
+    forma.addEventListener('change', actualizar);
+    actualizar();
+})();
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}

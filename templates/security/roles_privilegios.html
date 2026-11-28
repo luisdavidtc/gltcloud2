@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Roles y privilegios - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Roles y privilegios{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-roles-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .erp-roles-tabs a {
+        padding: .45rem .9rem; border: 1px solid var(--erp-card-border, #E7ECEF); border-radius: .6rem;
+        color: inherit; text-decoration: none; font-size: .85rem; font-weight: 500; background: var(--erp-card-bg, #fff);
+    }
+    .erp-roles-tabs a:hover { border-color: #3D5AFE; }
+    .erp-roles-tabs a.activo { background: #3D5AFE; border-color: #3D5AFE; color: #fff; }
+    .erp-rol-modulo summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; }
+    .erp-rol-modulo summary::-webkit-details-marker { display: none; }
+    .erp-rol-modulo summary .caret { margin-left: auto; transition: transform .2s; }
+    .erp-rol-modulo[open] summary .caret { transform: rotate(180deg); }
+    .erp-rol-fila { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        padding: .55rem 0; border-top: 1px solid var(--erp-card-border, #E7ECEF); font-size: .88rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<p class="text-muted small mb-3">
+    Define qué puede hacer cada rol en tu empresa. Los cambios afectan a todos los usuarios con ese rol.
+    Solo el Dueño puede editar esta pantalla.
+</p>
+
+<div class="erp-roles-tabs mb-3">
+    {% for codigo, nombre in roles %}
+    <a href="?rol={{ codigo }}" class="{% if codigo == rol %}activo{% endif %}">
+        {% if codigo == 'dueno' %}<i class="bi bi-gem"></i> {% endif %}{{ nombre }}
+    </a>
+    {% endfor %}
+</div>
+
+{% if bloqueado %}
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+    <span><strong>Dueño</strong> — acceso total al sistema. No se puede restringir.</span>
+    <span class="badge text-bg-danger"><i class="bi bi-lock"></i> Acceso total</span>
+</div>
+{% endif %}
+
+<form method="post" id="formPrivilegios">
+    {% csrf_token %}
+    <input type="hidden" name="rol" value="{{ rol }}">
+
+    {% for modulo in modulos %}
+    <details class="erp-card erp-rol-modulo p-3 mb-2" {% if forloop.first %}open{% endif %}>
+        <summary>
+            <i class="bi {{ modulo.icono }} fs-5"></i>
+            <span>
+                <strong>{{ modulo.nombre }}</strong><br>
+                <small class="text-muted">{{ modulo.activos }} de {{ modulo.total }} habilitados</small>
+            </span>
+            {% if not bloqueado %}
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto js-modulo-todos"
+                    data-accion="marcar">Todos</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-modulo-todos"
+                    data-accion="quitar">Ninguno</button>
+            {% endif %}
+            <i class="bi bi-chevron-down caret {% if bloqueado %}ms-auto{% endif %}"></i>
+        </summary>
+        <div class="mt-2">
+            {% for p in modulo.permisos %}
+            <label class="erp-rol-fila mb-0" for="perm_{{ p.codigo }}">
+                <span>{{ p.etiqueta }}{% if p.restriccion %}<small class="text-muted d-block">{{ p.restriccion }}</small>{% endif %}</span>
+                <span class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" role="switch" name="permisos"
+                           id="perm_{{ p.codigo }}" value="{{ p.codigo }}"
+                           {% if p.activo %}checked{% endif %} {% if bloqueado or p.restriccion %}disabled{% endif %}>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+    </details>
+    {% endfor %}
+
+    {% if not bloqueado %}
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar cambios de {{ rol_nombre }}</button>
+        <button type="submit" name="restablecer" value="1" class="btn btn-outline-secondary"
+                onclick="return confirm('¿Restablecer los privilegios de {{ rol_nombre }} a los valores por defecto?');">
+            <i class="bi bi-arrow-counterclockwise"></i> Restablecer valores por defecto
+        </button>
+    </div>
+    {% endif %}
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.js-modulo-todos').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var marcar = btn.dataset.accion === 'marcar';
+        btn.closest('details').querySelectorAll('input[type=checkbox]:not(:disabled)').forEach(function (c) { c.checked = marcar; });
+    });
+});
+</script>
+{% endblock %}

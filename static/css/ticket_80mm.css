@@ -1,0 +1,73 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Inter:wght@400;500;700;800&display=swap");
+
+.ticket-pos--80 {
+    --ticket-teal: #14919b;
+    --ticket-teal-oscuro: #0f766e;
+    --ticket-teal-claro: #ccfbf1;
+    --ticket-teal-suave: #f0fdfa;
+    --ticket-borde: #5eead4;
+    --ticket-valor: #134e4a;
+    --ticket-mono: "IBM Plex Mono", monospace;
+    box-sizing: border-box;
+    color: var(--ticket-valor);
+    font-family: Inter, sans-serif;
+}
+.ticket-pos--80 * { box-sizing: border-box; }
+.ticket-pos--80 .ticket-pos__negocio,
+.ticket-pos--80 .ticket-pos__rotulo,
+.ticket-pos--80 .ticket-pos__items th,
+.ticket-pos--80 .ticket-pos__total { background: var(--ticket-teal); color: #fff; }
+.ticket-pos--80 .ticket-pos__negocio { padding: 16px; border-radius: 12px 12px 0 0; }
+.ticket-pos--80 .ticket-pos__negocio h1 { font-size: 28px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.ticket-pos--80 .ticket-pos__negocio .ticket-pos__tipo { margin: 8px 0 0; font-size: 16px; font-weight: 700; }
+.ticket-pos--80 .ticket-pos__logo {
+    display: block; width: 64px; height: 64px; margin: 0 auto 8px; padding: 4px;
+    background: #fff; border-radius: 8px; object-fit: contain; filter: none;
+    max-width: none; max-height: none;
+}
+.ticket-pos__tienda { display: block; width: 36px; height: 36px; margin: 0 auto 8px; color: #fff; }
+.ticket-pos--80 .ticket-pos__caja { margin: 0; padding: 9px 0; border: 0; border-bottom: 1px dashed var(--ticket-borde); }
+.ticket-pos--80 .ticket-pos__rotulo {
+    display: inline-block; margin: 0 0 8px; padding: 4px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; letter-spacing: -.025em;
+}
+.ticket-pos--80 .ticket-pos__caja strong,
+.ticket-pos--80 dt { color: var(--ticket-teal-oscuro); font-weight: 700; letter-spacing: -.02em; }
+.ticket-pos--80 .ticket-pos__datos {
+    padding: 6px; background: var(--ticket-teal-suave); border-radius: 8px;
+    gap: 6px 8px;
+}
+.ticket-pos--80 .ticket-pos__datos div { display: block; }
+.ticket-pos--80 .ticket-pos__datos dd { text-align: start; }
+.ticket-pos--80 .ticket-pos__mono,
+.ticket-pos--80 .ticket-pos__codigo,
+.ticket-pos--80 .ticket-pos__num,
+.ticket-pos--80 .ticket-pos__pagos dd,
+.ticket-pos--80 .ticket-pos__totales dd {
+    font-family: var(--ticket-mono); font-variant-numeric: tabular-nums; font-weight: 500;
+}
+.ticket-pos--80 .ticket-pos__items { margin-block: 0 5px; }
+.ticket-pos--80 .ticket-pos__items th {
+    border: 0; padding: 5px 2px; font-size: .78em; text-transform: uppercase; letter-spacing: -.025em;
+}
+.ticket-pos--80 .ticket-pos__items th:first-child { border-radius: 8px 0 0 8px; }
+.ticket-pos--80 .ticket-pos__items th:last-child { border-radius: 0 8px 8px 0; }
+.ticket-pos--80 .ticket-pos__items tbody + tbody { border-color: var(--ticket-borde); }
+.ticket-pos--80 .ticket-pos__totales { border-color: var(--ticket-borde); padding-top: 4px; }
+.ticket-pos--80 .ticket-pos__totales dl > div:not(.ticket-pos__total) { padding-inline: 0; }
+.ticket-pos--80 .ticket-pos__totales .ticket-pos__total { padding: 12px; border-radius: 12px; font-size: 26px; font-weight: 800; }
+.ticket-pos--80 .ticket-pos__total dt { color: #fff; font-weight: 800; }
+.ticket-pos--80 .ticket-pos__total dd { font-weight: 700; }
+.ticket-pos--80 .ticket-pos__pago-total { background: var(--ticket-teal-claro); padding-inline: 5px; border-color: var(--ticket-borde); }
+.ticket-pos--80 .ticket-pos__pago-total dd { font-weight: 700; }
+.ticket-pos--80 .ticket-pos__pie { border: 0; text-align: start; }
+.ticket-pos__terminos { display: flex; align-items: flex-start; gap: 8px; }
+.ticket-pos--80 .ticket-pos__qr { flex: none; width: 80px; margin: 0; }
+.ticket-pos--80 .ticket-pos__cufe { margin-top: 8px; color: var(--ticket-teal); font: 500 10px var(--ticket-mono); overflow-wrap: anywhere; text-align: center; }
+.ticket-pos--80 .ticket-pos__gracias { color: var(--ticket-teal); text-transform: none; }
+.ticket-pos--80 .ticket-pos__generado { margin-top: 8px; color: var(--ticket-teal-oscuro); text-align: center; font-size: 10px; }
+
+@media print {
+    .ticket-pos--80 { width: 80mm; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .ticket-pos--80 .ticket-pos__terminos { break-inside: avoid; }
+}

@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body p-4">
+                <form method="post" novalidate id="formCliente">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        {% for field in form %}
+                        {% if field.name != 'digito_verificacion' and field.name != 'alcance' and field.name != 'empresas_seleccionadas' %}
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {% if field.name == 'documento' %}
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="flex-grow-1">{{ field }}</div>
+                                <div id="wrapDigitoVerificacion" class="d-none" style="width: 90px;">
+                                    <label class="form-label fw-semibold small mb-1" for="{{ form.digito_verificacion.id_for_label }}">DV</label>
+                                    {{ form.digito_verificacion }}
+                                </div>
+                            </div>
+                            {% for error in form.digito_verificacion.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                            {% else %}
+                            {{ field }}
+                            {% endif %}
+                            {% for error in field.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% if puede_compartir_catalogo %}
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-uppercase text-muted mb-3">Disponibilidad entre sucursales</h6>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">{{ form.alcance.label }}</label>
+                            {{ form.alcance }}
+                            <div class="form-text">{{ form.alcance.help_text }}</div>
+                        </div>
+                        <div class="col-12" id="grupoEmpresasSeleccionadas">
+                            <label class="form-label fw-semibold">{{ form.empresas_seleccionadas.label }}</label>
+                            {{ form.empresas_seleccionadas }}
+                            {% if not form.empresas_seleccionadas.field.queryset.exists %}
+                            <div class="form-text text-muted">No hay otras sucursales en el grupo todavía.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+                        <a href="{% url 'clients:client_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var wrapDV = document.getElementById('wrapDigitoVerificacion');
+    var inputDV = document.getElementById('{{ form.digito_verificacion.id_for_label }}');
+    var radiosTipoPersona = document.querySelectorAll('input[name="tipo_persona"]');
+    var selectTipoIdentificacion = document.querySelector('select[name="tipo_identificacion"]');
+    if (wrapDV && radiosTipoPersona.length && selectTipoIdentificacion) {
+        function actualizarDV() {
+            var tipoPersonaChecked = document.querySelector('input[name="tipo_persona"]:checked');
+            var esJuridica = tipoPersonaChecked && tipoPersonaChecked.value === 'juridica';
+            var esNit = selectTipoIdentificacion.value === 'nit';
+            var mostrar = esJuridica && esNit;
+            wrapDV.classList.toggle('d-none', !mostrar);
+            if (!mostrar && inputDV) {
+                inputDV.value = '';
+            }
+        }
+        radiosTipoPersona.forEach(function (radio) {
+            radio.addEventListener('change', actualizarDV);
+        });
+        selectTipoIdentificacion.addEventListener('change', actualizarDV);
+        actualizarDV();
+    }
+
+    // Mostrar checkboxes de sucursales solo si el alcance es "seleccionadas"
+    var radiosAlcance = document.querySelectorAll('.erp-radio-alcance input[type="radio"]');
+    var grupoEmpresas = document.getElementById('grupoEmpresasSeleccionadas');
+    if (radiosAlcance.length && grupoEmpresas) {
+        function actualizarAlcance() {
+            var marcado = document.querySelector('.erp-radio-alcance input[type="radio"]:checked');
+            grupoEmpresas.style.display = (marcado && marcado.value === 'seleccionadas') ? '' : 'none';
+        }
+        radiosAlcance.forEach(function (r) { r.addEventListener('change', actualizarAlcance); });
+        actualizarAlcance();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+/* Tema: Comercial dinámico — encabezado oscuro, barra de acento, buscador amplio. */
+.tema-comercial .tv-topbar{background:color-mix(in srgb,var(--t-secundario) 60%,#000);color:var(--t-sobre-secundario);font-size:.82rem}
+.tema-comercial .tv-topbar__fila{display:flex;justify-content:space-between;gap:1rem;padding-top:.35rem;padding-bottom:.35rem}
+.tema-comercial .tv-topbar__enlaces{display:flex;gap:1.1rem;white-space:nowrap}
+.tema-comercial .tv-topbar a{text-decoration:none}.tema-comercial .tv-topbar a:hover{text-decoration:underline}
+.tema-comercial .tv-head{background:var(--t-secundario);color:var(--t-sobre-secundario);padding:.9rem 0}
+.tema-comercial .tv-head__fila{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
+.tema-comercial .tv-head__buscador{flex:1 1 320px;order:2}
+.tema-comercial .tv-head .tv-buscador{border:0;border-radius:4px}
+.tema-comercial .tv-head .tv-buscador__input{padding:.8rem 1rem}
+.tema-comercial .tv-head__contacto{display:flex;gap:.55rem;align-items:center;text-decoration:none;order:3;line-height:1.15}
+.tema-comercial .tv-head__contacto .bi{font-size:1.6rem}.tema-comercial .tv-head__contacto small{display:block;opacity:.75}
+.tema-comercial .tv-carrito{order:4;color:var(--t-sobre-secundario)}
+.tema-comercial .tv-logo{color:var(--t-sobre-secundario);order:1}
+.tema-comercial .tv-head :focus-visible,.tema-comercial .tv-topbar :focus-visible{outline-color:#fff;box-shadow:none}
+.tema-comercial .tv-navbar{background:var(--t-primario);color:var(--t-sobre-primario)}
+.tema-comercial .tv-navbar__fila{display:flex;align-items:stretch;gap:1.4rem}
+.tema-comercial .tv-navbar__todas{background:rgba(0,0,0,.22);color:inherit;border:0;font-weight:700;padding:.75rem 1.1rem;font-size:.95rem}
+.tema-comercial .tv-navbar :focus-visible{outline-color:currentColor;box-shadow:none}
+.tema-comercial .tv-navbar__lista{display:flex;list-style:none;margin:0;padding:0;gap:.2rem;overflow:hidden}
+.tema-comercial .tv-navbar__lista a{display:block;padding:.78rem .85rem;text-decoration:none;font-weight:600;font-size:.92rem;white-space:nowrap}
+.tema-comercial .tv-navbar__lista a:hover{background:rgba(0,0,0,.15)}
+.tema-comercial .tv-navbar__destacado{text-decoration:underline!important}
+@media(max-width:991.98px){.tema-comercial .tv-navbar{display:none}.tema-comercial .tv-head__contacto{display:none}.tema-comercial .tv-head__buscador{flex-basis:100%;order:5}.tema-comercial .tv-carrito{margin-left:auto}.tema-comercial .tv-topbar__enlaces a:not(:first-child){display:none}}
+.tema-comercial .tv-inicio{padding-top:1.1rem}
+.tema-comercial .tv-portada{display:grid;gap:1rem}
+@media(min-width:992px){.tema-comercial .tv-portada{grid-template-columns:2fr 1fr}.tema-comercial .tv-portada:not(:has(.tv-portada__laterales)){grid-template-columns:1fr}}
+.tema-comercial .tv-portada__laterales{display:grid;gap:1rem;grid-auto-rows:1fr}
+.tema-comercial .tv-portada__principal,.tema-comercial .tv-portada__laterales{min-width:0}
+.tema-comercial .tv-cats__lista{justify-content:space-between;gap:.8rem}
+.tema-comercial .tv-cat:hover .tv-cat__img{box-shadow:0 0 0 3px var(--t-primario)}
+.tema-comercial .tv-cat__img{background:#fff;border:1px solid #dfe3e7}
+.tema-comercial .tv-bloque__titulo{border-left:5px solid var(--t-primario);padding-left:.7rem}
+.tema-comercial .tv-card{border-radius:6px}.tema-comercial .tv-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.tema-comercial .tv-footer{background:var(--t-secundario);color:var(--t-sobre-secundario)}
+.tema-comercial .tv-footer :focus-visible{outline-color:#fff;box-shadow:none}
+.tema-comercial .tv-footer__cols{border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:1.5rem}
+
+/* v2 */
+.tema-comercial .tv-cat{width:116px}
+.tema-comercial .tv-cat__img{width:100px;height:100px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tema-comercial .tv-beneficios__lista{border-top:3px solid var(--t-primario)}
+.tema-comercial .tv-hero-defecto{background:var(--t-secundario)}
+.tema-comercial .tv-cta{background:var(--t-primario);color:var(--t-sobre-primario)}
+.tema-comercial .tv-cta .btn-claro{background:var(--t-secundario);color:var(--t-sobre-secundario);border-color:var(--t-secundario)}
+.tema-comercial .tv-cta :focus-visible{outline-color:currentColor}
+.tema-comercial .tv-ficha__galeria,.tema-comercial .tv-lineas,.tema-comercial .tv-resumen{border-radius:6px}

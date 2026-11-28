@@ -1,0 +1,468 @@
+/* Estilos compartidos por los temas públicos. */
+body.tv {
+    --store-ink: #14223a;
+    --store-muted: #475771;
+    --store-line: #e1e8f1;
+    --store-surface: #f5f7fa;
+    --store-hero: #eaf2ff;
+    --store-radius: 6px;
+    background: #fff;
+    color: var(--store-ink);
+}
+body.tema-minimalista { --store-radius: 2px; --store-hero: #f0f4f9; }
+body.tema-industrial { --store-radius: 4px; --store-hero: #eaf0f7; }
+body.tema-lifestyle { --store-radius: 14px; --store-hero: #edf3ff; }
+
+.tv-announcement {
+    padding: .55rem 1rem;
+    background: var(--store-ink);
+    text-align: center;
+    font-size: .82rem;
+    color: #fff;
+}
+.tv-store-header {
+    position: relative;
+    z-index: 10;
+    border-bottom: 1px solid var(--store-line);
+    background: #fff;
+}
+.tv-store-header__row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2.5fr) auto;
+    align-items: center;
+    gap: .5rem;
+    min-height: 82px;
+}
+.tv-store-header .tv-logo {
+    grid-area: 1 / 1;
+    justify-self: start;
+    color: var(--store-ink);
+    min-width: 0;
+    max-width: 100%;
+    text-align: start;
+    font-size: clamp(1.15rem, 2.5vw, 1.75rem);
+    font-weight: 820;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+.tv-store-header .tv-logo img {
+    max-width: 100%;
+    object-fit: contain;
+}
+.tv-store-header__actions {
+    grid-area: 1 / 3;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+.tv-icon-link {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 1.18rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+.tv-icon-link:hover {
+    background: var(--store-hero);
+    color: var(--t-precio);
+}
+.tv-header-bag { position: relative; }
+.tv-header-bag span {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 1.15rem;
+    padding: .14rem .22rem;
+    border-radius: 1rem;
+    background: var(--t-primario);
+    color: var(--t-sobre-primario);
+    text-align: center;
+    font-size: .65rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+.tv.tv .tv-store-home .tv-principal { border-radius: var(--store-radius); }
+.tv.tv .tv-store-home .tv-principal .tv-banner__img {
+    aspect-ratio: 21 / 8;
+    min-height: 315px;
+}
+.tv.tv .tv-store-home .tv-banner__texto {
+    inset: auto 0 0;
+    max-width: none;
+    padding: clamp(1.5rem, 5vw, 4rem);
+    background: linear-gradient(transparent, #14223af2);
+    color: #fff;
+}
+.tv.tv .tv-store-home .tv-banner__texto h2 { font-weight: 700; }
+
+.tv.tv .tv-hero-defecto {
+    min-height: clamp(290px, 32vw, 440px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.25rem, 4vw, 3.5rem);
+    padding: clamp(1.3rem, 4vw, 3.6rem);
+    color: #fff;
+    background: var(--store-ink);
+    border-radius: var(--store-radius);
+}
+.tv.tv .tv-hero-defecto--foto { grid-template-columns: 1fr 1fr; }
+.tv.tv .tv-hero-defecto::after {
+    inset: auto -12% -60% auto;
+    width: 80%;
+    height: 115%;
+    transform: rotate(-22deg);
+    border-radius: 0;
+    opacity: .19;
+    pointer-events: none;
+}
+.tv-hero-media { position: relative; z-index: 1; }
+.tv-hero-defecto h1 {
+    font-size: clamp(2.15rem, 4.6vw, 4.25rem);
+    font-weight: 850;
+    letter-spacing: -.06em;
+    line-height: 1;
+    margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+}
+.tv.tv .tv-hero-defecto p { color: #dbe6f8; }
+.tv-hero-defecto a:focus-visible { outline-color: #fff; }
+.tv-hero-media {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--store-radius);
+    background: #fff;
+}
+.tv-hero-media img {
+    width: 100%;
+    height: 100%;
+    max-height: 360px;
+    padding: clamp(.75rem, 2vw, 1.5rem);
+    object-fit: contain;
+}
+.tv-store-home :is(.tv-hero-defecto__botones, .tv-feature__info, .tv-store-more) .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .75rem;
+    border-radius: 6px;
+    padding: .72rem 1.2rem;
+}
+.tv.tv .tv-beneficios__lista {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 1.35rem 1rem;
+    padding: 1.4rem;
+    border: 0;
+    border-radius: var(--store-radius);
+    background: var(--store-surface);
+}
+.tv.tv .tv-beneficios li { align-items: center; }
+.tv.tv .tv-beneficios i {
+    padding: .65rem;
+    border-radius: 50%;
+    background: var(--store-hero);
+    color: var(--t-precio);
+    font-size: 1.24rem;
+    filter: none;
+}
+.tv.tv .tv-beneficios span { color: var(--store-muted); }
+
+.tv.tv .tv-store-home .tv-bloque { margin-block: clamp(2.5rem, 5vw, 4.75rem); }
+.tv.tv .tv-store-home .tv-bloque__cab { margin-bottom: 1.4rem; }
+.tv.tv .tv-bloque__titulo,
+.tv.tv .tv-listado-titulo {
+    font-size: clamp(1.8rem, 3.5vw, 2.85rem);
+    letter-spacing: -.04em;
+    font-weight: 820;
+    color: var(--store-ink);
+}
+.tv.tv .tv-bloque__titulo { border: 0; padding: 0; }
+.tv-store-home .tv-bloque__vermas { color: var(--t-precio); }
+.tv-cats--escaparate .tv-cats__lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    gap: 1.15rem;
+}
+.tv-cats--escaparate .tv-cat { width: 100%; gap: .8rem; }
+.tv-cats--escaparate .tv-cat__img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 4;
+    border: 0;
+    border-radius: var(--store-radius);
+    background: var(--store-surface);
+    box-shadow: none;
+}
+.tv.tv .tv-cats--escaparate .tv-cat:hover .tv-cat__img { box-shadow: none; }
+.tv-cats--escaparate img { object-fit: contain; padding: .7rem; }
+.tv-cats--escaparate .tv-cat__nombre { font-size: .91rem; overflow-wrap: anywhere; }
+
+.tv.tv .tv-card {
+    border: 0;
+    border-radius: var(--store-radius);
+    box-shadow: none;
+    min-width: 0;
+    background: #fff;
+}
+.tv.tv .tv-card:hover { box-shadow: none; }
+.tv.tv .tv-card__img {
+    border-radius: var(--store-radius);
+    background: var(--store-surface);
+}
+.tv.tv .tv-card .producto-img {
+    aspect-ratio: 1;
+    object-fit: contain;
+    padding: clamp(.65rem, 1.4vw, 1.2rem);
+    background: var(--store-surface);
+}
+.tv.tv .tv-card__cuerpo { padding: .9rem .15rem .2rem; }
+.tv.tv .tv-card__titulo { font-weight: 650; overflow-wrap: anywhere; }
+.tv.tv .tv-card__precio {
+    color: var(--t-precio);
+    font-size: 1.08rem;
+    font-weight: 750;
+}
+.tv.tv .tv-card .btn-tienda {
+    color: var(--t-precio);
+    background: var(--store-surface);
+    border: 0;
+    font-size: .8rem;
+    border-radius: 6px;
+    padding: .55rem .3rem;
+}
+.tv.tv .tv-card .btn-tienda:hover {
+    color: var(--t-sobre-primario) !important;
+    background: var(--t-primario) !important;
+    filter: none;
+}
+.tv.tv .tv-etiqueta {
+    background: var(--t-primario);
+    color: var(--t-sobre-primario);
+    border-radius: 3px;
+    font-weight: 750;
+}
+.tv.tv .tv-etiqueta--agotado { background: var(--store-ink); color: #fff; }
+.tv.tv .tv-etiqueta--pocas { background: #ffdfbc; color: #572910; }
+.tv.tv .tv-feature {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: clamp(1rem, 5vw, 4rem);
+    padding: clamp(1.1rem, 3vw, 3rem);
+    background: var(--store-hero);
+    border-radius: var(--store-radius);
+}
+.tv-feature__photo {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    background: #fff;
+    border-radius: var(--store-radius);
+    overflow: hidden;
+    color: var(--store-muted);
+    font-size: 2rem;
+}
+.tv-feature__photo img { width: 100%; height: 100%; padding: 1rem; object-fit: contain; }
+.tv-feature__badge {
+    display: inline-block;
+    padding: .28rem .64rem;
+    border-radius: 4px;
+    background: #fff;
+    color: var(--t-precio);
+    font-size: .78rem;
+    font-weight: 700;
+}
+.tv-feature__info h2 {
+    font-size: clamp(1.65rem, 4vw, 3.15rem);
+    font-weight: 740;
+    line-height: 1.1;
+    letter-spacing: -.04em;
+    margin-block: .65rem;
+    overflow-wrap: anywhere;
+}
+.tv-feature__info > p { color: var(--store-muted); max-width: 34ch; }
+.tv-feature__info .tv-feature__price {
+    color: var(--t-precio);
+    font-size: 1.35rem;
+    font-weight: 750;
+}
+.tv-store-more { text-align: center; margin-block: 2.5rem 3.5rem; }
+.tv.tv .tv-footer {
+    color: #fff;
+    background: var(--store-ink);
+    border: 0;
+    border-radius: 0;
+}
+.tv.tv .tv-footer :focus-visible { outline-color: #fff; }
+
+@media (max-width: 767.98px) {
+    .tv-store-header__row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        min-height: 66px;
+        gap: .2rem;
+    }
+    .tv-store-header__actions { grid-area: 1 / 2; gap: 0; }
+    .tv-icon-link { width: 32px; height: 38px; font-size: 1.04rem; }
+    .tv-header-contact { display: none; }
+    .tv.tv .tv-hero-defecto--foto,
+    .tv.tv .tv-feature { grid-template-columns: minmax(0, 1fr); }
+    .tv.tv .tv-store-home .tv-principal .tv-banner__img { min-height: 275px; }
+    .tv-cats--escaparate .tv-cats__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tv.tv .tv-beneficios__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359.98px) {
+    .tv-icon-link { width: 28px; }
+    .tv.tv .tv-beneficios__lista { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tv-merchandising .tv-grid { row-gap: clamp(1.25rem, 3vw, 2.5rem); }
+.tv-card__quick { margin-top: .45rem; font-size: .84rem; }
+.tv-card__quick summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--store-muted);
+    cursor: pointer;
+    list-style: none;
+}
+.tv-card__quick summary::-webkit-details-marker { display: none; }
+.tv-card__quick summary:hover,
+.tv-card__quick[open] summary,
+.tv-card__quick a { color: var(--t-precio); }
+.tv-card__quick > div {
+    margin-top: .55rem;
+    padding: .75rem;
+    background: var(--store-surface);
+    border-radius: var(--store-radius);
+}
+.tv-card__quick p { margin: 0 0 .4rem; }
+.tv-newsletter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-block: 2rem;
+    padding: clamp(1.3rem, 4vw, 3rem);
+    background: var(--store-hero);
+    border-radius: var(--store-radius);
+}
+.tv-newsletter h2 {
+    margin: 0 0 .4rem;
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-weight: 800;
+    letter-spacing: -.035em;
+}
+.tv-newsletter p { margin: 0; color: var(--store-muted); }
+.tv-newsletter__links { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.tv-newsletter__links .tv-icon-link { background: #fff; }
+.tv-promos .tv-lateral { min-height: clamp(235px, 34vw, 410px); }
+.tv-promos .tv-lateral__enlace { color: #fff; }
+
+.tv-store-search { grid-area: 1 / 2; min-width: 0; }
+.tv.tv .tv-store-search .tv-buscador {
+    border: 1px solid var(--store-line);
+    border-radius: 8px;
+    background: var(--store-surface);
+}
+.tv.tv .tv-store-search .tv-buscador__boton {
+    padding-inline: 1.1rem;
+    background: var(--t-primario);
+    color: var(--t-sobre-primario);
+}
+.tv-header-delivery {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-inline-end: .65rem;
+    font-size: .78rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.tv-header-delivery i { font-size: 1.3rem; color: var(--t-precio); }
+.tv-shop-layout {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(190px, 232px) minmax(0, 1fr);
+    gap: clamp(1rem, 2.5vw, 2rem);
+    padding-top: clamp(1rem, 2.8vw, 2.25rem);
+}
+.tv-sidebar {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    border: 1px solid var(--store-line);
+    border-radius: var(--store-radius);
+    background: #fff;
+}
+.tv-sidebar__title {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .9rem 1rem;
+    background: var(--t-primario);
+    color: var(--t-sobre-primario);
+    font-weight: 750;
+}
+.tv-side-nav { display: grid; }
+.tv-side-nav a {
+    display: grid;
+    grid-template-columns: 1.15rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .55rem;
+    padding: .72rem .9rem;
+    border-bottom: 1px solid var(--store-line);
+    text-decoration: none;
+    font-size: .88rem;
+    overflow-wrap: anywhere;
+}
+.tv-side-nav a:hover, .tv-side-nav a[aria-current] {
+    background: var(--store-hero);
+    color: var(--t-precio);
+}
+.tv-side-nav a[aria-current] { font-weight: 750; }
+.tv-side-nav a > i, .tv-side-nav small { color: var(--store-muted); }
+.tv-side-filtros { padding: 1rem .9rem; font-size: .85rem; }
+.tv-side-filtros form { display: grid; gap: .5rem; }
+.tv-side-filtros label { font-weight: 700; }
+.tv-side-filtros p { margin: 1rem 0 0; color: var(--store-muted); }
+.tv-side-filtros p i { color: #167248; }
+.tv-sidebar-trigger { justify-self: start; }
+.tv-shop-content { min-width: 0; }
+.tv-shop-content .tv-listado-cab { margin-bottom: 1.15rem; }
+.tv-shop-content .tv-toolbar { flex-wrap: wrap; }
+.tv-shop-content .tv-vacio { grid-column: 1 / -1; }
+.tv.tv .tv-shop-content .tv-bloque { margin-block: clamp(1.8rem, 4vw, 3.25rem); }
+.tv.tv .tv-shop-content .tv-card {
+    border: 1px solid var(--store-line);
+    overflow: hidden;
+    transition: border-color .2s ease;
+}
+.tv.tv .tv-shop-content .tv-card:hover { border-color: var(--t-primario); }
+.tv.tv .tv-shop-content .tv-card__img { border-radius: 0; }
+.tv.tv .tv-shop-content .tv-card .producto-img { background: #fff; }
+.tv.tv .tv-shop-content .tv-card__cuerpo { padding: .8rem; }
+.tv.tv .tv-shop-content .tv-card__disp { display: block; color: #167248; font-weight: 650; }
+.tv.tv .tv-shop-content .tv-card__disp.tv-disp--agotado { color: #9c342b; }
+.tv.tv .tv-shop-content .tv-card .btn-tienda {
+    background: var(--t-primario);
+    color: var(--t-sobre-primario);
+}
+.tv.tv .tv-etiqueta--destacado { background: #e8f1ff; color: #15438c; }
+@media (max-width: 991.98px) {
+    .tv-shop-layout { grid-template-columns: minmax(0, 1fr); }
+    .tv-header-delivery { display: none; }
+}
+@media (max-width: 767.98px) {
+    .tv-store-search { grid-area: 2 / 1 / 3 / 3; padding-bottom: .65rem; }
+}
+@media (min-width: 1200px) {
+    .tv.tv .tv-shop-content .tv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

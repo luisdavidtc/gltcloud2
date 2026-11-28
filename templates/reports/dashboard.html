@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% load static reports_extras %}
+{% block title %}Reportes de gestión - GLT Cloud{% endblock %}
+{% block page_title %}Reportes{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports_gestion.css' %}">{% endblock %}
+{% block content %}
+{% with moneda=company_config.simbolo_moneda|default:"$" %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-1">Reportes de gestión</h2>
+        {% if alcance %}<p class="text-muted mb-0">{{ alcance.0 }} · {{ alcance.1 }}</p>{% endif %}
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'reports:index' %}?catalogo=1"><i class="bi bi-grid me-1" aria-hidden="true"></i> Catálogo de reportes</a>
+</div>
+<form method="get" class="card mb-3">
+    <div class="card-body">
+        <input type="hidden" name="detalle" value="{{ seccion }}">
+        {{ formulario.non_field_errors }}
+        <div class="row g-2 align-items-end">
+            {% for campo in formulario %}
+            <div class="col-6 col-md-4 col-xl">
+                <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}
+                {% for error in campo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            <div class="col-auto"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i> Aplicar</button></div>
+        </div>
+    </div>
+</form>
+{% if filtros %}
+<div class="gestion-kpis mb-3">
+    <a href="?{% query_replace detalle='ventas' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-receipt me-1" aria-hidden="true"></i> Facturación neta</span>
+        <strong>{{ moneda }} {{ kpi.ventas|floatformat:"-2g" }}</strong><small>{{ kpi.facturas|default:0 }} facturas</small>
+    </a>
+    <a href="?{% query_replace detalle='cobros' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Cobros netos</span>
+        <strong>{{ moneda }} {{ kpi.cobros|default:0|floatformat:"-2g" }}</strong><small>Pagos, abonos y reembolsos</small>
+    </a>
+    <a href="?{% query_replace detalle='ganancias' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i> Utilidad bruta</span>
+        <strong>{{ moneda }} {{ kpi.bruta|floatformat:"-2g" }}</strong>
+        <small>{% if kpi.margen_bruta != None %}Margen {{ kpi.margen_bruta|floatformat:2 }} %{% else %}Ingreso sin IVA menos costo de venta{% endif %}</small>
+    </a>
+    <a href="?{% query_replace detalle='iva' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-percent me-1" aria-hidden="true"></i> IVA generado</span>
+        <strong>{{ moneda }} {{ kpi.iva|floatformat:"-2g" }}</strong><small>Base gravada {{ moneda }} {{ kpi.base|floatformat:"-2g" }}</small>
+    </a>
+    {% if not filtrado_ventas %}
+    <a href="?{% query_replace detalle='ganancias' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-calculator me-1" aria-hidden="true"></i> Utilidad neta estimada</span>
+        <strong>{{ moneda }} {{ kpi.neta|floatformat:"-2g" }}</strong><small>Después de gastos registrados</small>
+    </a>
+    {% endif %}
+    <a href="?{% query_replace detalle='caja' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-cash-coin me-1" aria-hidden="true"></i> Ingresos de caja</span>
+        <strong>{{ moneda }} {{ kpi.caja_ingresos|default:0|floatformat:"-2g" }}</strong>
+        <small>{{ kpi.cierres|default:0 }} cierres en el período</small>
+    </a>
+    <a href="?{% query_replace detalle='compras' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-cart-check me-1" aria-hidden="true"></i> Compras confirmadas</span>
+        <strong>{{ moneda }} {{ kpi.compras|default:0|floatformat:"-2g" }}</strong>
+    </a>
+    <a href="?{% query_replace detalle='inventario' pagina=1 %}#detalleReporte" class="card gestion-kpi">
+        <span><i class="bi bi-box-seam me-1" aria-hidden="true"></i> Alertas de stock</span>
+        <strong>{{ kpi.alertas|default:0 }}</strong><small>{{ kpi.referencias|default:0 }} referencias por sucursal</small>
+    </a>
+</div>
+<div class="row g-3 mb-3" id="graficasGestion" data-moneda="{{ moneda }}">
+    <div class="col-lg-8"><section class="card h-100"><div class="card-body">
+        <h2 class="h6 fw-bold">Evolución del período</h2>
+        {% if graficas.tendencia %}<div class="gestion-grafica"><canvas id="graficaTendencia" role="img" aria-label="Facturación, cobros y utilidad bruta por período"></canvas></div>
+        {% else %}<p class="text-muted mb-0">Sin operaciones de venta en el período.</p>{% endif %}
+    </div></section></div>
+    <div class="col-lg-4"><section class="card h-100"><div class="card-body">
+        <h2 class="h6 fw-bold">Cobros por método</h2>
+        {% if graficas.metodos %}<div class="gestion-grafica"><canvas id="graficaMetodos" role="img" aria-label="Importes netos por método de pago"></canvas></div>
+        {% else %}<p class="text-muted mb-0">Sin cobros en el período.</p>{% endif %}
+    </div></section></div>
+</div>
+{{ graficas|json_script:"datosGraficasGestion" }}
+<section class="card" id="detalleReporte">
+    <div class="card-body">
+        <nav class="nav nav-pills gap-1 mb-3" aria-label="Detalle de reportes">
+            {% for clave, nombre in secciones %}
+            <a class="nav-link px-2 py-1 {% if clave == seccion %}active{% endif %}" {% if clave == seccion %}aria-current="page"{% endif %}
+               href="?{% query_replace detalle=clave pagina=1 %}#detalleReporte">{{ nombre }}</a>
+            {% endfor %}
+        </nav>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h5 mb-0">{{ titulo_detalle }}</h2>
+            <div class="btn-group btn-group-sm" aria-label="Exportar detalle">
+                <a class="btn btn-outline-secondary" href="?{% query_replace detalle=seccion exportar='pdf' %}">PDF</a>
+                <a class="btn btn-outline-secondary" href="?{% query_replace detalle=seccion exportar='excel' %}">Excel</a>
+                <a class="btn btn-outline-secondary" href="?{% query_replace detalle=seccion exportar='csv' %}">CSV</a>
+            </div>
+        </div>
+        <dl class="gestion-resumen mb-3">
+            {% for etiqueta, importe in resumen %}<div><dt>{{ etiqueta }}</dt><dd>{{ importe|default_if_none:"—" }}</dd></div>{% endfor %}
+        </dl>
+        {% if filtrado_ventas and seccion == 'ganancias' or filtrado_ventas and seccion == 'iva' %}
+        <p class="small text-muted">Selecciona todos los vendedores y métodos para ver los resultados consolidados de la sucursal.</p>
+        {% endif %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr>
+                    {% for columna in columnas %}<th scope="col" class="text-nowrap">{{ columna }}</th>{% endfor %}
+                    {% if enlaces_activos %}<th scope="col"><span class="visually-hidden">Documento</span></th>{% endif %}
+                </tr></thead>
+                <tbody>
+                    {% for fila in pagina %}
+                    <tr>
+                        {% for valor in fila.valores %}<td>{{ valor|default_if_none:"—" }}</td>{% endfor %}
+                        {% if enlaces_activos %}<td>{% if fila.url %}<a href="{{ fila.url }}" aria-label="Abrir documento" title="Abrir documento"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>{% endif %}</td>{% endif %}
+                    </tr>
+                    {% empty %}<tr><td colspan="{{ columnas|length|add:1 }}" class="text-center text-muted py-4">Sin registros para los filtros seleccionados.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pagina.paginator.num_pages > 1 %}
+        <nav class="d-flex align-items-center justify-content-between gap-2" aria-label="Páginas del detalle">
+            <div>{% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{% query_replace pagina=pagina.previous_page_number %}#detalleReporte">Anterior</a>{% endif %}</div>
+            <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            <div>{% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{% query_replace pagina=pagina.next_page_number %}#detalleReporte">Siguiente</a>{% endif %}</div>
+        </nav>
+        {% endif %}
+    </div>
+</section>
+<p class="small text-muted mt-3">{{ nota_alcance }}</p>
+{% endif %}
+{% endwith %}
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/reports_gestion.js' %}"></script>
+{% endblock %}
+

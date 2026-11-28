@@ -1,0 +1,278 @@
+/* ===========================================================
+   Módulo de Contabilidad — estilos exclusivos (Fase 3, rediseño)
+
+   IMPORTANTE:
+   - Este archivo SOLO se carga en accounting/dashboard.html
+     (vía {% block extra_css %}). No afecta ningún otro módulo.
+   - No redefine tokens globales: reutiliza las variables ya
+     definidas en design-system.css / styles.css
+     (--erp-brand-accent, --erp-card-bg, --erp-shadow-*, etc.).
+   - Todas las clases usan el prefijo "acc-" para no colisionar
+     con clases existentes del proyecto.
+   =========================================================== */
+
+/* ===================== Hero ===================== */
+.acc-hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--erp-card-bg, #fff);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-xl, 1rem);
+    box-shadow: var(--erp-shadow-sm);
+    padding: var(--erp-space-6, 2rem) var(--erp-space-6, 2rem);
+    margin-bottom: var(--erp-space-6, 2rem);
+}
+
+.acc-hero-row {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-space-5, 1.5rem);
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+}
+
+.acc-hero-icon {
+    flex-shrink: 0;
+    width: 68px;
+    height: 68px;
+    border-radius: var(--erp-radius-lg, 1rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, 0.12));
+    color: var(--erp-brand-accent, #0FB9B1);
+    font-size: 2rem;
+}
+
+.acc-hero-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin-bottom: 0.3rem;
+    color: #1e293b;
+}
+
+.acc-hero-desc {
+    color: var(--erp-text-muted-cool, #64748B);
+    margin-bottom: 0;
+    max-width: 46ch;
+}
+
+.acc-hero-period {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    position: relative;
+    z-index: 1;
+}
+
+.acc-hero-period label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--erp-text-muted-cool, #64748B);
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.acc-hero-period .form-select {
+    min-width: 130px;
+}
+
+/* Ilustración financiera sutil, alineada a la derecha del hero */
+.acc-hero-illustration {
+    position: absolute;
+    top: 50%;
+    right: var(--erp-space-6, 2rem);
+    transform: translateY(-50%);
+    width: 180px;
+    height: 180px;
+    opacity: 0.9;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@media (max-width: 991.98px) {
+    .acc-hero-illustration { display: none; }
+    .acc-hero-period { margin-left: 0; width: 100%; }
+}
+
+@media (max-width: 575.98px) {
+    .acc-hero { padding: var(--erp-space-5, 1.5rem); }
+    .acc-hero-row { gap: var(--erp-space-4, 1rem); }
+    .acc-hero-icon { width: 56px; height: 56px; font-size: 1.6rem; }
+    .acc-hero-title { font-size: 1.3rem; }
+}
+
+/* ===================== KPIs ===================== */
+.acc-kpi-card {
+    height: 100%;
+}
+
+.acc-kpi-card .card-body {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: var(--erp-space-5, 1.5rem);
+}
+
+.acc-kpi-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-top: 0.15rem;
+}
+
+.acc-kpi-trend.is-up { color: var(--erp-success, #16a34a); }
+.acc-kpi-trend.is-down { color: var(--erp-danger, #dc2626); }
+
+/* ===================== Categorías ===================== */
+.acc-category {
+    margin-bottom: var(--erp-space-6, 2rem);
+}
+
+.acc-category-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--erp-text-muted-cool, #64748B);
+    margin-bottom: var(--erp-space-4, 1rem);
+}
+
+.acc-category-title .acc-category-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--erp-brand-accent, #0FB9B1);
+    flex-shrink: 0;
+}
+
+/* ===================== Tarjetas de módulo ===================== */
+.acc-module-card {
+    position: relative;
+    display: block;
+    height: 100%;
+    background: var(--erp-card-bg, #fff);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-xl, 1rem);
+    box-shadow: var(--erp-shadow-sm);
+    padding: var(--erp-space-5, 1.5rem);
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+    transition: transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease;
+}
+
+/* Línea superior con el color principal de marca, oculta por defecto */
+.acc-module-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--erp-brand-accent, #0FB9B1);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 250ms ease;
+}
+
+.acc-module-card:hover,
+.acc-module-card:focus-visible {
+    transform: translateY(-4px);
+    box-shadow: var(--erp-shadow-card-hover, 0 12px 28px rgba(15, 47, 58, 0.14));
+    border-color: transparent;
+    color: inherit;
+    text-decoration: none;
+}
+
+.acc-module-card:hover::before,
+.acc-module-card:focus-visible::before {
+    transform: scaleX(1);
+}
+
+.acc-module-card:hover .acc-module-icon,
+.acc-module-card:focus-visible .acc-module-icon {
+    transform: scale(1.08);
+}
+
+.acc-module-card:hover .acc-module-arrow,
+.acc-module-card:focus-visible .acc-module-arrow {
+    background: var(--erp-brand-accent, #0FB9B1);
+    color: #fff;
+    transform: translateX(2px);
+}
+
+.acc-module-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+}
+
+.acc-module-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    transition: transform 250ms ease;
+}
+
+.acc-module-title {
+    font-weight: 700;
+    margin-bottom: 0.2rem;
+    color: #1e293b;
+}
+
+.acc-module-desc {
+    color: var(--erp-text-muted-cool, #64748B);
+    font-size: 0.85rem;
+    margin-bottom: 0;
+}
+
+.acc-module-arrow {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--erp-app-bg, #F6F8FA);
+    color: var(--erp-text-muted-cool, #64748B);
+    font-size: 0.95rem;
+    transition: background 250ms ease, color 250ms ease, transform 250ms ease;
+}
+
+.acc-module-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: var(--erp-space-4, 1rem);
+    padding-top: var(--erp-space-3, 0.75rem);
+    border-top: 1px dashed var(--erp-card-border, #E7ECEF);
+    font-size: 0.78rem;
+    color: var(--erp-text-muted-cool, #64748B);
+}
+
+.acc-module-footer i {
+    font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .acc-module-card,
+    .acc-module-card::before,
+    .acc-module-icon,
+    .acc-module-arrow {
+        transition: none;
+    }
+}

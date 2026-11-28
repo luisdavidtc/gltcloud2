@@ -1,0 +1,58 @@
+CAMBIOS PUNTUALES EN sales/views.py (NO reemplazar el archivo entero)
+
+1. Imports:
+from django.core.exceptions import ValidationError
+from cotizaciones.pos import contexto_pos
+from cotizaciones.services import preparar_venta, confirmar_venta
+
+2. Dentro de _render_pos, justo ANTES de render(...), agregar al contexto:
+    contexto.update(contexto_pos(request))
+   Usa el nombre real del diccionario de esa función (contexto/context).
+   Esto debe aplicarse a todas las respuestas del formulario, incluidas las de errores.
+   Manejar ValidationError con mensaje y retorno al listado de cotizaciones;
+   no renderizar una cotización vencida como una venta normal.
+
+3. En sale_create, DENTRO del transaction.atomic existente, después de verificar caja
+   y ANTES de `venta = form.save(commit=False)`:
+
+    cotizacion_origen = None
+    if request.POST.get('cotizacion_id'):
+        cotizacion_origen, datos_cotizacion = preparar_venta(request, request.POST['cotizacion_id'])
+        form = SaleForm(datos_cotizacion, empresa=empresa)
+        if not form.is_valid():
+            raise ValidationError('No se puede facturar la cotización con estos datos.')
+        producto_ids = datos_cotizacion.getlist('producto_id')
+        cantidades = datos_cotizacion.getlist('cantidad')
+        precios = datos_cotizacion.getlist('precio_unitario')
+        descuentos = datos_cotizacion.getlist('descuento_item')
+
+   Conserva el resto del guardado: inventario, consecutivo, pagos, cupo y caja.
+   Los pagos se mantienen en el POST original; deben cuadrar con el total del servidor.
+
+4. Después de registrar_venta_en_caja(venta), TODAVÍA DENTRO del mismo atomic:
+
+    if cotizacion_origen is not None:
+        confirmar_venta(request, cotizacion_origen, venta)
+
+   NO hacer esto después del COMMIT. Una discrepancia debe revertir TODA la venta.
+
+5. Cambiar `except ValueError as e:` por `except (ValueError, ValidationError) as e:`
+   para presentar las validaciones sin error 500. Usa e.messages para ValidationError.
+
+6. Mantener/agregar @requiere_modulo('ventas') en sale_create.
+   El parche POS revisado no conserva este decorador en esa vista.
+
+7. Stock concurrente: en el bucle existente, el ProductoEmpresa debe obtenerse con
+   select_for_update().get(producto=producto, empresa=empresa, activo=True) y mantenerse
+   dentro del atomic. preparar_venta ya bloquea estos registros para cotizaciones.
+   SQLite ignora select_for_update: esto NO soluciona su limitación de escritor único.
+
+8. El filtro heredado `Product(pk=..., empresa=empresa)` del POS solo admite productos
+   creados por la empresa. Para admitir catálogo compartido, buscar con:
+   Product.objects.filter(pk=prod_id, disponibilidad__empresa=empresa,
+                          disponibilidad__activo=True).distinct()
+   y validar de igual modo el queryset de cliente de SaleForm usando ClienteEmpresa.
+   Revisar esta compatibilidad en tu versión instalada antes de permitir cotizaciones
+   con clientes/productos compartidos. No escribir get_or_create en buscadores.
+
+NO usar este archivo como módulo Python: es una guía de inserciones sobre tu código actual.

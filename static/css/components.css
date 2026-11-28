@@ -1,0 +1,544 @@
+/* ===========================================================
+   GLT Cloud — components.css
+   Sistema de diseño global reutilizable (Rediseño visual completo,
+   inspirado en TrendyAdmin: https://bootstrapmade.com/demo/TrendyAdmin/)
+
+   Reskinea, a nivel de selector estándar de Bootstrap 5, TODOS los
+   componentes usados en las 85+ plantillas del ERP:
+   botones · cards · tablas · formularios · modales · alertas ·
+   badges/estados · dropdowns · paginación
+
+   REGLAS DE ESTE ARCHIVO:
+   - Solo estilos visuales (color, radio, sombra, espaciado,
+     tipografía, transición). Nunca cambia estructura ni añade/quita
+     elementos.
+   - Solo usa selectores de clase estándar de Bootstrap (.btn,
+     .card, .table, .modal-content, .alert, .badge, .dropdown-menu,
+     .pagination, .form-control...) + las clases utilitarias
+     `erp-*` ya existentes. No inventa clases nuevas que el HTML
+     tendría que adoptar.
+   - Cargar DESPUÉS de bootstrap.css, bootstrap-icons.css y
+     design-system.css; ANTES de styles.css y del CSS de cada
+     módulo (para que estos últimos puedan afinar detalles puntuales
+     sin duplicar lo que ya está aquí).
+   =========================================================== */
+
+/* ===================== Base tipográfica y de superficie ===================== */
+body {
+    color: var(--erp-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--erp-text);
+    letter-spacing: -0.01em;
+}
+
+a {
+    text-decoration: none;
+}
+
+hr {
+    border-color: var(--erp-border);
+    opacity: 1;
+}
+
+::selection {
+    background: var(--erp-brand-accent-soft);
+}
+
+/* Anillo de foco consistente y accesible en toda la app */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible {
+    outline: none;
+    box-shadow: var(--erp-focus-ring);
+}
+
+/* ===================== Botones ===================== */
+.btn {
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 0.55rem 1.1rem;
+    border-radius: var(--erp-radius-md);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    transition: transform var(--erp-transition-fast), box-shadow var(--erp-transition-fast),
+                background-color var(--erp-transition-fast), border-color var(--erp-transition-fast),
+                color var(--erp-transition-fast);
+    border-width: 1.5px;
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:not(.btn-sm):not(.btn-lg):hover {
+    transform: translateY(-1px);
+}
+
+.btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    border-radius: var(--erp-radius-sm);
+}
+
+.btn-lg {
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    border-radius: var(--erp-radius-lg);
+}
+
+.btn-primary,
+.erp-btn-accent {
+    background: var(--erp-brand-accent);
+    border-color: var(--erp-brand-accent);
+    color: #06211F;
+    box-shadow: 0 3px 10px rgba(15, 185, 177, 0.22);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.erp-btn-accent:hover,
+.erp-btn-accent:focus {
+    background: var(--erp-brand-accent-600);
+    border-color: var(--erp-brand-accent-600);
+    color: #06211F;
+    box-shadow: 0 6px 16px rgba(15, 185, 177, 0.3);
+}
+
+.btn-primary:active,
+.erp-btn-accent:active {
+    background: var(--erp-brand-accent-700) !important;
+    border-color: var(--erp-brand-accent-700) !important;
+}
+
+.btn-outline-primary {
+    color: var(--erp-brand-accent-700);
+    border-color: var(--erp-brand-accent);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    background: var(--erp-brand-accent);
+    border-color: var(--erp-brand-accent);
+    color: #06211F;
+}
+
+.btn-secondary,
+.btn-dark {
+    background: var(--erp-brand-900);
+    border-color: var(--erp-brand-900);
+}
+
+.btn-secondary:hover,
+.btn-dark:hover {
+    background: var(--erp-brand-800);
+    border-color: var(--erp-brand-800);
+}
+
+.btn-outline-secondary {
+    color: var(--erp-text-muted);
+    border-color: var(--erp-border-strong);
+}
+
+.btn-outline-secondary:hover {
+    background: var(--erp-surface-sunken);
+    border-color: var(--erp-border-strong);
+    color: var(--erp-text);
+}
+
+.btn-light {
+    background: var(--erp-surface);
+    border-color: var(--erp-border);
+    color: var(--erp-text);
+    box-shadow: var(--erp-shadow-sm);
+}
+
+.btn-light:hover {
+    background: var(--erp-surface-sunken);
+    color: var(--erp-text);
+}
+
+.btn-outline-success:hover { box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22); }
+.btn-outline-danger:hover  { box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2); }
+.btn-outline-warning:hover { box-shadow: 0 4px 12px rgba(217, 119, 6, 0.2); }
+.btn-outline-info:hover    { box-shadow: 0 4px 12px rgba(43, 108, 246, 0.2); }
+
+.btn-check:checked + .btn,
+.btn.active {
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.06);
+}
+
+.btn:disabled,
+.btn.disabled {
+    transform: none;
+    box-shadow: none;
+    opacity: 0.55;
+}
+
+/* Grupo de botones — sin doble borde ni radios internos sueltos */
+.btn-group > .btn {
+    border-radius: 0;
+}
+
+.btn-group > .btn:first-child {
+    border-top-left-radius: var(--erp-radius-md);
+    border-bottom-left-radius: var(--erp-radius-md);
+}
+
+.btn-group > .btn:last-child {
+    border-top-right-radius: var(--erp-radius-md);
+    border-bottom-right-radius: var(--erp-radius-md);
+}
+
+/* ===================== Cards ===================== */
+.card {
+    background: var(--erp-card-bg);
+    border: 1px solid var(--erp-card-border);
+    border-radius: var(--erp-radius-lg);
+    box-shadow: var(--erp-shadow-sm);
+}
+
+.card-header {
+    background: var(--erp-card-bg);
+    border-bottom: 1px solid var(--erp-border);
+    border-top-left-radius: var(--erp-radius-lg) !important;
+    border-top-right-radius: var(--erp-radius-lg) !important;
+    padding: 1rem 1.25rem;
+    font-size: 0.95rem;
+}
+
+.card-footer {
+    background: var(--erp-surface-alt);
+    border-top: 1px solid var(--erp-border);
+    border-bottom-left-radius: var(--erp-radius-lg) !important;
+    border-bottom-right-radius: var(--erp-radius-lg) !important;
+}
+
+.card-body {
+    padding: 1.25rem;
+}
+
+.card-title {
+    font-weight: 700;
+}
+
+/* ===================== Tablas ===================== */
+.table {
+    color: var(--erp-text);
+    --bs-table-bg: transparent;
+}
+
+.table > :not(caption) > * > * {
+    padding: 0.75rem 0.9rem;
+}
+
+.table thead th {
+    background-color: var(--erp-surface-alt);
+    color: var(--erp-text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--erp-border);
+    white-space: nowrap;
+}
+
+.table tbody tr {
+    transition: background-color var(--erp-transition-fast);
+}
+
+.table-hover tbody tr:hover {
+    background-color: var(--erp-brand-accent-soft);
+}
+
+.table td, .table th {
+    border-bottom-color: var(--erp-border);
+    vertical-align: middle;
+    font-size: 0.9rem;
+}
+
+.table-responsive {
+    border-radius: var(--erp-radius-md);
+}
+
+/* ===================== Formularios ===================== */
+.form-label {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--erp-text);
+    margin-bottom: 0.4rem;
+}
+
+.form-control,
+.form-select {
+    border: 1.5px solid var(--erp-border);
+    border-radius: var(--erp-radius-sm);
+    padding: 0.55rem 0.85rem;
+    font-size: 0.9rem;
+    color: var(--erp-text);
+    background-color: var(--erp-surface);
+    transition: border-color var(--erp-transition-fast), box-shadow var(--erp-transition-fast);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--erp-brand-accent);
+    box-shadow: var(--erp-focus-ring);
+}
+
+.form-control::placeholder {
+    color: var(--erp-text-soft);
+}
+
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled {
+    background-color: var(--erp-surface-sunken);
+    color: var(--erp-text-muted);
+}
+
+.form-check-input {
+    border: 1.5px solid var(--erp-border-strong);
+    width: 1.1em;
+    height: 1.1em;
+}
+
+.form-check-input:checked {
+    background-color: var(--erp-brand-accent);
+    border-color: var(--erp-brand-accent);
+}
+
+.form-check-input:focus {
+    box-shadow: var(--erp-focus-ring);
+    border-color: var(--erp-brand-accent);
+}
+
+.form-text {
+    color: var(--erp-text-muted);
+    font-size: 0.78rem;
+}
+
+.invalid-feedback {
+    font-size: 0.78rem;
+}
+
+.input-group-text {
+    background-color: var(--erp-surface-alt);
+    border: 1.5px solid var(--erp-border);
+    color: var(--erp-text-muted);
+}
+
+/* ===================== Modales ===================== */
+.modal-content {
+    border: none;
+    border-radius: var(--erp-radius-lg);
+    box-shadow: var(--erp-shadow-lg);
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--erp-border);
+    padding: 1.1rem 1.4rem;
+}
+
+.modal-header .modal-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+.modal-body {
+    padding: 1.4rem;
+}
+
+.modal-footer {
+    border-top: 1px solid var(--erp-border);
+    padding: 1rem 1.4rem;
+}
+
+.modal.fade .modal-dialog {
+    transform: translateY(16px) scale(0.98);
+    transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+}
+
+.modal.show .modal-dialog {
+    transform: translateY(0) scale(1);
+}
+
+.modal-backdrop {
+    --bs-backdrop-bg: transparent;
+    --bs-backdrop-opacity: 0;
+    --bs-backdrop-zindex: 1050;
+    /* Fixed offsets fill the viewport even with zoom on the root element. */
+    inset: 0;
+    width: auto;
+    height: auto;
+}
+
+/* ===================== Alertas ===================== */
+.alert {
+    border: 1px solid transparent;
+    border-radius: var(--erp-radius-md);
+    padding: 0.9rem 1.1rem;
+    font-size: 0.9rem;
+}
+
+.alert-success { background: #ECFDF5; border-color: #BBF7D0; color: #14532D; }
+.alert-danger  { background: #FEF2F2; border-color: #FECACA; color: #7F1D1D; }
+.alert-warning { background: #FFFBEB; border-color: #FDE68A; color: #78350F; }
+.alert-info    { background: var(--erp-tech-blue-soft); border-color: #BFD5FD; color: #1E3A8A; }
+.alert-primary { background: var(--erp-brand-accent-soft); border-color: #9FE3DF; color: var(--erp-brand-900); }
+
+/* ===================== Badges / estados ===================== */
+.badge {
+    font-weight: 600;
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    padding: 0.4em 0.65em;
+    border-radius: var(--erp-radius-pill);
+}
+
+.badge.bg-primary { background-color: var(--erp-brand-accent) !important; color: #06211F !important; }
+.badge.bg-info { background-color: var(--erp-tech-blue) !important; }
+.badge.bg-primary-subtle { background-color: var(--erp-brand-accent-soft) !important; color: var(--erp-brand-900) !important; }
+
+/* Badges de estado (órdenes de reparación, ventas, contabilidad, etc.) */
+.estado-badge,
+[class*="estado-"] {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+/* ===================== Dropdowns ===================== */
+.dropdown-menu {
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius-md);
+    box-shadow: var(--erp-shadow-md);
+    padding: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.dropdown-item {
+    border-radius: var(--erp-radius-sm);
+    padding: 0.55rem 0.75rem;
+    transition: background-color var(--erp-transition-fast);
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+    background-color: var(--erp-brand-accent-soft);
+    color: var(--erp-brand-900);
+}
+
+.dropdown-item.active,
+.dropdown-item:active {
+    background-color: var(--erp-brand-accent);
+    color: #06211F;
+}
+
+.dropdown-item-text {
+    padding: 0.4rem 0.75rem;
+}
+
+.dropdown-divider {
+    border-color: var(--erp-border);
+}
+
+/* ===================== Paginación ===================== */
+.pagination .page-link {
+    border: 1px solid var(--erp-border);
+    color: var(--erp-text);
+    border-radius: var(--erp-radius-sm);
+    margin: 0 0.15rem;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.75rem;
+    transition: background-color var(--erp-transition-fast), color var(--erp-transition-fast);
+}
+
+.pagination .page-link:hover {
+    background-color: var(--erp-brand-accent-soft);
+    color: var(--erp-brand-900);
+    border-color: var(--erp-brand-accent);
+}
+
+.pagination .page-item.active .page-link {
+    background-color: var(--erp-brand-accent);
+    border-color: var(--erp-brand-accent);
+    color: #06211F;
+}
+
+.pagination .page-item.disabled .page-link {
+    background-color: transparent;
+    color: var(--erp-text-soft);
+    border-color: var(--erp-border);
+}
+
+/* ===================== Tabs / Nav pills (usados en algunos módulos) ===================== */
+.nav-tabs {
+    border-bottom: 1px solid var(--erp-border);
+}
+
+.nav-tabs .nav-link {
+    border: none;
+    color: var(--erp-text-muted);
+    font-weight: 600;
+    font-size: 0.88rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 2px solid transparent;
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--erp-brand-900);
+    background: transparent;
+    border-bottom-color: var(--erp-brand-accent);
+}
+
+.nav-pills .nav-link.active {
+    background-color: var(--erp-brand-accent);
+    color: #06211F;
+}
+
+/* ===================== Tooltips / Popovers ===================== */
+.tooltip .tooltip-inner {
+    background-color: var(--erp-brand-900);
+    border-radius: var(--erp-radius-sm);
+    font-size: 0.78rem;
+}
+
+/* ===================== Scrollbars discretos (webkit) ===================== */
+.erp-sidebar::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.erp-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: var(--erp-radius-pill);
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: var(--erp-border-strong);
+    border-radius: var(--erp-radius-pill);
+}
+
+/* ===================== Animaciones discretas de entrada ===================== */
+.card,
+.erp-card {
+    animation: erp-fade-in-up 0.3s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .erp-card,
+    .btn,
+    .modal.fade .modal-dialog {
+        animation: none !important;
+        transition: none !important;
+    }
+}

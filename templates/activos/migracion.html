@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block page_title %}Migración de activos fijos{% endblock %}
+{% block content %}
+<div class="erp-card p-3">
+    <p>Configura las categorías y sus cuentas en Contabilidad antes de cargar el archivo. Usa el código de cada categoría y fechas AAAA-MM-DD.</p>
+    <p>Si dejas vacía la depreciación acumulada, se calcula hasta la fecha inicial del ERP. Si ya tienes el saldo en libros, puedes enviar ambos valores para validarlos. Los activos totalmente depreciados conservan el estado en uso.</p>
+    <p>En método usa <code>lineal</code>, <code>suma_digitos</code> o <code>no_depreciable</code>. Si lo dejas vacío, se usa el de la categoría.</p>
+    <a class="btn btn-outline-secondary mb-3" href="{% url 'activos:plantilla' %}">Descargar plantilla Excel</a>
+    <a class="btn btn-outline-secondary mb-3" href="{% url 'activos:listado' %}">Volver a activos</a>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+    <button class="btn erp-btn-accent">Validar y registrar saldos iniciales</button></form>
+</div>
+{% endblock %}

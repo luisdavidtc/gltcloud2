@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><i class="bi bi-box-seam"></i> Inventario</li>
+        <li class="breadcrumb-item active" aria-current="page">Conteo físico</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo">
+        <i class="bi bi-clipboard-check"></i>
+        <span>Conteo físico · {{ empresa.nombre_comercial }}</span>
+    </div>
+</div>
+
+{% if abierto %}
+<div class="erp-card p-3 p-md-4 erp-animate-in mb-3">
+    <p class="mb-2"><span class="badge text-bg-warning">Conteo abierto</span>
+        #{{ abierto.pk }} · {{ abierto.descripcion_alcance }} · iniciado {{ abierto.fecha_inicio|date:"d/m/Y H:i" }}</p>
+    <p class="text-muted small">Mientras esté abierto no se puede facturar en esta empresa.</p>
+    <a href="{% url 'inventory:conteo_detail' abierto.pk %}" class="btn btn-primary"><i class="bi bi-clipboard-check"></i> Continuar conteo</a>
+</div>
+{% else %}
+<div class="erp-card p-3 p-md-4 erp-animate-in" style="max-width: 640px;">
+    <p class="text-muted small">
+        Al iniciar se toma una foto del stock del sistema y se bloquea la facturación en
+        <strong>{{ empresa.nombre_comercial }}</strong> hasta aprobar o cancelar el conteo.
+        Cada empresa se cuenta por separado.
+    </p>
+    <form method="post" action="{% url 'inventory:conteo_iniciar' %}">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="id_alcance">Alcance</label>
+            <select name="alcance" id="id_alcance" class="form-select">
+                <option value="general">General (todos los productos)</option>
+                <option value="categoria">Por categoría</option>
+            </select>
+        </div>
+        <div class="mb-3 d-none" id="bloqueCategoria">
+            <label class="form-label fw-semibold" for="id_categoria">Categoría</label>
+            <select name="categoria" id="id_categoria" class="form-select">
+                {% for c in categorias %}<option value="{{ c.pk }}">{{ c.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="id_observaciones">Observaciones</label>
+            <textarea name="observaciones" id="id_observaciones" rows="2" class="form-control"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-play-circle"></i> Iniciar conteo</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="mt-4 text-end"><a href="{% url 'inventory:conteo_historial' %}" class="small text-muted">Historial</a></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var a = document.getElementById('id_alcance'), b = document.getElementById('bloqueCategoria');
+    if (a && b) { a.addEventListener('change', function () { b.classList.toggle('d-none', a.value !== 'categoria'); }); }
+})();
+</script>
+{% endblock %}

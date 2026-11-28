@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Nota crédito {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Nota crédito · {{ venta.numero }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-9"><div class="card"><div class="card-body">
+    <div class="alert alert-info small py-2">La factura original no se modifica. Las unidades devueltas regresan al inventario y el dinero
+        {% if credito %}se descuenta primero del saldo del crédito del cliente; solo el excedente se reembolsa{% else %}se devuelve al cliente por el método que elijas{% endif %}.
+        Para un cambio de producto: emite esta nota y registra la nueva venta en el POS.</div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>Producto</th><th class="text-end">Vendida</th><th class="text-end">Ya devuelta</th><th style="width:130px">A devolver</th></tr></thead>
+            <tbody>{% for it, vendida, devuelta, disponible in filas %}
+                <tr><td>{{ it.producto.nombre }}</td><td class="text-end">{{ vendida }}</td><td class="text-end">{{ devuelta }}</td>
+                    <td>{% if disponible %}<input step="{% if it.producto.unidad_medida == 'UND' %}1{% else %}0.001{% endif %}" type="number" name="cant_{{ it.pk }}" min="0" max="{{ disponible|stringformat:'s' }}" value="0" class="form-control form-control-sm">{% else %}<span class="text-muted small">Completa</span>{% endif %}</td></tr>
+            {% endfor %}</tbody></table></div>
+        <div class="row g-2">
+            <div class="col-md-5"><label class="form-label small fw-semibold">Motivo *</label>
+                <select name="motivo" class="form-select form-select-sm" required>{% for v, n in motivos %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></div>
+            <div class="col-md-7"><label class="form-label small fw-semibold">Reembolso por{% if credito %} (si excede el saldo){% endif %}</label>
+                <select name="metodo" class="form-select form-select-sm"><option value="">—</option>{% for m in metodos %}<option value="{{ m.pk }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+        </div>
+        <label class="form-label small fw-semibold mt-2">Detalle *</label>
+        <textarea name="detalle" class="form-control" rows="2" minlength="5" required placeholder="Ej.: producto defectuoso, el cliente lo devolvió"></textarea>
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="reingresa" id="reingresa" checked><label class="form-check-label small" for="reingresa">Reingresar las unidades al inventario</label></div>
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="confirmar" id="confirmarNc" required><label class="form-check-label small" for="confirmarNc">Confirmo la emisión de esta nota crédito. Queda registrada con mi usuario, fecha y motivo.</label></div>
+        <div class="d-flex gap-2 mt-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm">Cancelar</a><button class="btn btn-success btn-sm">Emitir nota crédito</button></div>
+    </form></div></div></div></div>
+{% endblock %}

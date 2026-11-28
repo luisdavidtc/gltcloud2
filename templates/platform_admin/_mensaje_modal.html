@@ -1,0 +1,29 @@
+<div class="modal fade aviso-plataforma" tabindex="-1" aria-labelledby="avisoTitulo{{ m.pk }}" aria-hidden="true"
+     data-id="{{ m.pk }}" data-preview="{% if preview %}1{% else %}0{% endif %}"
+     {% if not preview %}data-cerrar="{% url 'avisos:cerrar' m.pk %}"{% endif %}>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="avisoTitulo{{ m.pk }}">{{ m.titulo }}</h5>
+                <button type="button" class="btn-close aviso-cerrar" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                {% if m.imagen_datos %}<img src="{{ m.imagen_data_uri }}" alt="" class="img-fluid rounded mb-3 w-100">{% endif %}
+                {% with v=m.video %}{% if v %}
+                    {% if v.0 == 'iframe' %}
+                    <div class="ratio ratio-16x9 mb-3"><iframe src="{{ v.1 }}" title="Video" allowfullscreen
+                        allow="accelerometer; autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+                    {% else %}
+                    <video src="{{ v.1 }}" controls class="w-100 rounded mb-3"></video>
+                    {% endif %}
+                {% endif %}{% endwith %}
+                {% if m.contenido %}<div>{{ m.contenido|urlize|linebreaksbr }}</div>{% endif %}
+            </div>
+            {% if m.boton_url %}
+            <div class="modal-footer border-0 pt-0">
+                <a href="{{ m.boton_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">{{ m.boton_texto|default:"Ver más" }}</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>

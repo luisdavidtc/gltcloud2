@@ -1,0 +1,413 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<form method="post" id="ordenForm" enctype="multipart/form-data"
+      data-iva-servicio="{{ iva_servicio }}"
+      data-referencia-url="{% url 'repairs:equipo_foto_referencia' %}"
+      data-productos-url="{% url 'sales:product_search' %}"
+      data-clientes-url="{% url 'repairs:client_search' %}"
+      data-clientes-modal-url="{% url 'clients:client_modal_list' %}">
+    {% csrf_token %}
+
+    {{ form.non_field_errors }}
+    <div class="repair-pos">
+        <section class="repair-pos-panel" aria-labelledby="repair-catalog-title">
+            <div class="repair-pos-heading">
+                <div><h2 id="repair-catalog-title">Productos y servicios</h2><p>Selecciona repuestos del inventario o añade un servicio manual.</p></div>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="agregarManual"><i class="bi bi-plus-lg"></i> Servicio o repuesto manual</button>
+            </div>
+            <label class="visually-hidden" for="productoBuscar">Buscar productos</label>
+            <div class="input-group mb-3"><span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" id="productoBuscar" class="form-control" placeholder="Buscar por nombre, código o código de barras" autocomplete="off">
+                <span class="input-group-text"><kbd>F2</kbd></span>
+            </div>
+            <p id="productosEstado" class="small text-muted" role="status"></p>
+            <div id="productoResultados" class="repair-product-grid"></div>
+            <div class="repair-product-pages">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="productosAnterior" disabled>Anterior</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="productosSiguiente" disabled>Siguiente</button>
+            </div>
+        </section>
+        <section class="repair-pos-panel" aria-labelledby="repair-summary-title">
+            <div class="repair-pos-heading"><h2 id="repair-summary-title">Resumen de la orden</h2><span class="repair-status">Recibido</span></div>
+            <div class="mb-3">
+                            <label class="form-label fw-semibold" for="clienteBuscar">Cliente <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="flex-grow-1 position-relative">
+                                    <input type="text" id="clienteBuscar" class="form-control"
+                                           placeholder="Buscar por nombre, cédula o teléfono"
+                                           autocomplete="off">
+                                    <div id="clienteResultados" class="list-group position-absolute w-100 shadow"
+                                         style="display:none; z-index:2000; max-height:260px; overflow-y:auto; background:#fff; border:1px solid #dee2e6; border-radius:.375rem;"></div>
+                                    <select name="cliente" id="id_cliente" class="form-select d-none">
+                                        <option value="">---------</option>
+                                        {% for c in form.cliente.field.queryset %}
+                                        <option value="{{ c.id }}" {% if form.cliente.value|stringformat:'s' == c.id|stringformat:'s' %}selected{% endif %}>{{ c.nombre_completo }} ({{ c.documento }})</option>
+                                        {% endfor %}
+                                    </select>
+                                    <div id="clienteSeleccionado" class="erp-cliente-chip d-none mt-2 d-flex align-items-center gap-2 border rounded px-2 py-1 bg-light">
+                                        <i class="bi bi-person-check text-primary"></i>
+                                        <span id="clienteNombre" class="small fw-semibold"></span>
+                                        <button type="button" class="btn-close ms-auto" id="clienteLimpiar" aria-label="Quitar"></button>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn erp-btn-accent flex-shrink-0" title="Nuevo cliente"
+                                        data-bs-toggle="modal" data-bs-target="#modalNuevoCliente">
+                                    <i class="bi bi-person-plus"></i>
+                                </button>
+                            </div>
+                            {% for e in form.cliente.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+
+            </div>
+            <div class="repair-intake-bar">
+                <button type="button" class="btn erp-btn-accent repair-add-device" data-bs-toggle="modal" data-bs-target="#modalEquipo"><i class="bi bi-plus-lg"></i> Agregar equipo</button>
+                <fieldset>
+                    <legend class="form-label">Entrega prevista</legend>
+                    <div class="repair-delivery-inputs">
+                        <label class="visually-hidden" for="{{ form.fecha_entrega_prevista.id_for_label }}">Fecha de entrega</label>{{ form.fecha_entrega_prevista }}
+                        <label class="visually-hidden" for="{{ form.hora_entrega_prevista.id_for_label }}">Hora de entrega</label>{{ form.hora_entrega_prevista }}
+                    </div>
+                    {{ form.fecha_entrega_prevista.errors }}{{ form.hora_entrega_prevista.errors }}
+                </fieldset>
+                <div><label for="{{ form.costo_estimado.id_for_label }}" class="form-label">Costo estimado</label>{{ form.costo_estimado }}{{ form.costo_estimado.errors }}
+                </div>
+                <div><label for="{{ form.tecnico_servicio.id_for_label }}" class="form-label">Seleccionar técnico</label>{{ form.tecnico_servicio }}{{ form.tecnico_servicio.errors }}</div>
+            </div>
+            <div class="repair-device-summary">
+                    <div id="equipoVacio" {% if form.equipo.value %}class="d-none"{% endif %}>
+                        <p class="text-muted small mb-0">Aún no has agregado un equipo.</p>
+                        {% if form.equipo.errors or form.falla_reportada.errors %}
+                            <div class="text-danger small mt-2">Completa la información del equipo antes de continuar.</div>
+                        {% endif %}
+                    </div>
+                    <div id="equipoResumen" {% if not form.equipo.value %}class="d-none"{% endif %}>
+                        <div class="repair-device-compact">
+                            <figure class="repair-reference mb-0" data-referencia hidden>
+                                <img alt="Foto de referencia del inventario">
+                            </figure>
+                            <div><h3 class="mb-0" id="resEquipoTitulo"></h3><p class="text-muted small mb-0" id="resEquipoDatos"></p></div>
+                        </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-3" data-bs-toggle="modal" data-bs-target="#modalEquipo">
+                            <i class="bi bi-pencil"></i> Editar equipo
+                        </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-3" id="btnDiagnosticoInicial" data-bs-toggle="modal" data-bs-target="#modalEquipo">
+                            <i class="bi bi-clipboard-pulse"></i> Diagnóstico inicial
+                        </button>
+                    </div>
+
+
+            </div>
+            <h3 class="repair-pos-section-title">Artículos de la orden</h3>
+            <div class="repair-labor">
+                <div><label for="{{ form.mano_obra.id_for_label }}" class="form-label mb-0">Mano de obra</label>
+                    <p class="small text-muted mb-0">Se agrega como Reparación general.</p>
+                </div>
+                <div class="repair-tax-fields">{{ form.mano_obra }}{{ form.mano_obra.errors }}
+                    <label class="visually-hidden" for="{{ form.tipo_iva_mano_obra.id_for_label }}">IVA de mano de obra</label>{{ form.tipo_iva_mano_obra }}{{ form.tipo_iva_mano_obra.errors }}
+                </div>
+            </div>
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Descripción</th>
+                                            <th style="width: 100px;">Cantidad</th>
+                                            <th style="width: 130px;">Precio final unit.</th>
+                                            <th class="text-end" style="width: 120px;">Subtotal</th>
+                                            <th style="width: 40px;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="partesBody">
+                                        <tr id="filaManoObra" hidden><td>Reparación general</td><td>1</td><td id="precioManoObra"></td><td class="text-end" id="totalManoObra"></td><td></td></tr>
+                                        <tr id="filaVacia"><td colspan="5" class="text-center text-muted py-3">Sin artículos agregados.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+
+            <div class="mb-3 mt-3"><label for="{{ form.observaciones.id_for_label }}" class="form-label">Observaciones</label>{{ form.observaciones }}{{ form.observaciones.errors }}</div>
+            <dl class="row repair-totals mb-0" aria-live="polite">
+                <dt class="col-7 fw-normal text-muted">Costo estimado</dt>
+                <dd class="col-5 text-end"><span id="resEstimado">—</span></dd>
+                <dt class="col-7 fw-normal text-muted" id="etiquetaBaseGravable" hidden>Base gravable</dt>
+                <dd class="col-5 text-end" id="resBaseGravable" hidden></dd>
+                <dt class="col-7 fw-normal text-muted">IVA incluido en la orden</dt>
+                <dd class="col-5 text-end" id="resIva">$ 0</dd>
+                <dt class="col-7 fw-bold border-top pt-2">Total de la orden</dt>
+                <dd class="col-5 text-end fw-bold fs-5 border-top pt-2" id="resTotal">$ 0</dd>
+            </dl>
+            <div class="repair-pos-footer">
+                <a href="{% url 'repairs:order_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn erp-btn-confirmar" id="btnCrearOrden"><i class="bi bi-check-lg"></i> Guardar servicio <kbd>F9</kbd></button>
+            </div>
+        </section>
+    </div>
+<!-- ============ Modal: Agregar equipo ============ -->
+<div class="modal fade erp-modal-elegante" id="modalEquipo" tabindex="-1" aria-labelledby="modalEquipoTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalEquipoTitulo"><i class="bi bi-phone-fill text-primary"></i> Información del dispositivo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_equipo">Tipo de equipo <span class="text-danger">*</span></label>
+                        {{ form.equipo }}{{ form.equipo.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_marca">Marca</label>
+                        {{ form.marca }}{{ form.marca.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_modelo_equipo">Modelo</label>
+                        {{ form.modelo_equipo }}{{ form.modelo_equipo.errors }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="id_diagnostico">Diagnóstico inicial</label>
+                        {{ form.diagnostico }}{{ form.diagnostico.errors }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="id_falla_reportada">Daño reportado *</label>
+                        {{ form.falla_reportada }}{{ form.falla_reportada.errors }}
+                    </div>
+
+                    <figure class="col-12 repair-reference mb-0" data-referencia hidden>
+                        <img alt="Foto de referencia del inventario">
+                        <figcaption class="small text-muted">Foto de referencia del inventario</figcaption>
+                    </figure>
+                    <details class="col-12"{% if form.color.errors or form.imei.errors or form.imei2.errors or form.numero_serie.errors or form.patron_acceso.errors or form.estado_fisico.errors or form.accesorios_entregados.errors %} open{% endif %}>
+                        <summary>Datos opcionales del equipo</summary>
+                        <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_color">Color</label>
+                        {{ form.color }}{{ form.color.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_imei">IMEI 1</label>
+                        {{ form.imei }}{{ form.imei.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_imei2">IMEI 2 <span class="text-muted fw-normal">(opcional)</span></label>
+                        {{ form.imei2 }}{{ form.imei2.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_numero_serie">Número de serie</label>
+                        {{ form.numero_serie }}{{ form.numero_serie.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_patron_acceso">Patrón / PIN / Contraseña</label>
+                        {{ form.patron_acceso }}{{ form.patron_acceso.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_estado_fisico">Estado físico</label>
+                        {{ form.estado_fisico }}{{ form.estado_fisico.errors }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1" for="id_accesorios_entregados">Accesorios entregados</label>
+                        {{ form.accesorios_entregados }}{{ form.accesorios_entregados.errors }}
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-2">Checklist de estado físico</label>
+                        <div class="erp-checklist-fisico">
+                            <label class="erp-checklist-item">{{ form.chk_pantalla }}{{ form.chk_pantalla.errors }} <i class="bi bi-phone"></i> Pantalla</label>
+                            <label class="erp-checklist-item">{{ form.chk_camara }}{{ form.chk_camara.errors }} <i class="bi bi-camera"></i> Cámara</label>
+                            <label class="erp-checklist-item">{{ form.chk_tapa }}{{ form.chk_tapa.errors }} <i class="bi bi-square"></i> Tapa/Carcasa</label>
+                            <label class="erp-checklist-item">{{ form.chk_botones }}{{ form.chk_botones.errors }} <i class="bi bi-power"></i> Botones</label>
+                            <label class="erp-checklist-item">{{ form.chk_microfono }}{{ form.chk_microfono.errors }} <i class="bi bi-mic"></i> Micrófono</label>
+                            <label class="erp-checklist-item">{{ form.chk_parlante }}{{ form.chk_parlante.errors }} <i class="bi bi-volume-up"></i> Parlante</label>
+                        </div>
+                        <div class="form-text">Marca únicamente lo que presente daño u observación.</div>
+                    </div>
+
+                        </div>
+                    </details>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-2">Fotos del equipo</label>
+                        <div class="d-flex gap-2 flex-wrap mb-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTomarFoto">
+                                <i class="bi bi-camera-fill"></i> Tomar fotografía
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnAdjuntarFoto">
+                                <i class="bi bi-paperclip"></i> Adjuntar imágenes
+                            </button>
+                        </div>
+                        <input type="file" accept="image/*" capture="environment" id="inputTomarFoto" class="d-none">
+                        <input type="file" accept="image/*" multiple id="inputAdjuntarFoto" class="d-none">
+                        <!-- Este input SÍ viaja con el <form> principal (name="fotos_equipo"); los
+                             dos botones de arriba solo alimentan su FileList vía DataTransfer. -->
+                        <input type="file" name="fotos_equipo" id="inputFotosReal" class="d-none" multiple accept="image/*">
+                        <div id="fotosPreview" class="erp-fotos-preview"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn erp-btn-accent" id="btnGuardarEquipo">
+                    <i class="bi bi-save"></i> Guardar equipo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+</form>
+<!-- ============ Modal: Nuevo / buscar cliente (reutilizado del POS) ============ -->
+<div class="modal fade erp-modal-elegante" id="modalNuevoCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus-fill text-primary"></i> Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="position-relative mb-2">
+                    <input type="text" id="modalClienteBuscar" class="form-control"
+                           placeholder="Buscar por nombre, documento o teléfono...">
+                </div>
+                <div class="table-responsive mb-3" style="max-height: 220px; overflow-y: auto;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Documento</th><th>Nombre</th><th>Tipo</th>
+                                <th>Teléfono</th><th>Ciudad</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalClienteTabla">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Escribe para buscar…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <hr>
+                <h6 class="fw-semibold mb-3"><i class="bi bi-person-vcard"></i> Crear cliente nuevo</h6>
+                <form id="formNuevoCliente" novalidate
+                      data-crear-url="{% url 'clients:client_create_ajax' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Tipo de persona</label>
+                        <div class="d-flex gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaNatural" value="natural" checked>
+                                <label class="form-check-label" for="tipoPersonaNatural">Persona Natural</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaJuridica" value="juridica">
+                                <label class="form-check-label" for="tipoPersonaJuridica">Persona Jurídica</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tipo de identificación</label>
+                            <select name="tipo_identificacion" class="form-select">
+                                <option value="cedula_ciudadania" selected>Cédula de Ciudadanía</option>
+                                <option value="nit">NIT</option>
+                                <option value="cedula_extranjeria">Cédula de Extranjería</option>
+                                <option value="tarjeta_identidad">Tarjeta de Identidad</option>
+                                <option value="registro_civil">Registro Civil</option>
+                                <option value="pasaporte">Pasaporte</option>
+                                <option value="ppt">Permiso por Protección Temporal (PPT)</option>
+                                <option value="doc_extranjero">Documento de Identificación Extranjero</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Documento <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="flex-grow-1">
+                                    <input type="text" name="documento" class="form-control" required>
+                                </div>
+                                <div id="modalWrapDigitoVerificacion" class="d-none" style="width: 80px;">
+                                    <label class="form-label small fw-semibold mb-1" for="modalDigitoVerificacion">DV</label>
+                                    <input type="text" name="digito_verificacion" id="modalDigitoVerificacion" class="form-control" maxlength="1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nombre <span class="text-danger">*</span></label>
+                            <input type="text" name="nombre" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Apellido</label>
+                            <input type="text" name="apellido" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Correo</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Celular</label>
+                            <input type="text" name="celular" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Ciudad</label>
+                            <input type="text" name="ciudad" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Dirección</label>
+                            <input type="text" name="direccion" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Huella dactilar</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-fingerprint"></i></span>
+                                <input type="text" class="form-control" value="" placeholder="Próximamente — integración biométrica" disabled>
+                            </div>
+                            <div class="form-text">Campo reservado para futuras integraciones de lector de huella.</div>
+                        </div>
+                    </div>
+                    <div id="modalClienteErrores" class="text-danger small mt-2"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn erp-btn-accent">
+                            <i class="bi bi-save"></i> Guardar y seleccionar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plantilla de fila de repuesto -->
+<template id="filaParteTemplate">
+    <tr class="parte-fila">
+        <td>
+            <input type="text" name="parte_descripcion" class="form-control form-control-sm descripcion" placeholder="Descripción del repuesto">
+            <input type="hidden" name="parte_producto_id" class="prod-id">
+            <small class="text-muted info-stock"></small>
+        </td>
+        <td><input type="number" name="parte_cantidad" class="form-control form-control-sm cantidad" value="1" min="1"></td>
+        <td><input type="number" name="parte_precio" class="form-control form-control-sm precio" value="0" step="0.01" min="0"></td>
+        <td class="text-end subtotal-celda">$ 0</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger quitar"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+{{ partes_formulario|json_script:"partes-iniciales" }}
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/repairs.css' %}?v=pos-3" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/clients_modal.js' %}"></script>
+<script src="{% static 'js/precio_input.js' %}"></script>
+<script src="{% static 'js/order_form.js' %}?v=pos-servicio-6"></script>
+{% endblock %}

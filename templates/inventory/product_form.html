@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card">
+            <div class="card-body p-4">
+                <form method="post" enctype="multipart/form-data" novalidate id="productoForm"{% if not form.instance.pk %} data-producto-nuevo{% endif %}>
+                    {% csrf_token %}
+                    {{ form.non_field_errors }}
+                    <div class="row g-3">
+                        {% for field in form %}
+                        {% if field.name == 'precio_venta' %}
+                        <div class="col-md-6" id="grupoListaPrecios">
+                            <div class="row g-2">
+                                <div class="col-sm-6" id="controlListaPrecios" hidden>
+                                    <label class="form-label fw-semibold" for="listaPrecios">Lista de precios</label>
+                                    <select class="form-select" id="listaPrecios">
+                                        <option value="precio_venta">Precio de venta</option>
+                                        <option value="precio_mayorista">Precio mayorista</option>
+                                        <option value="precio_detal">Precio detallista</option>
+                                        <option value="precio_personalizado">Precio personalizado</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    {% for precio in form %}
+                                    {% if precio.name == 'precio_venta' or precio.name == 'precio_mayorista' or precio.name == 'precio_detal' or precio.name == 'precio_personalizado' %}
+                                    <div data-campo-precio="{{ precio.name }}"{% if precio.errors %} data-precio-invalido{% endif %}>
+                                        <label class="form-label fw-semibold" for="{{ precio.id_for_label }}">{% if precio.name == 'precio_detal' %}Precio detallista{% else %}{{ precio.label }}{% endif %}</label>
+                                        {{ precio }}
+                                        {% for error in precio.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% elif field.name != 'precio_detal' and field.name != 'precio_mayorista' and field.name != 'precio_personalizado' and field.name != 'tipo_iva_compra' and field.name != 'impuesto_compra_porcentaje' and field.name != 'aplica_impoconsumo_compra' and field.name != 'impoconsumo_compra_porcentaje' and field.name != 'tipo_iva_venta' and field.name != 'impuesto_venta_porcentaje' and field.name != 'alcance' and field.name != 'empresas_seleccionadas' and field.name != 'visible_en_tienda' %}
+                        <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+                            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {% if field.name == 'codigo' %}
+                            <div class="input-group">
+                                {{ field }}
+                                <button type="button" class="btn btn-outline-secondary" id="btnGenerarCodigo"
+                                        title="Generar un código aleatorio">
+                                    <i class="bi bi-shuffle"></i> Generar
+                                </button>
+                            </div>
+                            {% else %}
+                            {{ field }}
+                            {% endif %}
+                            {% for error in field.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    <script>
+                    (() => {
+                        const grupo = document.getElementById('grupoListaPrecios');
+                        const lista = document.getElementById('listaPrecios');
+                        const campos = grupo.querySelectorAll('[data-campo-precio]');
+                        const actualizar = () => {
+                            campos.forEach(campo => {
+                                campo.hidden = campo.dataset.campoPrecio !== lista.value;
+                            });
+                        };
+                        for (const opcion of lista.options) {
+                            if (grupo.querySelector(`[data-campo-precio="${opcion.value}"][data-precio-invalido]`)) {
+                                opcion.textContent += ' (revisar)';
+                            }
+                        }
+                        const invalido = grupo.querySelector('[data-precio-invalido]');
+                        if (invalido) lista.value = invalido.dataset.campoPrecio;
+                        lista.addEventListener('change', actualizar);
+                        actualizar();
+                        document.getElementById('controlListaPrecios').hidden = false;
+                    })();
+                    </script>
+
+                    {% if not form.instance.producto_base_id %}
+                    {% include 'inventory/_variantes_form.html' %}
+                    {% else %}
+                    <p class="mt-3 small">Variante de <a href="{% url 'inventory:product_update' form.instance.producto_base_id %}">{{ form.instance.producto_base.nombre }}</a></p>
+                    {% endif %}
+
+                    {% if 'tienda_online' in modulos_activos_codigos %}
+                    <!-- ===================== TIENDA ONLINE ===================== -->
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-uppercase text-muted mb-3">Tienda online</h6>
+                    <div class="form-check form-switch">
+                        {{ form.visible_en_tienda }}
+                        <label class="form-check-label fw-semibold" for="{{ form.visible_en_tienda.id_for_label }}">{{ form.visible_en_tienda.label }}</label>
+                        <div class="form-text">{{ form.visible_en_tienda.help_text }}</div>
+                    </div>
+                    {% endif %}
+
+                    {% if puede_compartir_catalogo %}
+                    <!-- ===================== COMPARTIR ENTRE EMPRESAS (Fase N) ===================== -->
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-uppercase text-muted mb-3">Disponibilidad entre empresas</h6>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">{{ form.alcance.label }}</label>
+                            {{ form.alcance }}
+                            <div class="form-text">{{ form.alcance.help_text }}</div>
+                        </div>
+                        <div class="col-12" id="grupoEmpresasSeleccionadas">
+                            <label class="form-label fw-semibold">{{ form.empresas_seleccionadas.label }}</label>
+                            {{ form.empresas_seleccionadas }}
+                            {% if not form.empresas_seleccionadas.field.queryset.all %}
+                            <div class="form-text text-muted">No tienes otras empresas con acceso todavía (ver Superadmin &gt; Empresas y Usuarios &gt; Accesos).</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        var radios = document.querySelectorAll('.erp-radio-alcance input[type="radio"]');
+                        var grupo = document.getElementById('grupoEmpresasSeleccionadas');
+                        function actualizar() {
+                            var marcado = document.querySelector('.erp-radio-alcance input[type="radio"]:checked');
+                            grupo.style.display = (marcado && marcado.value === 'seleccionadas') ? '' : 'none';
+                        }
+                        radios.forEach(function (r) { r.addEventListener('change', actualizar); });
+                        actualizar();
+                    });
+                    </script>
+                    {% endif %}
+
+                    <!-- ===================== IMPUESTOS DE COMPRA ===================== -->
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-uppercase text-muted mb-3">Impuestos de compra</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.tipo_iva_compra.id_for_label }}">Clasificación tributaria</label>
+                            {{ form.tipo_iva_compra }}
+                        </div>
+                        <div class="col-md-6" id="grupoImpuestoCompra">
+                            <label class="form-label fw-semibold" for="{{ form.impuesto_compra_porcentaje.id_for_label }}">Impuesto de compra (%)</label>
+                            {{ form.impuesto_compra_porcentaje }}
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <div class="card bg-light border-0">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-3">Más cargos compras <i class="bi bi-percent"></i></h6>
+                                <div id="cargosAdicionalesBody"></div>
+                                <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="btnAgregarCargo">
+                                    <i class="bi bi-plus-lg"></i> Agregar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mt-1">
+                        <h6 class="fw-bold text-uppercase text-muted mb-2 mt-2">Impuesto Impoconsumo en compra</h6>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.aplica_impoconsumo_compra.id_for_label }}">Aplicar Impoconsumo en compra (Sí/No)</label>
+                            {{ form.aplica_impoconsumo_compra }}
+                        </div>
+                        <div class="col-md-6" id="grupoImpoconsumoCompra">
+                            <label class="form-label fw-semibold" for="{{ form.impoconsumo_compra_porcentaje.id_for_label }}">Impoconsumo de compra (%)</label>
+                            {{ form.impoconsumo_compra_porcentaje }}
+                        </div>
+                    </div>
+
+                    <!-- ===================== PRECIO DE VENTA (vista previa) ===================== -->
+                    <hr class="my-4">
+                    <h6 class="fw-bold mb-1">Precio de venta</h6>
+                    <p class="text-muted small mb-2">
+                        El precio ingresado incluye IVA si el producto es
+                        <span id="previewClasificacionVenta" class="fw-semibold">Gravado</span>.
+                    </p>
+                    <p class="mb-0">
+                        Base de venta sin IVA:
+                        <span class="fw-bold" id="previewValorVenta">$ 0</span>
+                    </p>
+
+                    <!-- ===================== IMPUESTOS EN VENTA ===================== -->
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-uppercase text-muted mb-3">Impuestos en venta</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.tipo_iva_venta.id_for_label }}">Clasificación tributaria</label>
+                            {{ form.tipo_iva_venta }}
+                        </div>
+                        <div class="col-md-6" id="grupoImpuestoVenta">
+                            <label class="form-label fw-semibold" for="{{ form.impuesto_venta_porcentaje.id_for_label }}">Impuesto de venta (%)</label>
+                            {{ form.impuesto_venta_porcentaje }}
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+                        <a href="{% url 'inventory:product_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template de una fila de "cargo adicional de compra" (clonado por JS) -->
+<template id="filaCargoTemplate">
+    <div class="row g-2 align-items-center mb-2 fila-cargo">
+        <div class="col-6">
+            <input type="text" name="cargo_nombres[]" class="form-control form-control-sm" placeholder="Nombre del cargo (ej. Flete)">
+        </div>
+        <div class="col-4">
+            <input type="number" name="cargo_porcentajes[]" class="form-control form-control-sm" step="0.01" placeholder="%">
+        </div>
+        <div class="col-2">
+            <button type="button" class="btn btn-outline-danger btn-sm btn-quitar-cargo"><i class="bi bi-trash"></i></button>
+        </div>
+    </div>
+</template>
+
+{{ cargos_adicionales_existentes|json_script:"cargosExistentesData" }}
+<script src="{% static 'js/precio_input.js' %}"></script>
+<script src="{% static 'js/product_form.js' %}?v=unidades-2"></script>
+<script>
+// Botón "Generar": rellena el código con un número aleatorio de 6 dígitos
+// (100000-999999, sin ceros a la izquierda para que no se pierdan al exportar
+// a Excel). Si el código ya existe en la empresa, el formulario lo avisa al
+// guardar y se puede generar otro.
+document.addEventListener('DOMContentLoaded', function () {
+    var boton = document.getElementById('btnGenerarCodigo');
+    var campo = document.getElementById('{{ form.codigo.id_for_label }}');
+    if (!boton || !campo) return;
+    function generar() {
+        var valor = new Uint32Array(1);
+        window.crypto.getRandomValues(valor);
+        return String(100000 + (valor[0] % 900000));
+    }
+    boton.addEventListener('click', function () {
+        if (campo.value.trim() && !window.confirm('Ya hay un código escrito. ¿Reemplazarlo por uno aleatorio?')) {
+            return;
+        }
+        campo.value = generar();
+        campo.dispatchEvent(new Event('input', { bubbles: true }));
+        campo.focus();
+    });
+});
+</script>
+{% endblock %}

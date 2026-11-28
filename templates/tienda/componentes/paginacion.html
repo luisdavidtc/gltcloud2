@@ -1,0 +1,7 @@
+{% if pagina.has_other_pages %}
+<nav class="tv-paginas" aria-label="Paginación">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}{% if orden %}&orden={{ orden }}{% endif %}{% if categoria_id %}&categoria={{ categoria_id }}{% endif %}">Anterior</a>{% endif %}
+    <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}{% if orden %}&orden={{ orden }}{% endif %}{% if categoria_id %}&categoria={{ categoria_id }}{% endif %}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}

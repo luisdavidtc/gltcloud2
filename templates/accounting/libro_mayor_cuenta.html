@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:libro_mayor' %}?desde={{ desde }}&hasta={{ hasta }}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Libro mayor</a>
+    <h5 class="mb-0 mt-1"><code>{{ cuenta.codigo }}</code> · {{ cuenta.nombre }}</h5>
+    <div class="small text-muted">{{ cuenta.get_naturaleza_display }} · {{ cuenta.get_clase_display }}</div>
+  </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Desde</label>
+      <input type="date" name="desde" class="form-control" value="{{ desde }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Hasta</label>
+      <input type="date" name="hasta" class="form-control" value="{{ hasta }}">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-outline-primary w-100">Actualizar</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="erp-card p-3">
+      <div class="text-muted small">Saldo anterior</div>
+      <div class="fs-5 fw-semibold">${{ saldo_anterior|importe_cop }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="erp-card p-3">
+      <div class="text-muted small">Movimientos del período</div>
+      <div class="small">Débitos ${{ total_debito|importe_cop }} · Créditos ${{ total_credito|importe_cop }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="erp-card p-3">
+      <div class="text-muted small">Saldo final</div>
+      <div class="fs-5 fw-semibold">${{ saldo_final|importe_cop }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="erp-card p-0">
+  <table class="table table-sm table-hover mb-0 align-middle">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Asiento</th>
+        <th>Concepto</th>
+        <th class="text-end">Débito</th>
+        <th class="text-end">Crédito</th>
+        <th class="text-end">Saldo</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-light">
+        <td colspan="3" class="small text-muted">Saldo de arrastre al {{ desde }}</td>
+        <td class="text-end small">${{ debito_anterior|importe_cop }}</td>
+        <td class="text-end small">${{ credito_anterior|importe_cop }}</td>
+        <td class="text-end fw-semibold">${{ saldo_anterior|importe_cop }}</td>
+      </tr>
+      {% for m in movimientos %}
+      <tr>
+        <td class="text-nowrap">{{ m.asiento.fecha|date:"d/m/Y" }}</td>
+        <td><a href="{% url 'accounting:asientos_detail' m.asiento.pk %}"><code>{{ m.asiento.numero_completo }}</code></a></td>
+        <td class="small">{{ m.asiento.concepto|truncatechars:48 }}{% if m.linea.descripcion %}<div class="text-muted">{{ m.linea.descripcion }}</div>{% endif %}</td>
+        <td class="text-end">{% if m.debito %}${{ m.debito|importe_cop }}{% endif %}</td>
+        <td class="text-end">{% if m.credito %}${{ m.credito|importe_cop }}{% endif %}</td>
+        <td class="text-end fw-semibold">${{ m.saldo|importe_cop }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-3">Sin movimientos en el período.</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr class="fw-semibold">
+        <td colspan="3" class="text-end">Totales período / saldo</td>
+        <td class="text-end">${{ total_debito|importe_cop }}</td>
+        <td class="text-end">${{ total_credito|importe_cop }}</td>
+        <td class="text-end">${{ saldo_final|importe_cop }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}

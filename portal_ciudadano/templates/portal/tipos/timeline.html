@@ -1,0 +1,12 @@
+{% if p.buscador_codigo %}
+<form class="mb-3" data-demo="Funcionalidad en desarrollo: la consulta por número aún no está disponible." onsubmit="return false;" autocomplete="off"><div class="input-group">
+    <input type="text" class="form-control" placeholder="Número de solicitud (ej. SOL-DEMO-0001)" aria-label="Número de solicitud"><button class="btn btn-primary" type="submit">Consultar</button>
+</div></form>
+{% endif %}
+<div class="card"><div class="card-body"><p class="small text-muted">Ejemplo de seguimiento (solicitud ficticia).</p>
+    <ul class="portal-timeline list-unstyled mb-0">
+        {% for titulo, fecha, estado, color in pasos %}
+        <li><span class="punto bg-{{ color }}"></span><div class="fw-semibold">{{ titulo }}</div><small class="text-muted">{{ fecha }}</small> <span class="badge text-bg-{{ color }}">{{ estado }}</span></li>
+        {% endfor %}
+    </ul>
+</div></div>

@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load static privilegios reports_extras %}
+{% block title %}Panel de compras - GLT Cloud{% endblock %}
+{% block page_title %}Compras{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reports_gestion.css' %}">{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><h2 class="h4 fw-bold mb-1">Panel de compras</h2><p class="text-muted mb-0">{{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}</p></div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'purchases:activos' %}">Activos fijos</a>
+        <a class="btn btn-outline-secondary" href="{% url 'purchases:purchase_list' %}">Historial y borradores</a>
+        {% if request|puede:'compras.crear' %}<a class="btn btn-primary" href="{% url 'purchases:purchase_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva compra</a>{% endif %}
+    </div>
+</div>
+{% for error in errores %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+<form method="get" class="card mb-3"><div class="card-body"><div class="row g-2 align-items-end">
+    <div class="col-6 col-lg-2"><label for="compraDesde" class="form-label">Desde</label><input id="compraDesde" type="date" name="desde" class="form-control" value="{{ desde|date:'Y-m-d' }}"></div>
+    <div class="col-6 col-lg-2"><label for="compraHasta" class="form-label">Hasta</label><input id="compraHasta" type="date" name="hasta" class="form-control" value="{{ hasta|date:'Y-m-d' }}"></div>
+    <div class="col-6 col-lg-2"><label for="compraProveedor" class="form-label">Proveedor</label><select id="compraProveedor" name="proveedor" class="form-select"><option value="">Todos</option>{% for proveedor in proveedores %}<option value="{{ proveedor.pk }}" {% if request.GET.proveedor == proveedor.pk|stringformat:'s' %}selected{% endif %}>{{ proveedor }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label for="compraProducto" class="form-label">Producto</label><input id="compraProducto" name="producto" class="form-control" value="{{ request.GET.producto }}" placeholder="Nombre o código"></div>
+    <div class="col-6 col-lg-2"><label for="compraCategoria" class="form-label">Categoría</label><select id="compraCategoria" name="categoria" class="form-select"><option value="">Todas</option>{% for categoria in categorias %}<option value="{{ categoria.pk }}" {% if request.GET.categoria == categoria.pk|stringformat:'s' %}selected{% endif %}>{{ categoria.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label for="compraMetodo" class="form-label">Método</label><select id="compraMetodo" name="metodo" class="form-select"><option value="">Todos</option>{% for metodo in metodos %}<option value="{{ metodo.pk }}" {% if request.GET.metodo == metodo.pk|stringformat:'s' %}selected{% endif %}>{{ metodo.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label for="compraPago" class="form-label">Estado de pago</label><select id="compraPago" name="pago" class="form-select">
+        <option value="">Todos</option><option value="pendiente" {% if request.GET.pago == 'pendiente' %}selected{% endif %}>Pendientes</option>
+        <option value="pagada" {% if request.GET.pago == 'pagada' %}selected{% endif %}>Pagadas</option>
+        <option value="proxima" {% if request.GET.pago == 'proxima' %}selected{% endif %}>Vencen en 7 días</option>
+        <option value="vencida" {% if request.GET.pago == 'vencida' %}selected{% endif %}>Vencidas</option>
+    </select></div>
+    <div class="col-auto"><button class="btn btn-primary">Aplicar</button> <a class="btn btn-outline-secondary" href="{% url 'purchases:gestion' %}">Limpiar</a></div>
+</div></div></form>
+<div class="gestion-kpis mb-3">
+    <div class="card gestion-kpi"><span>Compras del período</span><strong>$ {{ indicadores.total|default:0|floatformat:'2g' }}</strong><small>IVA $ {{ indicadores.iva|default:0|floatformat:'2g' }}</small></div>
+    <a class="card gestion-kpi" href="?{% query_replace pago='pendiente' page=1 %}"><span>Pendientes de pago</span><strong>{{ indicadores.pendientes }}</strong><small>Saldo $ {{ indicadores.saldo|default:0|floatformat:'2g' }}</small></a>
+    <a class="card gestion-kpi" href="?{% query_replace pago='pagada' page=1 %}"><span>Compras pagadas</span><strong>{{ indicadores.pagadas }}</strong></a>
+    <a class="card gestion-kpi" href="?{% query_replace pago='vencida' page=1 %}"><span>Facturas vencidas</span><strong>{{ indicadores.vencidas }}</strong></a>
+    <div class="card gestion-kpi"><span>Compras del mes actual</span><strong>$ {{ indicadores.mes|default:0|floatformat:'2g' }}</strong></div>
+    <div class="card gestion-kpi"><span>Proveedores activos</span><strong>{{ indicadores.proveedores }}</strong></div>
+</div>
+{% if graficas.meses %}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7"><section class="card h-100"><div class="card-body"><h2 class="h6 fw-bold">Evolución mensual</h2><div class="gestion-grafica"><canvas id="comprasGraficaMes" role="img" aria-label="Compras por mes"></canvas></div></div></section></div>
+    <div class="col-lg-5"><section class="card h-100"><div class="card-body"><h2 class="h6 fw-bold">Principales proveedores por importe</h2><div class="gestion-grafica"><canvas id="comprasGraficaProveedor" role="img" aria-label="Compras por proveedor"></canvas></div></div></section></div>
+</div>
+{{ graficas|json_script:'comprasGraficasDatos' }}
+{% endif %}
+<section class="card"><div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 fw-bold mb-0">Compras confirmadas</h2>
+        <div class="btn-group btn-group-sm"><a class="btn btn-outline-secondary" href="?{% query_replace exportar='pdf' %}">PDF</a><a class="btn btn-outline-secondary" href="?{% query_replace exportar='excel' %}">Excel</a></div>
+    </div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Compra</th><th>Fecha</th><th>Proveedor</th><th>Documento</th><th class="text-end">IVA</th><th class="text-end">Total</th><th class="text-end">Saldo</th><th>Vence</th><th>Pago</th></tr></thead>
+    <tbody>{% for compra in compras %}{% with cuenta=compra.cuenta_por_pagar %}
+    <tr><td><a href="{% url 'purchases:purchase_detail' compra.pk %}">{{ compra.numero }}</a></td><td>{{ compra.fecha_reporte|date:'d/m/Y' }}</td><td>{{ compra.proveedor }}</td><td>{{ compra.numero_factura_proveedor|default:'—' }}</td>
+        <td class="text-end text-nowrap">$ {{ compra.iva_valor|floatformat:'2g' }}</td><td class="text-end text-nowrap">$ {{ compra.total|floatformat:'2g' }}</td>
+        <td class="text-end text-nowrap">$ {{ cuenta.saldo_pendiente|default:0|floatformat:'2g' }}</td>
+        <td class="text-nowrap">{{ cuenta.fecha_vencimiento|date:'d/m/Y'|default:'—' }}</td>
+        <td>{% if cuenta.saldo_pendiente > 0 and cuenta.fecha_vencimiento and cuenta.fecha_vencimiento < hoy %}<span class="badge text-bg-danger">Vencida</span>
+            {% elif cuenta.saldo_pendiente > 0 and cuenta.fecha_vencimiento and cuenta.fecha_vencimiento <= proxima %}<span class="badge text-bg-warning">Próxima</span>
+            {% else %}{{ compra.get_estado_pago_display }}{% endif %}</td>
+    </tr>
+    {% endwith %}{% empty %}<tr><td colspan="9" class="text-center text-muted py-4">Sin compras para estos filtros.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if compras.paginator.num_pages > 1 %}
+    <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Páginas de compras">
+        <div>{% if compras.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{% query_replace page=compras.previous_page_number %}">Anterior</a>{% endif %}</div>
+        <small>Página {{ compras.number }} de {{ compras.paginator.num_pages }}</small>
+        <div>{% if compras.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?{% query_replace page=compras.next_page_number %}">Siguiente</a>{% endif %}</div>
+    </nav>
+    {% endif %}
+</div></section>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/compras_gestion.js' %}"></script>
+{% endblock %}

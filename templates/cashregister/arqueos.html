@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block page_title %}Arqueos de caja{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-body">
+{% if propia %}
+<a class="btn btn-primary" href="{% url 'cashregister:session_detail' propia.pk %}">Ver caja abierta</a>
+<a class="btn btn-outline-secondary" href="{% url 'cashregister:parcial' propia.pk %}">Arqueo parcial</a>
+{% elif puede_abrir and hay_cajas or form.is_bound %}
+<h2 class="h5">Abrir caja</h2>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Abrir caja</button></form>
+{% elif puede_abrir %}
+<p>No tienes cajas disponibles para abrir en esta sucursal.</p>
+{% endif %}
+{% if puede_configurar %}<a class="btn btn-outline-secondary" href="{% url 'cashregister:configuracion' %}">Configurar cajas</a>{% endif %}
+</div></div>
+<div class="card"><div class="card-body">
+<h2 class="h5">Historial de aperturas y cierres</h2>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Sesión</th><th>Caja</th><th>Operador</th><th>Apertura</th><th>Cierre</th><th>Inicial</th><th>Ingresos</th><th>Egresos</th><th>Saldo final</th><th>Contado</th><th>Diferencia</th></tr></thead>
+<tbody>{% for sesion in pagina %}
+<tr><td><a href="{% url 'cashregister:session_detail' sesion.pk %}">{{ sesion.numero }}</a></td><td>{{ sesion.caja|default_if_none:"Sin asignación" }}</td><td>{{ sesion.usuario }}</td><td>{{ sesion.fecha_apertura|date:"d/m/Y H:i" }}</td><td>{{ sesion.fecha_cierre|date:"d/m/Y H:i"|default:"Abierta" }}</td><td>{{ sesion.saldo_inicial }}</td><td>{{ sesion.ingresos }}</td><td>{{ sesion.egresos }}</td><td>{{ sesion.saldo_final|default_if_none:"—" }}</td><td>{{ sesion.efectivo_contado|default_if_none:"—" }}</td><td>{{ sesion.diferencia|default_if_none:"—" }}</td></tr>
+{% empty %}<tr><td colspan="11">Todavía no hay sesiones registradas.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+{% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</div></div>
+{% endblock %}

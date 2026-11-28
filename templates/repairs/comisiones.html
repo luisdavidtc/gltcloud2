@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Comisiones de servicio técnico{% endblock %}
+{% block page_title %}Comisiones de servicio técnico{% endblock %}
+{% block content %}
+<a href="{% url 'repairs:historial_list' %}" class="btn btn-outline-secondary mb-3">Volver al historial</a>
+<form method="get" class="card card-body mb-3">
+    <div class="row g-2 align-items-end">
+        {% for campo in filtro %}
+        <div class="col-md">
+            <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+            {{ campo }}{{ campo.errors }}
+        </div>
+        {% endfor %}
+        <div class="col-md-auto"><button class="btn btn-primary">Consultar</button></div>
+    </div>
+</form>
+
+{% if tecnico %}
+<form action="{% url 'repairs:pagar_comisiones' tecnico.pk %}" method="post" target="_blank" rel="noopener"
+      class="card mb-3" onsubmit="return confirm('¿Confirmar la liquidación de las comisiones seleccionadas?');">
+    {% csrf_token %}
+    <div class="card-header d-flex justify-content-between flex-wrap">
+        <strong>{{ tecnico.nombre }}</strong>
+        <span>Descuento pendiente por anulaciones: $ {{ saldo_ajustes|floatformat:2 }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Liquidar</th><th>Orden</th><th>Factura</th><th>Categoría</th><th>Ganancia</th><th>Comisión</th><th>Estado</th></tr></thead>
+            <tbody>
+            {% for comision, estado in filas %}
+            <tr>
+                <td>{% if estado == 'Disponible' %}
+                    <input class="form-check-input" type="checkbox" name="comision" value="{{ comision.pk }}"
+                           aria-label="Liquidar orden {{ comision.orden.numero_orden }}">
+                {% endif %}</td>
+                <td><a href="{% url 'repairs:order_detail' comision.orden_id %}">{{ comision.orden.numero_orden }}</a></td>
+                <td><a href="{% url 'sales:sale_detail' comision.orden.venta_id %}">{{ comision.orden.venta.numero }}</a></td>
+                <td>{{ comision.categoria }}</td>
+                <td>$ {{ comision.base|floatformat:2 }}</td>
+                <td>$ {{ comision.valor|floatformat:2 }} ({{ comision.porcentaje }} %)</td>
+                <td>{{ estado }}
+                    {% if estado == 'Pendiente de cobro' and comision.orden.venta.credito %}
+                    · <a href="{% url 'creditos:credito_detail' comision.orden.venta.credito.pk %}">Saldo $ {{ comision.orden.venta.credito.saldo_pendiente|floatformat:2 }}</a>
+                    {% endif %}
+                    {% if comision.liquidacion_id %}
+                    <a href="{% url 'repairs:comprobante_comision' comision.liquidacion_id %}" target="_blank" rel="noopener">{{ comision.liquidacion.numero }}</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7">No hay comisiones para estos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if puede_liquidar %}
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md">
+            <label for="metodo-comision" class="form-label">Origen del pago</label>
+            <select id="metodo-comision" name="metodo" class="form-select">
+                <option value="">Seleccionar si queda saldo a pagar</option>
+                {% for pk, nombre in metodos %}<option value="{{ pk }}">{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md">
+            <label for="cuenta-comision" class="form-label">Cuenta contable de origen</label>
+            <select id="cuenta-comision" name="cuenta" class="form-select">
+                <option value="">Cuenta de caja o banco configurada</option>
+                {% for cuenta in cuentas_pago %}<option value="{{ cuenta.pk }}">{{ cuenta.codigo }} · {{ cuenta.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md">
+            <label for="gasto-comision" class="form-label">Cuenta de gasto</label>
+            <select id="gasto-comision" name="gasto" class="form-select">
+                <option value="">5205 · Gastos de personal</option>
+                {% for cuenta in cuentas_gasto %}<option value="{{ cuenta.pk }}">{{ cuenta.codigo }} · {{ cuenta.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-auto"><button type="submit" class="btn btn-primary">Liquidar y abrir comprobante</button></div>
+    </div>
+    {% endif %}
+</form>
+<div class="card table-responsive">
+    <h2 class="card-header h5">Liquidaciones registradas</h2>
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Origen</th><th>Descuento</th><th>Neto pagado</th><th>Asiento</th></tr></thead>
+        <tbody>
+        {% for pago in pagos %}
+        <tr>
+            <td><a href="{% url 'repairs:comprobante_comision' pago.pk %}" target="_blank" rel="noopener">{{ pago.numero }} · PDF</a></td>
+            <td>{{ pago.fecha|date:"d/m/Y" }}</td>
+            <td>{{ pago.nombre_metodo }}</td>
+            <td>$ {{ pago.descuento|floatformat:2 }}</td>
+            <td>$ {{ pago.neto|floatformat:2 }}</td>
+            <td>
+                {% if pago.asiento_id and 'contabilidad' in modulos_activos_codigos %}
+                <a href="{% url 'accounting:asientos_detail' pago.asiento_id %}">{{ pago.asiento.numero_completo }}</a>
+                {% else %}{{ pago.asiento.numero_completo|default:"—" }}{% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">Aún no hay liquidaciones.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:orden_list' %}">Órdenes de compra</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ orden.numero }}</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo">
+        <i class="bi bi-file-earmark-text"></i>
+        <span>{{ orden.numero }}</span>
+        <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">{{ orden.get_estado_display }}</span>
+    </div>
+    <div class="erp-pos-shortcuts">
+        <a href="{% url 'purchases:orden_list' %}" class="erp-pos-shortcut"><i class="bi bi-clock-history"></i> Órdenes</a>
+        <a href="{% url 'purchases:orden_print' orden.pk %}" target="_blank" class="erp-pos-shortcut"><i class="bi bi-printer"></i> Imprimir</a>
+        {% if orden.es_editable and request|puede:'compras.ordenes_crear' %}
+        <a href="{% url 'purchases:orden_edit' orden.pk %}" class="erp-pos-shortcut"><i class="bi bi-pencil"></i> Editar</a>
+        {% endif %}
+        {% if orden.puede_recibir and request|puede:'compras.recepciones_crear' %}
+        <a href="{% url 'purchases:recepcion_create' orden.pk %}" class="erp-pos-shortcut erp-pos-shortcut-primary">
+            <i class="bi bi-box-seam"></i> Recibir mercancía
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3 erp-animate-in">
+    {% if orden.estado == 'borrador' and request|puede:'compras.ordenes_crear' %}
+    <form method="post" action="{% url 'purchases:orden_enviar' orden.pk %}">{% csrf_token %}
+        <button class="btn erp-btn-accent"><i class="bi bi-send"></i> Enviar a aprobación</button>
+    </form>
+    {% endif %}
+    {% if orden.estado == 'pendiente' and request|puede:'compras.ordenes_aprobar' %}
+    <form method="post" action="{% url 'purchases:orden_aprobar' orden.pk %}">{% csrf_token %}
+        <button class="btn erp-btn-accent"><i class="bi bi-check2-circle"></i> Aprobar orden</button>
+    </form>
+    {% endif %}
+    {% if orden.puede_cancelarse and request|puede:'compras.ordenes_aprobar' %}
+    <form method="post" action="{% url 'purchases:orden_cancelar' orden.pk %}" class="d-flex gap-2"
+          onsubmit="return confirm('¿Cancelar la orden {{ orden.numero }}? No se puede deshacer.');">{% csrf_token %}
+        <input type="text" name="motivo" class="form-control" placeholder="Motivo de la cancelación" required maxlength="255">
+        <button class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i> Cancelar orden</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="text-muted small">
+        <i class="bi bi-truck"></i> {{ orden.proveedor }}
+        &middot; <i class="bi bi-calendar3"></i> {{ orden.fecha|date:'d/m/Y H:i' }}
+        &middot; <i class="bi bi-credit-card"></i> {{ orden.get_forma_pago_display }}
+        {% if orden.fecha_esperada %}&middot; <i class="bi bi-truck-flatbed"></i> Entrega esperada: {{ orden.fecha_esperada|date:'d/m/Y' }}{% endif %}
+        {% if orden.bodega %}&middot; <i class="bi bi-building"></i> {{ orden.bodega.nombre }}{% endif %}
+        &middot; Creada por {{ orden.creado_por.get_full_name|default:orden.creado_por.username|default:'—' }}
+        {% if orden.aprobado_por %}&middot; Aprobada por {{ orden.aprobado_por.get_full_name|default:orden.aprobado_por.username }} ({{ orden.fecha_aprobacion|date:'d/m/Y H:i' }}){% endif %}
+    </div>
+    {% if orden.estado == 'cancelada' %}
+    <div class="small mt-2" style="color: var(--erp-danger);">
+        <i class="bi bi-x-circle"></i> Cancelada el {{ orden.fecha_cancelacion|date:'d/m/Y H:i' }}: {{ orden.motivo_cancelacion }}
+    </div>
+    {% endif %}
+    {% if orden.estado == 'aprobada' or orden.estado == 'parcial' or orden.estado == 'recibida' %}
+    <div class="progress mt-3" style="height: 8px;" title="{{ orden.porcentaje_recibido }}% recibido">
+        <div class="progress-bar" style="width: {{ orden.porcentaje_recibido }}%; background: var(--erp-brand-accent, #14b8a6);"></div>
+    </div>
+    <div class="small text-muted mt-1">{{ orden.unidades_recibidas }} de {{ orden.unidades_ordenadas }} unidades recibidas ({{ orden.porcentaje_recibido }}%)</div>
+    {% endif %}
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Producto</th><th class="text-end">Ordenado</th><th class="text-end">Recibido</th>
+                    <th class="text-end">Pendiente</th><th class="text-end">Costo unit.</th>
+                    <th class="text-end">Descuento</th><th class="text-end">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.producto.nombre }} <small class="text-muted">({{ item.producto.codigo }})</small></td>
+                    <td class="text-end">{{ item.cantidad|floatformat:"-3" }} {{ item.producto.unidad_medida }}</td>
+                    <td class="text-end">{{ item.cantidad_recibida }}</td>
+                    <td class="text-end">{{ item.pendiente }}</td>
+                    <td class="text-end">$ {{ item.costo_unitario|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ item.descuento|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ item.subtotal|floatformat:0 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="erp-card p-3 erp-animate-in h-100">
+            <div class="erp-pos-section-label"><i class="bi bi-calculator-fill"></i> Totales</div>
+            <dl class="row mb-0 small">
+                <dt class="col-7 text-muted fw-normal">Subtotal</dt><dd class="col-5 text-end">$ {{ orden.subtotal|floatformat:0 }}</dd>
+                <dt class="col-7 text-muted fw-normal">Descuento ({{ orden.descuento_porcentaje|floatformat:0 }}%)</dt><dd class="col-5 text-end">- $ {{ orden.descuento_valor|floatformat:0 }}</dd>
+                <dt class="col-7 text-muted fw-normal">IVA ({{ orden.iva_porcentaje|floatformat:0 }}%)</dt><dd class="col-5 text-end">$ {{ orden.iva_valor|floatformat:0 }}</dd>
+                <dt class="col-7 fw-bold border-top pt-2">Total</dt><dd class="col-5 text-end fw-bold border-top pt-2">$ {{ orden.total|floatformat:0 }}</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="erp-card p-3 erp-animate-in h-100">
+            <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Recepciones</div>
+            {% for r in recepciones %}
+            <div class="d-flex justify-content-between align-items-center small border-bottom py-1">
+                <span>
+                    <a href="{% url 'purchases:recepcion_detail' r.pk %}" class="fw-semibold">{{ r.numero }}</a>
+                    · {{ r.fecha_recepcion|date:'d/m/Y' }}
+                    {% if r.compra %}· <a href="{% url 'purchases:purchase_detail' r.compra.pk %}">{{ r.compra.numero }}</a>{% endif %}
+                </span>
+                {% include 'purchases/_estado_badge.html' with estado=r.estado etiqueta=r.get_estado_display %}
+            </div>
+            {% empty %}
+            <p class="small text-muted mb-0">Aún no hay recepciones para esta orden.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if orden.observaciones %}
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+    <p class="mb-0 small">{{ orden.observaciones }}</p>
+</div>
+{% endif %}
+
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-clock-history"></i> Historial</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+            <tbody>
+                {% for e in eventos %}
+                <tr>
+                    <td>{{ e.fecha|date:'d/m/Y H:i' }}</td>
+                    <td>{{ e.usuario.get_full_name|default:e.usuario.username|default:'—' }}</td>
+                    <td class="text-capitalize">{{ e.accion }}</td>
+                    <td class="text-muted">{{ e.detalle }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}

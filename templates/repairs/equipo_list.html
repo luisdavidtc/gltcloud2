@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Equipos - Servicio Técnico{% endblock %}
+{% block page_title %}Equipos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Equipos</h4>
+        <p class="text-muted mb-0">Catálogo de equipos de clientes con historial de servicio y garantías.</p>
+    </div>
+    <a href="{% url 'repairs:equipo_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg"></i> Registrar equipo
+    </a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small mb-1">Buscar</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+                       placeholder="Serie, IMEI, marca, cliente...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for val, label in estados %}
+                    <option value="{{ val }}" {% if estado == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Equipo</th>
+                    <th>Cliente</th>
+                    <th>Serie / IMEI</th>
+                    <th>Estado</th>
+                    <th>Registro</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in equipos %}
+                <tr>
+                    <td>
+                        <a href="{% url 'repairs:equipo_detail' e.pk %}" class="fw-semibold text-decoration-none">
+                            {{ e.tipo }} {% if e.marca %}· {{ e.marca }}{% endif %} {% if e.modelo %}{{ e.modelo }}{% endif %}
+                        </a>
+                    </td>
+                    <td>{{ e.cliente.nombre_completo|default:e.cliente }}</td>
+                    <td class="small">
+                        {% if e.numero_serie %}<div>S/N {{ e.numero_serie }}</div>{% endif %}
+                        {% if e.imei %}<div class="text-muted">IMEI {{ e.imei }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if e.estado == 'en_reparacion' %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis">En reparación</span>
+                        {% elif e.estado == 'fuera_servicio' %}
+                        <span class="badge bg-danger-subtle text-danger">Fuera de servicio</span>
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success">{{ e.get_estado_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ e.creado|date:"d/m/Y" }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'repairs:order_create' %}?cliente={{ e.cliente_id }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-tools"></i> Orden
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay equipos registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if equipos.has_other_pages %}
+    <div class="card-footer d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% if equipos.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ equipos.previous_page_number }}&q={{ q }}&estado={{ estado }}">«</a></li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">{{ equipos.number }} / {{ equipos.paginator.num_pages }}</span></li>
+                {% if equipos.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ equipos.next_page_number }}&q={{ q }}&estado={{ estado }}">»</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Historial de servicio{% endblock %}
+{% block page_title %}Historial{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Historial de intervenciones</h4>
+        <p class="text-muted mb-0">Seguimiento de cambios de estado y notas de órdenes de servicio.</p>
+    </div>
+    {% if request.rol_en_empresa == 'admin' or request.user.is_superuser %}
+    <a href="{% url 'repairs:comisiones' %}" class="btn btn-primary">Comisiones de técnicos</a>
+    {% endif %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2">
+            <div class="col-md-8">
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Orden, cliente, nota...">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle small">
+            <thead class="table-light">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Orden</th>
+                    <th>Cliente</th>
+                    <th>Cambio</th>
+                    <th>Nota</th>
+                    <th>Usuario</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in intervenciones %}
+                <tr>
+                    <td class="text-nowrap">{{ i.fecha|date:"d/m/Y H:i" }}</td>
+                    <td><a href="{% url 'repairs:order_detail' i.orden_id %}">{{ i.orden.numero_orden }}</a></td>
+                    <td>{{ i.orden.cliente.nombre_completo|default:i.orden.cliente }}</td>
+                    <td>
+                        {% if i.estado_anterior %}{{ i.estado_anterior }} → {% endif %}{{ i.estado_nuevo|default:"—" }}
+                    </td>
+                    <td>{{ i.nota|truncatechars:80 }}</td>
+                    <td>{{ i.usuario.get_full_name|default:i.usuario.username|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Sin intervenciones registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

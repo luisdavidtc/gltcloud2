@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:bodega_list' %}">Bodegas</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ bodega.nombre }}</li>
+    </ol>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-building me-1"></i> {{ bodega.nombre }}
+        {% if bodega.es_principal %}<span class="badge text-bg-primary">Principal</span>{% endif %}
+        {% if bodega.activa %}<span class="badge text-bg-success">Activa</span>{% else %}<span class="badge text-bg-secondary">Desactivada</span>{% endif %}
+    </h5>
+    {% if request|puede:'inventario.bodegas_gestionar' %}
+    <div class="d-flex flex-wrap gap-2">
+        {% if bodega.activa %}
+        <a href="{% url 'inventory:ajuste_create' %}?bodega={{ bodega.pk }}&tipo=entrada" class="btn btn-sm btn-outline-success"><i class="bi bi-box-arrow-in-down"></i> Entrada</a>
+        <a href="{% url 'inventory:ajuste_create' %}?bodega={{ bodega.pk }}&tipo=salida" class="btn btn-sm btn-outline-danger"><i class="bi bi-box-arrow-up"></i> Salida</a>
+        {% if otras_activas %}<a href="{% url 'inventory:bodega_trasladar' %}?origen={{ bodega.pk }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-truck"></i> Trasladar</a>{% endif %}
+        {% endif %}
+        <a href="{% url 'inventory:bodega_edit' bodega.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Editar</a>
+        {% if bodega.activa and not bodega.es_principal %}
+        <form method="post" action="{% url 'inventory:bodega_principal' bodega.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary"><i class="bi bi-star"></i> Hacer principal</button></form>
+        {% endif %}
+        {% if not bodega.es_principal %}
+        <form method="post" action="{% url 'inventory:bodega_toggle' bodega.pk %}">{% csrf_token %}
+            <button class="btn btn-sm {% if bodega.activa %}btn-outline-warning{% else %}btn-outline-success{% endif %}">{% if bodega.activa %}<i class="bi bi-slash-circle"></i> Desactivar{% else %}<i class="bi bi-check-circle"></i> Activar{% endif %}</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <div class="erp-card p-3 mb-3 erp-animate-in">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="mb-0">Existencias · {{ unidades }} unidad(es)</h6>
+                <form method="get" class="d-flex gap-2 align-items-center">
+                    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar producto">
+                    <div class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="con_stock" value="1" id="cs" {% if con_stock %}checked{% endif %}><label class="form-check-label" for="cs">Con stock</label></div>
+                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i></button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Stock</th><th></th></tr></thead>
+                    <tbody>
+                    {% for e in pagina %}
+                        <tr>
+                            <td>{{ e.producto.nombre }}</td><td class="small">{{ e.producto.codigo }}</td>
+                            <td class="text-end fw-semibold">{{ e.stock }}</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-link py-0" href="{% url 'inventory:movimiento_list' %}?bodega={{ bodega.pk }}&producto={{ e.producto_id }}">Historial</a>
+                                {% if not e.stock and request|puede:'inventario.bodegas_gestionar' %}
+                                <form method="post" action="{% url 'inventory:bodega_quitar' bodega.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="existencia_id" value="{{ e.pk }}"><button class="btn btn-sm btn-link text-danger py-0">Quitar</button></form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">Esta bodega no tiene productos asignados.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if pagina.has_other_pages %}
+            <nav class="mt-2 d-flex justify-content-center gap-2">
+                {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+                <span class="small align-self-center">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+                {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+            </nav>
+            {% endif %}
+        </div>
+
+        {% if bodega.activa and request|puede:'inventario.bodegas_gestionar' %}
+        <div class="erp-card p-3 erp-animate-in">
+            <h6>Asignar un producto a esta bodega</h6>
+            <form method="post" action="{% url 'inventory:bodega_asignar' bodega.pk %}" class="position-relative" id="asignarForm" autocomplete="off">
+                {% csrf_token %}
+                <input type="hidden" name="producto_id" id="bgProductoId">
+                <div class="d-flex gap-2">
+                    <input type="search" id="bgBuscar" class="form-control form-control-sm" placeholder="Busca por nombre o código" data-url="{% url 'inventory:ajuste_producto_search' %}">
+                    <button class="btn btn-sm btn-primary" id="bgAsignar" disabled>Asignar</button>
+                </div>
+                <div id="bgResultados" class="list-group position-absolute w-100 shadow-sm" style="z-index:5;display:none;max-height:240px;overflow:auto"></div>
+                <div class="small text-muted mt-1" id="bgSeleccion">Ningún producto seleccionado. La asignación deja el producto listo con 0 unidades; las unidades entran con una entrada, un ajuste o un traslado.</div>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="erp-card p-3 mb-3 erp-animate-in">
+            <h6>Datos</h6>
+            <dl class="small mb-0">
+                <dt>Código</dt><dd>{{ bodega.codigo }}</dd>
+                <dt>Ubicación</dt><dd>{{ bodega.direccion|default:"—" }}</dd>
+                <dt>Observaciones</dt><dd>{{ bodega.observaciones|default:"—"|linebreaksbr }}</dd>
+            </dl>
+        </div>
+        <div class="erp-card p-3 mb-3 erp-animate-in">
+            <div class="d-flex justify-content-between"><h6>Últimos movimientos</h6><a class="small" href="{% url 'inventory:movimiento_list' %}?bodega={{ bodega.pk }}">Ver todo</a></div>
+            {% for m in movimientos %}
+            <div class="small border-top py-1">
+                <span class="{% if m.cantidad > 0 %}text-success{% else %}text-danger{% endif %} fw-semibold">{{ m.cantidad|stringformat:"+d" }}</span>
+                {{ m.producto.nombre|truncatechars:28 }}
+                <div class="text-muted">{{ m.get_origen_display }} · {{ m.fecha|date:"d/m H:i" }}</div>
+            </div>
+            {% empty %}<div class="small text-muted">Sin movimientos todavía.</div>{% endfor %}
+        </div>
+        <div class="erp-card p-3 erp-animate-in">
+            <div class="d-flex justify-content-between"><h6>Traslados</h6><a class="small" href="{% url 'inventory:traslado_bodega_list' %}?bodega={{ bodega.pk }}">Ver todo</a></div>
+            {% for t in traslados %}
+            <div class="small border-top py-1">{{ t.codigo }} · {{ t.cantidad }} × {{ t.producto.nombre|truncatechars:22 }}
+                <div class="text-muted">{{ t.origen.nombre }} → {{ t.destino.nombre }}</div></div>
+            {% empty %}<div class="small text-muted">Sin traslados.</div>{% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/bodegas.js' %}?v=unidades-1"></script>
+{% endblock %}

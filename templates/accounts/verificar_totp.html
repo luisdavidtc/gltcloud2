@@ -1,0 +1,141 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificación en dos pasos - GLT Cloud ERP</title>
+    <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{% static 'css/design-system.css' %}" rel="stylesheet">
+    <link href="{% static 'css/components.css' %}?v=modal-transparente" rel="stylesheet">
+    <link href="{% static 'css/login.css' %}" rel="stylesheet">
+    <link href="{% static 'css/security.css' %}" rel="stylesheet">
+</head>
+<body class="erp-login-body">
+    <div class="erp-login-shell">
+
+        <!-- =================== Columna izquierda (40%) — visual =================== -->
+        <div class="erp-login-visual">
+            <div class="erp-login-brand">
+                <img src="{% static 'img/producto-generico.png' %}" alt="GLT Cloud">
+                <span>GLT Cloud</span>
+            </div>
+
+            <div class="erp-login-visual-mid">
+                <h1>Verificación<br>en dos pasos</h1>
+                <p>Un paso más para proteger tu cuenta: confirma tu identidad con tu aplicación autenticadora.</p>
+            </div>
+
+            <div class="erp-login-features">
+                <div class="erp-login-feature"><i class="bi bi-shield-check"></i> Google Authenticator</div>
+                <div class="erp-login-feature"><i class="bi bi-shield-check"></i> Microsoft Authenticator</div>
+                <div class="erp-login-feature"><i class="bi bi-shield-check"></i> Authy</div>
+                <div class="erp-login-feature"><i class="bi bi-shield-check"></i> 2FAS</div>
+                <div class="erp-login-feature"><i class="bi bi-shield-check"></i> Aegis</div>
+            </div>
+        </div>
+
+        <!-- =================== Columna derecha (60%) — formulario =================== -->
+        <div class="erp-login-form-col">
+            <div class="erp-login-form-inner text-center">
+                <div class="erp-seguridad-icono mb-3">
+                    <i class="bi bi-shield-lock"></i>
+                </div>
+                <h2>Verificación en dos pasos</h2>
+                <p class="erp-login-subtitle">
+                    {% if modo_recuperacion %}
+                        Ingresa uno de tus códigos de recuperación (formato XXXX-XXXX).
+                    {% else %}
+                        Ingresa el código de 6 dígitos de tu aplicación autenticadora.
+                    {% endif %}
+                </p>
+
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show py-2 small text-start" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                {% if bloqueado %}
+                    <p class="text-muted small mt-4">Vuelve a intentarlo más tarde, o comunícate con soporte si necesitas ayuda.</p>
+                    <a href="{% url 'accounts:login' %}" class="erp-login-forgot">
+                        <i class="bi bi-arrow-left"></i> Volver al inicio de sesión
+                    </a>
+                {% else %}
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="erp-login-field text-center">
+                        <label for="{{ form.codigo.id_for_label }}" class="d-block mb-2" id="erpLabelCodigo">
+                            Código de verificación
+                        </label>
+                        {{ form.codigo }}
+                        {% if form.codigo.errors %}
+                            <div class="text-danger small mt-1">{{ form.codigo.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <button type="submit" class="erp-login-submit mt-3">
+                        Verificar
+                        <i class="bi bi-arrow-right"></i>
+                    </button>
+                </form>
+
+                <button type="button" class="erp-login-forgot mt-3" id="erpToggleRecuperacion">
+                    <i class="bi bi-key"></i> <span id="erpToggleRecuperacionTexto">Usar código de recuperación</span>
+                </button>
+                {% endif %}
+
+                <div class="erp-login-version">
+                    GLT Cloud ERP<br>Versión 1.0
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="erp-login-footer">
+        © 2026 GLT Soluciones e Innovación. Todos los derechos reservados.
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Alterna, solo en el cliente, entre "código de 6 dígitos" y
+        // "código de recuperación XXXX-XXXX" en el mismo campo. El
+        // backend (accounts.views.verificar_totp_login) acepta ambos
+        // formatos sin importar cuál esté mostrado aquí.
+        (function () {
+            var boton = document.getElementById('erpToggleRecuperacion');
+            var texto = document.getElementById('erpToggleRecuperacionTexto');
+            var etiqueta = document.getElementById('erpLabelCodigo');
+            var campo = document.getElementById('{{ form.codigo.id_for_label }}');
+            if (!boton || !campo) return;
+            var enRecuperacion = false;
+            boton.addEventListener('click', function () {
+                enRecuperacion = !enRecuperacion;
+                if (enRecuperacion) {
+                    etiqueta.textContent = 'Código de recuperación';
+                    campo.setAttribute('placeholder', 'XXXX-XXXX');
+                    campo.setAttribute('maxlength', '9');
+                    texto.textContent = 'Usar código de la aplicación';
+                } else {
+                    etiqueta.textContent = 'Código de verificación';
+                    campo.setAttribute('placeholder', '000000');
+                    campo.setAttribute('maxlength', '6');
+                    texto.textContent = 'Usar código de recuperación';
+                }
+                campo.value = '';
+                campo.focus();
+            });
+        })();
+    </script>
+</body>
+</html>

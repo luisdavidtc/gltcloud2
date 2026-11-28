@@ -1,0 +1,459 @@
+{% extends 'base.html' %}
+{% block title %}Configuración de Empresa - GLT Cloud{% endblock %}
+{% block page_title %}Configuración de Empresa{% endblock %}
+
+{% block content %}
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'empresa' %}active{% endif %}" href="?tab=empresa">
+            <i class="bi bi-building"></i> Empresa
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'identidad' %}active{% endif %}" href="?tab=identidad">
+            <i class="bi bi-palette"></i> Identidad Visual
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'facturacion' %}active{% endif %}" href="?tab=facturacion">
+            <i class="bi bi-receipt"></i> Facturación
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'ventas' %}active{% endif %}" href="?tab=ventas">
+            <i class="bi bi-cart3"></i> Ventas
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'impresion' %}active{% endif %}" href="?tab=impresion">
+            <i class="bi bi-printer"></i> Impresión
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'whatsapp' %}active{% endif %}" href="?tab=whatsapp">
+            <i class="bi bi-whatsapp"></i> WhatsApp
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'correo' %}active{% endif %}" href="?tab=correo">
+            <i class="bi bi-envelope"></i> Correo
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if tab_activa == 'metodos_pago' %}active{% endif %}" href="?tab=metodos_pago">
+            <i class="bi bi-credit-card"></i> Métodos de pago
+        </a>
+    </li>
+</ul>
+
+<div class="card">
+    <div class="card-body p-4">
+
+        {% if tab_activa == 'empresa' %}
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="empresa">
+            <h6 class="text-muted mb-3">Datos generales</h6>
+            <div class="row g-3">
+                {% for field in forms.empresa %}
+                {% if field.name in 'nombre_comercial,razon_social,nit,tipo_empresa,regimen_tributario,actividad_economica' %}
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-check">
+                        {{ forms.empresa.responsable_iva }}
+                        <label class="form-check-label" for="{{ forms.empresa.responsable_iva.id_for_label }}">
+                            {{ forms.empresa.responsable_iva.label }}
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="text-muted mt-4 mb-3">Ubicación y contacto</h6>
+            <div class="row g-3">
+                {% for field in forms.empresa %}
+                {% if field.name in 'direccion,pais,departamento,municipio,codigo_postal,telefono,whatsapp,correo,sitio_web' %}
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <h6 class="text-muted mt-4 mb-3">Regional</h6>
+            <div class="row g-3">
+                {% for field in forms.empresa %}
+                {% if field.name in 'moneda,simbolo_moneda,idioma,zona_horaria' %}
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'identidad' %}
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="identidad">
+            <div class="row g-3">
+                {% for field in forms.identidad %}
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'facturacion' %}
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="facturacion">
+            <h6 class="text-muted mb-3">Numeración y resolución DIAN</h6>
+            <div class="row g-3">
+                {% for field in forms.facturacion %}
+                {% if field.name in 'prefijo_facturacion,consecutivo_inicial,consecutivo_actual,resolucion_dian,fecha_resolucion,fecha_vencimiento_resolucion,tipo_documento' %}
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <h6 class="text-muted mt-4 mb-3">Pie de factura (Ventas)</h6>
+            <div class="row g-3">
+                {% for field in forms.facturacion %}
+                {% if field.name in 'nota_legal,politica_devolucion,mensaje_agradecimiento' %}
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <h6 class="text-muted mt-4 mb-3">Pie de recibo (Servicio Técnico)</h6>
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold" for="{{ forms.facturacion.condiciones_servicio_tecnico.id_for_label }}">
+                        {{ forms.facturacion.condiciones_servicio_tecnico.label }}
+                    </label>
+                    {{ forms.facturacion.condiciones_servicio_tecnico }}
+                    <div class="form-text">Se muestra en el pie de los recibos de órdenes de servicio técnico.</div>
+                    {% for error in forms.facturacion.condiciones_servicio_tecnico.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'ventas' %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="ventas">
+            <div class="row g-3">
+                {% for field in forms.ventas %}
+                <div class="col-md-6">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                    <div class="form-check mt-2">
+                        {{ field }}
+                        <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    </div>
+                    {% else %}
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'impresion' %}
+        <h6 class="fw-semibold mb-2">Ticket de ventas</h6>
+        <p class="small text-muted mb-3">Configura el papel, la impresión automática y los campos del comprobante. El logotipo se gestiona en <a href="?tab=identidad">Identidad</a> y los datos comerciales en <a href="?tab=empresa">Empresa</a>. Edita el agradecimiento y la política de cambios en <a href="?tab=facturacion">Facturación</a>.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="impresion">
+            <div class="row g-3">
+                {% for field in forms.impresion %}
+                <div class="col-md-6">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                    <div class="form-check mt-2">
+                        {{ field }}
+                        <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    </div>
+                    {% else %}
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'whatsapp' %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="whatsapp">
+            <div class="row g-3">
+                {% for field in forms.whatsapp %}
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.name != 'numero_principal' %}
+                    <div class="form-text">Variables disponibles: {cliente}, {numero}, {total}, {estado}, {producto}, {fecha_vencimiento}</div>
+                    {% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'correo' %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="seccion" value="correo">
+            <div class="row g-3">
+                {% for field in forms.correo %}
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if tab_activa == 'metodos_pago' %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h6 class="mb-0">Métodos de pago</h6>
+                <div class="text-muted small">
+                    Los métodos activos aparecen como opciones al facturar una venta.
+                    Un método ya usado en facturas no se puede eliminar, solo desactivar.
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCrearMetodoPago">
+                <i class="bi bi-plus-lg"></i> Agregar método de pago
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th class="text-center">Afecta caja</th>
+                        <th class="text-center">Estado</th>
+                        <th class="text-center">Orden</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for metodo in metodos_pago %}
+                    <tr>
+                        <td>
+                            {% if metodo.icono %}<span class="me-1">{{ metodo.icono }}</span>{% endif %}
+                            <span class="fw-semibold">{{ metodo.nombre }}</span>
+                            <div class="text-muted small">{{ metodo.codigo }}</div>
+                            <div class="small">Saldo: <strong class="{% if metodo.saldo_actual < 0 %}text-danger{% endif %}">$ {{ metodo.saldo_actual|floatformat:0 }}</strong></div>
+                        </td>
+                        <td class="text-center">
+                            {% if metodo.afecta_caja %}<span class="badge text-bg-success">Sí</span>
+                            {% else %}<span class="badge text-bg-secondary">No</span>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if metodo.activo %}<span class="badge text-bg-success">Activo</span>
+                            {% else %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <form method="post" action="{% url 'company:payment_method_reorder' metodo.pk 'subir' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary" title="Subir"><i class="bi bi-arrow-up"></i></button>
+                                </form>
+                                <form method="post" action="{% url 'company:payment_method_reorder' metodo.pk 'bajar' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary" title="Bajar"><i class="bi bi-arrow-down"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'company:metodo_pago_movimientos' metodo.pk %}" class="btn btn-outline-secondary">
+                                    <i class="bi bi-journal-text"></i> Movimientos
+                                </a>
+                                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                                        data-bs-target="#modalEditarMetodoPago{{ metodo.pk }}">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+                                <form method="post" action="{% url 'company:payment_method_toggle' metodo.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-warning">
+                                        {% if metodo.activo %}Desactivar{% else %}Activar{% endif %}
+                                    </button>
+                                </form>
+                                {% if not metodo.en_uso %}
+                                <form method="post" action="{% url 'company:payment_method_delete' metodo.pk %}"
+                                      onsubmit="return confirm('¿Eliminar el método de pago \'{{ metodo.nombre }}\'?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Todavía no hay métodos de pago configurados.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Modales: Editar método de pago (uno por fila). Van fuera de
+             la tabla a propósito: un div no es un hijo válido de tbody
+             ni de tr, y dejarlo ahí hacía que el navegador lo reubicara
+             solo al armar el DOM, rompiendo el backdrop de Bootstrap
+             (pantalla gris que se quedaba pegada). -->
+        {% for metodo in metodos_pago %}
+        <div class="modal fade" id="modalEditarMetodoPago{{ metodo.pk }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="{% url 'company:payment_method_edit' metodo.pk %}">
+                        {% csrf_token %}
+                        <div class="modal-header">
+                            <h5 class="modal-title">Editar método de pago</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                <div class="col-md-8">
+                                    <label class="form-label fw-semibold">Nombre</label>
+                                    <input type="text" name="nombre" class="form-control" value="{{ metodo.nombre }}" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Ícono</label>
+                                    <input type="text" name="icono" class="form-control" maxlength="10" value="{{ metodo.icono }}">
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label fw-semibold">Código</label>
+                                    <input type="text" name="codigo" class="form-control" value="{{ metodo.codigo }}">
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="afecta_caja" class="form-check-input" id="afectaCaja{{ metodo.pk }}" {% if metodo.afecta_caja %}checked{% endif %}>
+                                        <label class="form-check-label" for="afectaCaja{{ metodo.pk }}">Afecta caja</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="activo" class="form-check-input" id="activo{{ metodo.pk }}" {% if metodo.activo %}checked{% endif %}>
+                                        <label class="form-check-label" for="activo{{ metodo.pk }}">Activo</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Modal: Crear método de pago -->
+        <div class="modal fade" id="modalCrearMetodoPago" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="{% url 'company:payment_method_create' %}">
+                        {% csrf_token %}
+                        <div class="modal-header">
+                            <h5 class="modal-title">Agregar método de pago</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                {% for field in metodo_pago_form %}
+                                <div class="col-md-{% if field.name == 'nombre' %}8{% elif field.name == 'icono' %}4{% elif field.name == 'codigo' %}12{% else %}6{% endif %}">
+                                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Crear método de pago</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Los modales de esta pantalla están dentro de un .card, y .card tiene una
+// animación de entrada (animation: ... both) que deja un `transform` activo.
+// Eso crea una "capa" propia: el modal queda atrapado dentro de ella y el fondo
+// oscuro de Bootstrap (que va en <body>) lo tapa, dejando todo gris e
+// imposible de usar. Moverlos al <body> los saca de esa capa.
+document.querySelectorAll('.modal').forEach(function (modal) {
+    document.body.appendChild(modal);
+});
+</script>
+{% endblock %}

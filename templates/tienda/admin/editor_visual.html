@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Diseñador visual · {{ config.nombre_visible }}{% endblock %}
+{% block page_title %}Diseñador visual{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'tienda/css/editor.css' %}">{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<div id="editorTienda" data-url="{% url 'tienda:editor_acciones' %}" data-imagen-url="{% url 'tienda:editor_imagen' %}">
+    <div hidden>{% csrf_token %}</div>
+    <header class="ed-toolbar">
+        <div><strong>{{ config.nombre_visible }}</strong><p id="edEstado" role="status" class="small text-muted mb-0">Borrador</p></div>
+        <div class="ed-acciones">
+            <div class="btn-group btn-group-sm" aria-label="Historial local">
+                <button type="button" class="btn btn-outline-secondary" id="edDeshacer" aria-label="Deshacer" title="Deshacer"><i class="bi bi-arrow-counterclockwise"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="edRehacer" aria-label="Rehacer" title="Rehacer"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
+            <select class="form-select form-select-sm ed-dispositivo" id="edDispositivo" aria-label="Tamaño de pantalla">
+                <option value="escritorio">Escritorio</option><option value="tablet">Tablet</option><option value="movil">Móvil</option>
+            </select>
+            <button class="btn btn-sm btn-outline-secondary" id="edPrevia" type="button"><i class="bi bi-arrows-fullscreen"></i> Vista previa</button>
+            <button class="btn btn-sm btn-outline-primary" id="edAbrirIA" type="button"><i class="bi bi-stars"></i> Diseñar con IA</button>
+            <button class="btn btn-sm btn-outline-primary" id="edGuardar" type="button">Guardar borrador</button>
+            <button class="btn btn-sm btn-primary" id="edPublicar" type="button">Publicar</button>
+        </div>
+    </header>
+    <div class="ed-workspace" id="edWorkspace">
+        <aside class="ed-panel ed-library" aria-label="Biblioteca y estructura">
+            <h2>Páginas</h2>
+            <div class="d-flex gap-1 mb-2">
+                <select class="form-select form-select-sm" id="edPaginas" aria-label="Página"></select>
+                <button class="btn btn-sm btn-outline-primary" id="edAgregarPagina" type="button" aria-label="Agregar página"><i class="bi bi-plus-lg"></i></button>
+            </div>
+            <div class="d-flex gap-1 mb-3">
+                <button class="btn btn-sm btn-outline-secondary" id="edRenombrar" type="button">Renombrar</button>
+                <button class="btn btn-sm btn-outline-secondary" id="edEliminarPagina" type="button">Eliminar</button>
+            </div>
+            <h2>Plantillas</h2>
+            <div class="d-flex gap-1 mb-3">
+                <select class="form-select form-select-sm" id="edPlantillas" aria-label="Plantilla"></select>
+                <button class="btn btn-sm btn-outline-primary" id="edAplicarPlantilla" type="button">Aplicar</button>
+            </div>
+            <h2>Componentes</h2>
+            <div class="ed-componentes" id="edComponentes"></div>
+            <h2 class="mt-3">Estructura</h2>
+            <button class="btn btn-sm btn-outline-secondary w-100 mb-2" id="edGlobal" type="button">Diseño global</button>
+            <ol id="edBloques" class="ed-bloques"></ol>
+        </aside>
+        <section class="ed-canvas" aria-label="Lienzo de la tienda">
+            <div class="ed-canvas-label" id="edCanvasNombre"></div>
+            <div id="edMarco" class="ed-marco">
+                <iframe sandbox="allow-same-origin" referrerpolicy="no-referrer" id="edLienzo" title="Vista visual de la tienda"></iframe>
+            </div>
+        </section>
+        <aside class="ed-panel ed-properties" aria-label="Propiedades del diseño">
+            <h2 id="edPropTitulo">Diseño global</h2>
+            <div id="edProps"></div>
+            <details class="mt-3"><summary>Versiones guardadas</summary><ol class="ed-versiones" id="edVersiones"></ol></details>
+        </aside>
+    </div>
+    <dialog class="ed-dialog" id="edDialogoIA" aria-labelledby="edTituloIA">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0" id="edTituloIA">Diseñar con IA</h2>
+            <button class="btn-close" type="button" id="edCerrarIA" aria-label="Cerrar"></button>
+        </div>
+        <label class="form-label small" for="edAlcance">Aplicar cambios a</label>
+        <select id="edAlcance" class="form-select form-select-sm mb-2"></select>
+        <div id="edConversacion" class="ed-conversacion" aria-live="polite"></div>
+        <label class="form-label small" for="edInstruccion">Qué quieres cambiar</label>
+        <textarea class="form-control mb-2" id="edInstruccion" rows="3" maxlength="2000" placeholder="Aumenta la altura del banner y centra el texto"></textarea>
+        <button class="btn btn-primary btn-sm" type="button" id="edEnviarIA">Proponer cambios</button>
+    </dialog>
+    <div id="edPropuesta" class="ed-propuesta" hidden>
+        <span>Propuesta de IA en el lienzo</span>
+        <button class="btn btn-sm btn-primary" id="edAceptarIA" type="button">Aceptar</button>
+        <button class="btn btn-sm btn-outline-primary" id="edAjustarIA" type="button">Pedir ajustes</button>
+        <button class="btn btn-sm btn-outline-secondary" id="edRechazarIA" type="button">Rechazar</button>
+    </div>
+</div>
+{{ inicial|json_script:"editor-inicial" }}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'tienda/js/editor.js' %}" defer></script>{% endblock %}

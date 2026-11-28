@@ -1,0 +1,5 @@
+{% if config.mostrar_destacados and productos_destacados.0.producto.imagen %}
+    {% include 'tienda/componentes/hero_producto.html' with portada=productos_destacados.0 %}
+{% else %}
+    {% include 'tienda/componentes/hero_producto.html' with portada=productos_novedades.0 %}
+{% endif %}

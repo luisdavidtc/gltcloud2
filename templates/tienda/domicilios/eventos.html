@@ -1,0 +1,13 @@
+<ul class="list-group list-group-flush mb-3">
+    {% for evento in eventos %}
+    <li class="list-group-item small">
+        <strong>{{ evento.get_estado_display }}</strong> · {{ evento.creado|date:"d/m/Y H:i" }} · {{ evento.usuario.get_username }}
+        {% if evento.nota %}<div>{{ evento.nota }}</div>{% endif %}
+        {% if evento.latitud is not None %}<div>{{ evento.latitud }}, {{ evento.longitud }}</div>{% endif %}
+        {% if evento.tiene_foto %}<a href="{% url 'tienda:domicilio_foto' evento.pk %}" target="_blank" rel="noopener">Ver fotografía</a>{% endif %}
+        {% if mostrar_avisos %}{% for aviso in evento.notificaciones.all %}
+        <div class="text-muted">{{ aviso.get_canal_display }} · {% if aviso.enviada %}Aceptado por el proveedor{% elif aviso.error %}{{ aviso.error }}{% else %}Pendiente{% endif %} · {{ aviso.intentos }} intento{{ aviso.intentos|pluralize }}</div>
+        {% endfor %}{% endif %}
+    </li>
+    {% endfor %}
+</ul>

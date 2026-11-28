@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h5 class="mb-0"><i class="bi bi-bank2 me-1"></i> Bancos y cuentas</h5>
+        <p class="text-muted small mb-0">
+            Saldos reales de tesorería. El dinero de ventas, gastos, compras y nómina
+            se refleja aquí automáticamente.
+        </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'accounting:dashboard' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Contabilidad
+        </a>
+        <a href="{% url 'accounting:bancos_traslado' %}" class="btn btn-sm erp-btn-accent">
+            <i class="bi bi-arrow-left-right"></i> Traslado entre cuentas
+        </a>
+        <a href="{% url 'company:config' %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-gear"></i> Métodos de pago
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="erp-card p-3 h-100">
+            <div class="text-muted small">Total tesorería</div>
+            <div class="fs-3 fw-semibold {% if total_tesoreria < 0 %}text-danger{% endif %}">
+                ${{ total_tesoreria|importe_cop }}
+            </div>
+            <div class="small text-muted">Suma de todas las cuentas activas</div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="erp-card p-3 h-100">
+            <div class="small text-muted mb-2">Cómo se usa cada tipo de cuenta</div>
+            <ul class="small mb-0 ps-3">
+                <li><strong>Banco principal</strong> — capital de trabajo para comprar mercancía.</li>
+                <li><strong>Caja mayor</strong> — efectivo consolidado de las ventas en efectivo (cierre de caja).</li>
+                <li><strong>Bancos / transferencias</strong> — Bancolombia, Nequi, etc. (ventas por transferencia).</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% for grupo in grupos %}
+<div class="erp-card p-0 mb-3">
+    <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">
+            {% if grupo.clave == 'capital' %}<i class="bi bi-building me-1"></i>
+            {% elif grupo.clave == 'caja' %}<i class="bi bi-cash-stack me-1"></i>
+            {% else %}<i class="bi bi-bank me-1"></i>{% endif %}
+            {{ grupo.titulo }}
+        </h6>
+        <span class="fw-semibold">Subtotal: ${{ grupo.subtotal|importe_cop }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Cuenta</th>
+                    <th>Código</th>
+                    <th class="text-end">Saldo</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for c in grupo.cuentas %}
+                <tr>
+                    <td>
+                        {% if c.metodo.icono %}<span class="me-1">{{ c.metodo.icono }}</span>{% endif %}
+                        <strong>{{ c.metodo.nombre }}</strong>
+                        {% if c.metodo.afecta_caja %}
+                        <span class="badge bg-secondary ms-1">Afecta caja POS</span>
+                        {% endif %}
+                    </td>
+                    <td><code class="small">{{ c.metodo.codigo }}</code></td>
+                    <td class="text-end fw-semibold {% if c.saldo < 0 %}text-danger{% elif c.saldo == 0 %}text-muted{% endif %}">
+                        ${{ c.saldo|importe_cop }}
+                    </td>
+                    <td class="text-end">
+                        <a href="{% url 'company:metodo_pago_movimientos' c.metodo.pk %}"
+                           class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-clock-history"></i> Movimientos
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                data-bs-toggle="modal" data-bs-target="#modalMovimientoCuenta"
+                                data-action-url="{% url 'company:metodo_pago_movimiento_crear' c.metodo.pk %}"
+                                data-cuenta="{{ c.metodo.nombre }}">
+                            <i class="bi bi-plus-lg"></i> Ingreso / retiro
+                        </button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="text-muted text-center py-3">Sin cuentas en este grupo.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% empty %}
+<div class="erp-card p-4 text-center text-muted">
+    No hay cuentas de tesorería. Ve a Configuración → Métodos de pago o recarga esta página
+    para crear Banco principal, Caja mayor y Bancolombia automáticamente.
+</div>
+{% endfor %}
+
+<div class="alert alert-info small mt-3 mb-0">
+    <i class="bi bi-info-circle me-1"></i>
+    <strong>Saldo insuficiente al pagar nómina o un gasto:</strong>
+    elige una cuenta con fondos, registra un ingreso / saldo inicial, o usa
+    <a href="{% url 'accounting:bancos_traslado' %}">Traslado entre cuentas</a>
+    (ej. Caja mayor → Banco principal) y luego paga con esa cuenta.
+</div>
+{# Ventana «Ingreso / retiro»: envía por POST a company:metodo_pago_movimiento_crear (esa vista solo acepta POST). #}
+<div class="modal fade" id="modalMovimientoCuenta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="" class="modal-content" id="formMovimientoCuenta">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title">Ingreso / retiro · <span id="movimientoCuentaNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Úsalo para cargar el saldo inicial, un retiro o una consignación. Los cierres de caja y las compras se registran solos.</p>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small mb-1">Tipo</label>
+                        <select name="tipo" class="form-select" required>
+                            <option value="ingreso">Ingreso</option>
+                            <option value="egreso">Egreso (retiro)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1">Valor</label>
+                        <div class="input-group"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" name="valor" min="1" step="any" class="form-control" required><span class="input-group-text">COP</span></div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small mb-1">Fecha</label>
+                        <input type="date" name="fecha" id="movimientoCuentaFecha" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small mb-1">Concepto</label>
+                        <input type="text" name="concepto" maxlength="200" class="form-control text-uppercase" placeholder="Ej.: Saldo inicial" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const modal = document.getElementById('modalMovimientoCuenta');
+  if (!modal) return;
+  const form = document.getElementById('formMovimientoCuenta');
+  modal.addEventListener('show.bs.modal', function (e) {
+    const b = e.relatedTarget;
+    if (!b) return;
+    form.action = b.dataset.actionUrl;
+    document.getElementById('movimientoCuentaNombre').textContent = b.dataset.cuenta || '';
+    const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+    document.getElementById('movimientoCuentaFecha').value = hoy.toISOString().slice(0, 10);
+  });
+  modal.addEventListener('hidden.bs.modal', function () { form.reset(); });
+  form.addEventListener('submit', function () { form.querySelector('[type=submit]').disabled = true; });
+})();
+</script>
+{% endblock %}

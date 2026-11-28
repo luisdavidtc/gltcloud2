@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> Contabilidad
+        </a>
+        <h5 class="mb-0 mt-1"><i class="bi bi-list-columns-reverse me-1"></i> Plan de cuentas</h5>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if not tiene_plan %}
+        <form method="post" action="{% url 'accounting:plan_cuentas_sembrar' %}">{% csrf_token %}
+            <button type="submit" class="btn btn-sm erp-btn-accent"
+                    onclick="return confirm('¿Cargar el plan de cuentas PUC base colombiano e impuestos iniciales?')">
+                <i class="bi bi-download"></i> Cargar PUC base
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'accounting:plan_cuentas_crear' %}" class="btn btn-sm erp-btn-accent">
+            <i class="bi bi-plus-lg"></i> Nueva cuenta
+        </a>
+    </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Buscar</label>
+            <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Código o nombre…">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Clase</label>
+            <select name="clase" class="form-select">
+                <option value="">Todas</option>
+                {% for val, label in clases %}
+                <option value="{{ val }}" {% if clase == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox" name="inactivas" value="1" id="inactivas"
+                       {% if ver_inactivas %}checked{% endif %}>
+                <label class="form-check-label" for="inactivas">Incluir inactivas</label>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<div class="erp-card p-0">
+    <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+        <span class="small text-muted">{{ total }} cuenta{{ total|pluralize }}</span>
+        {% if tiene_plan %}
+        <form method="post" action="{% url 'accounting:plan_cuentas_sembrar' %}" class="d-inline">{% csrf_token %}
+            <button type="submit" class="btn btn-link btn-sm text-muted p-0"
+                    onclick="return confirm('Solo carga el PUC si aún no hay cuentas. Si ya existen, no hace nada.')">
+                Sembrar PUC (si vacío)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th style="width:8rem">Código</th>
+                    <th>Nombre</th>
+                    <th>Naturaleza</th>
+                    <th class="text-center">Movimiento</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for c in cuentas %}
+                <tr class="{% if not c.activa %}opacity-50{% endif %}">
+                    <td>
+                        <code class="small" style="padding-left: {{ c.nivel|add:'-1' }}0px">{{ c.codigo }}</code>
+                    </td>
+                    <td>
+                        <span class="{% if c.nivel <= 2 %}fw-semibold{% endif %}">{{ c.nombre }}</span>
+                        {% if c.es_sistema %}<span class="badge bg-light text-muted border ms-1">PUC</span>{% endif %}
+                    </td>
+                    <td class="small">{{ c.get_naturaleza_display }}</td>
+                    <td class="text-center">
+                        {% if c.acepta_movimiento %}
+                        <i class="bi bi-check-circle-fill text-success" title="Acepta asientos"></i>
+                        {% else %}
+                        <i class="bi bi-dash-circle text-muted" title="Solo agrupación"></i>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if c.activa %}
+                        <span class="badge bg-success-subtle text-success">Activa</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactiva</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'accounting:plan_cuentas_editar' c.pk %}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        {% if c.activa %}
+                        <form method="post" action="{% url 'accounting:plan_cuentas_desactivar' c.pk %}" class="d-inline">{% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Desactivar"
+                                    onclick="return confirm('¿Desactivar {{ c.codigo }}?')">
+                                <i class="bi bi-pause-circle"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% if not c.es_sistema %}
+                        <form method="post" action="{% url 'accounting:plan_cuentas_eliminar' c.pk %}" class="d-inline">{% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar"
+                                    onclick="return confirm('¿Eliminar definitivamente {{ c.codigo }}?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-5">
+                        No hay cuentas. Carga el <strong>PUC base</strong> o crea la primera cuenta.
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

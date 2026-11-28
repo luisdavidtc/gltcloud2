@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Garantías de servicio{% endblock %}
+{% block page_title %}Garantías{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Garantías de servicio</h4>
+        <p class="text-muted mb-0">Coberturas por equipo, orden o venta. Alertas de vencimiento incluidas.</p>
+    </div>
+    <a href="{% url 'repairs:garantia_create' %}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg"></i> Nueva garantía
+    </a>
+</div>
+
+{% if alertas_vencer or alertas_vencidas %}
+<div class="row g-2 mb-3">
+    {% if alertas_vencer %}
+    <div class="col-md-6">
+        <div class="alert alert-warning mb-0 py-2 small">
+            <i class="bi bi-exclamation-triangle"></i>
+            <strong>{{ alertas_vencer }}</strong> garantía{{ alertas_vencer|pluralize }} por vencer (≤ 30 días).
+            <a href="?filtro=por_vencer" class="alert-link">Ver</a>
+        </div>
+    </div>
+    {% endif %}
+    {% if alertas_vencidas %}
+    <div class="col-md-6">
+        <div class="alert alert-danger mb-0 py-2 small">
+            <i class="bi bi-x-circle"></i>
+            <strong>{{ alertas_vencidas }}</strong> garantía{{ alertas_vencidas|pluralize }} vencida{{ alertas_vencidas|pluralize }}.
+            <a href="?filtro=vencidas" class="alert-link">Ver</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Cliente, serie, cobertura...">
+            </div>
+            <div class="col-md-3">
+                <select name="filtro" class="form-select form-select-sm">
+                    <option value="">Todas</option>
+                    <option value="vigentes" {% if filtro == 'vigentes' %}selected{% endif %}>Vigentes</option>
+                    <option value="por_vencer" {% if filtro == 'por_vencer' %}selected{% endif %}>Por vencer</option>
+                    <option value="vencidas" {% if filtro == 'vencidas' %}selected{% endif %}>Vencidas</option>
+                    <option value="reclamadas" {% if filtro == 'reclamadas' %}selected{% endif %}>Reclamadas</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Cliente</th>
+                    <th>Equipo / Orden</th>
+                    <th>Cobertura</th>
+                    <th>Vigencia</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in garantias %}
+                <tr>
+                    <td>{{ g.cliente.nombre_completo|default:g.cliente }}</td>
+                    <td class="small">
+                        {% if g.equipo %}<div><a href="{% url 'repairs:equipo_detail' g.equipo_id %}">{{ g.equipo }}</a></div>{% endif %}
+                        {% if g.orden %}<div class="text-muted"><a href="{% url 'repairs:order_detail' g.orden_id %}">{{ g.orden.numero_orden }}</a></div>{% endif %}
+                    </td>
+                    <td><a href="{% url 'repairs:garantia_detail' g.pk %}">{{ g.cobertura|default:g.get_origen_display }}</a></td>
+                    <td class="small">{{ g.fecha_inicio|date:"d/m/Y" }} → {{ g.fecha_vencimiento|date:"d/m/Y" }}</td>
+                    <td>
+                        {% if g.estado_efectivo == 'vencida' %}<span class="badge bg-danger-subtle text-danger">Vencida</span>
+                        {% elif g.estado_efectivo == 'por_vencer' %}<span class="badge bg-warning-subtle text-warning-emphasis">Por vencer</span>
+                        {% elif g.estado_efectivo == 'reclamada' %}<span class="badge bg-info-subtle text-info">Reclamada</span>
+                        {% else %}<span class="badge bg-success-subtle text-success">{{ g.get_estado_display }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No hay garantías.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

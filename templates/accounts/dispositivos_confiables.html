@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dispositivos confiables - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Dispositivos confiables{% endblock %}
+
+{% block content %}
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <p class="text-muted small mb-0">
+            Estos son los dispositivos desde los que marcaste
+            "No volver a solicitar código en este dispositivo" al
+            iniciar sesión. Revócalos si no los reconoces o si
+            perdiste acceso a alguno.
+        </p>
+        {% if dispositivos %}
+        <form method="post" action="{% url 'accounts:revocar_todos_dispositivos' %}"
+              onsubmit="return confirm('¿Revocar todos los dispositivos confiables? La próxima vez que inicies sesión desde cualquiera de ellos, se pedirá el código de nuevo.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">
+                <i class="bi bi-shield-x"></i> Revocar todos
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if dispositivos %}
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Dispositivo</th>
+                    <th>Confiado desde</th>
+                    <th>Último uso</th>
+                    <th>Expira</th>
+                    <th class="text-end">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dispositivo in dispositivos %}
+                <tr>
+                    <td class="small">{{ dispositivo.nombre_dispositivo|default:"Dispositivo sin identificar"|truncatechars:60 }}</td>
+                    <td class="small text-muted">{{ dispositivo.creado_en|date:"d/m/Y H:i" }}</td>
+                    <td class="small text-muted">{{ dispositivo.ultimo_uso|date:"d/m/Y H:i" }}</td>
+                    <td class="small text-muted">{{ dispositivo.expira_en|date:"d/m/Y" }}</td>
+                    <td class="text-end">
+                        <form method="post" action="{% url 'accounts:revocar_dispositivo' dispositivo.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                                <i class="bi bi-x-lg"></i> Revocar
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-0">No tienes ningún dispositivo confiable activo.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% load core_extras static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Ingreso {{ ingreso.numero }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+<style>
+    :root {
+        --primario: {{ branding.color_primario|default:'#2563eb' }};
+        --secundario: {{ branding.color_secundario|default:'#9333ea' }};
+    }
+</style>
+</head>
+<body>
+{% if not auto_print %}
+<div class="toolbar-no-print">
+    <button class="primario" onclick="window.print()">🖨️ Imprimir</button>
+    <button onclick="window.close()">Cerrar</button>
+    <a href="{% url 'ingresos_egresos:ingreso_detail' ingreso.pk %}" class="btn">Ver detalle</a>
+</div>
+{% endif %}
+
+<div class="stage">
+    <div class="ticket {% if impresion and impresion.tamano_ticket == '58mm' %}tamano-58mm{% endif %}">
+        <div class="t-center">
+            {% if impresion and impresion.mostrar_logo and branding.logo_impresion %}
+            <img class="t-logo-img" src="{{ branding.logo_impresion.url }}" alt="Logo">
+            {% elif impresion and impresion.mostrar_logo and branding.logo_principal %}
+            <img class="t-logo-img" src="{{ branding.logo_principal.url }}" alt="Logo">
+            {% else %}
+            <div class="t-logo">{{ empresa.nombre_comercial|default:'ERP'|slice:':2'|upper }}</div>
+            {% endif %}
+            <h1>{{ empresa.nombre_comercial|default:'Mi Empresa' }}</h1>
+            {% if empresa.nit %}<p class="sub">{{ empresa.razon_social }} · NIT {{ empresa.nit }}</p>{% endif %}
+            {% if empresa.direccion %}<p class="sub">{{ empresa.direccion }}{% if empresa.telefono %} · Tel {{ empresa.telefono }}{% endif %}</p>{% endif %}
+        </div>
+        <hr>
+        <div class="doc-title t-center">COMPROBANTE DE INGRESO</div>
+        <div class="doc-meta">
+            <span>N.º {{ ingreso.numero }}</span>
+            <span>{{ ingreso.get_estado_display }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Fecha:</span>
+            <span>{{ ingreso.fecha|date:"d/m/Y" }} {{ ingreso.fecha_registro|date:"H:i" }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Cliente:</span>
+            <span>{{ ingreso.cliente.nombre_completo }}</span>
+        </div>
+        {% if ingreso.cliente.documento %}
+        <div class="doc-meta">
+            <span>Documento:</span>
+            <span>{{ ingreso.cliente.documento }}</span>
+        </div>
+        {% endif %}
+        <hr>
+        <div class="doc-meta">
+            <span>Concepto:</span>
+            <span>{{ ingreso.concepto }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Método de pago:</span>
+            <span>{{ ingreso.metodo_pago.nombre }}</span>
+        </div>
+        {% if ingreso.observaciones %}
+        <div class="doc-meta">
+            <span>Observaciones:</span>
+            <span>{{ ingreso.observaciones|truncatechars:80 }}</span>
+        </div>
+        {% endif %}
+        <hr>
+        <table class="totales">
+            <tr><td class="lbl">Valor recibido</td><td class="r">{{ empresa.simbolo_moneda|default:'$' }}{{ ingreso.valor|importe_cop }}</td></tr>
+            {% if ingreso.valor_aplicado %}
+            <tr><td class="lbl">Aplicado a deudas</td><td class="r">{{ empresa.simbolo_moneda|default:'$' }}{{ ingreso.valor_aplicado|importe_cop }}</td></tr>
+            {% endif %}
+            {% if ingreso.valor_saldo_favor %}
+            <tr><td class="lbl">A saldo a favor</td><td class="r">{{ empresa.simbolo_moneda|default:'$' }}{{ ingreso.valor_saldo_favor|importe_cop }}</td></tr>
+            {% endif %}
+            <tr class="total-final"><td>TOTAL</td><td class="r">{{ empresa.simbolo_moneda|default:'$' }}{{ ingreso.valor|importe_cop }}</td></tr>
+        </table>
+        <hr>
+        <div class="doc-meta">
+            <span>Registrado por:</span>
+            <span>{{ ingreso.registrado_por.get_full_name|default:ingreso.registrado_por.username }}</span>
+        </div>
+        <p class="t-center sub" style="margin-top:12px;">¡Gracias!</p>
+        <p class="t-center sub">{{ ingreso.fecha_registro|date:"d/m/Y H:i" }}</p>
+    </div>
+</div>
+
+{% if auto_print %}
+<script>
+    window.onload = function() {
+        window.print();
+        setTimeout(function(){ window.close(); }, 800);
+    };
+</script>
+{% endif %}
+</body>
+</html>

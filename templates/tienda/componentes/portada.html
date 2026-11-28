@@ -1,0 +1,23 @@
+<div class="tv-store-home">
+    {% include 'tienda/componentes/banner_principal.html' %}
+    {% include 'tienda/componentes/beneficios.html' %}
+    {% include 'tienda/componentes/categorias_visuales.html' with forma='escaparate' titulo='Categorías populares' mostrar_total=True %}
+    {% if config.mostrar_destacados and productos_destacados %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Productos destacados' productos=productos_destacados ver_mas=url_catalogo clase='tv-merchandising' es_destacado=True %}
+    {% endif %}
+    {% if banners.promocional %}
+        <div class="tv-promos">{% include 'tienda/componentes/banners_laterales.html' with lista=banners.promocional clase='tv-lateral--ancho' %}</div>
+    {% elif config.mostrar_destacados and productos_destacados %}
+        {% include 'tienda/componentes/producto_destacado.html' with pe=productos_destacados.0 %}
+    {% endif %}
+    {% if config.mostrar_novedades %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Recién llegados' productos=productos_novedades clase='tv-merchandising' %}
+    {% endif %}
+    {% if banners.secundario %}<div class="tv-dobles">{% include 'tienda/componentes/banners_laterales.html' with lista=banners.secundario %}</div>{% endif %}
+    {% if productos_novedades or productos_destacados %}
+        <div class="tv-store-more"><a class="btn btn-tienda" href="{{ url_catalogo }}">Ver todos los productos <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+    {% else %}
+        <div class="tv-vacio">Estamos preparando el catálogo. Vuelve pronto.</div>
+    {% endif %}
+    {% include 'tienda/componentes/novedades_contacto.html' %}
+</div>

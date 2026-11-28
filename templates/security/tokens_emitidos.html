@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Tokens emitidos - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Tokens emitidos{% endblock %}
+
+{% block content %}
+{% include 'security/_submenu.html' with activo='tokens' %}
+
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <p class="text-muted small mb-3">
+        Cada código de verificación generado, su estado y cuántos
+        intentos incorrectos tuvo. El código en sí nunca se muestra
+        aquí ni en ningún otro lugar: se guarda cifrado.
+    </p>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Emitido</th>
+                    <th>Usuario</th>
+                    <th>Módulo</th>
+                    <th>Estado</th>
+                    <th>Intentos fallidos</th>
+                    <th>Expira</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for token in tokens %}
+                <tr>
+                    <td>{{ token.creado_en|date:'d/m/Y H:i:s' }}</td>
+                    <td>{{ token.usuario.get_full_name|default:token.usuario.username }}</td>
+                    <td>
+                        <i class="bi {{ token.modulo.icono }} text-muted me-1"></i>
+                        {{ token.modulo.nombre }}
+                    </td>
+                    <td>
+                        {% if token.estado == 'Vigente' %}
+                        <span class="erp-badge-resultado erp-badge-resultado-codigo_enviado">Vigente</span>
+                        {% elif token.estado == 'Usado' %}
+                        <span class="erp-badge-resultado erp-badge-resultado-validado">Usado</span>
+                        {% else %}
+                        <span class="erp-badge-resultado erp-badge-resultado-expirado">Expirado</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ token.intentos_fallidos }}</td>
+                    <td class="text-muted small">{{ token.expira_en|date:'H:i:s' }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">Todavía no se han emitido tokens.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if tokens.paginator.num_pages > 1 %}
+    <div class="erp-pagination">
+        <span class="erp-pagination-info">
+            Página {{ tokens.number }} de {{ tokens.paginator.num_pages }} — {{ tokens.paginator.count }} tokens
+        </span>
+        <div class="erp-pagination-nav">
+            {% if tokens.has_previous %}
+            <a class="erp-page-btn" href="?page={{ tokens.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
+            {% endif %}
+            {% for numero in tokens.paginator.page_range %}
+                {% if numero == tokens.number %}
+                <span class="erp-page-btn active">{{ numero }}</span>
+                {% elif numero > tokens.number|add:'-3' and numero < tokens.number|add:'3' %}
+                <a class="erp-page-btn" href="?page={{ numero }}">{{ numero }}</a>
+                {% endif %}
+            {% endfor %}
+            {% if tokens.has_next %}
+            <a class="erp-page-btn" href="?page={{ tokens.next_page_number }}"><i class="bi bi-chevron-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+{% endblock %}

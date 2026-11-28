@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}Fotos del producto{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<a href="{% url 'tienda:catalogo' %}" class="small text-decoration-none">&larr; Volver al catálogo online</a>
+<h1 class="h5 mt-2 mb-1">{{ producto.nombre }}</h1>
+<p class="text-muted small">La foto principal se toma del inventario. Aquí agregas las demás (hasta {{ maximo }}): en la ficha del producto se muestran como galería animada y la primera aparece al pasar el mouse sobre la tarjeta.</p>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card"><div class="card-body">
+            <h2 class="h6">Galería</h2>
+            <div class="d-flex flex-wrap gap-3 mb-3">
+                <figure class="m-0 text-center">
+                    {% if producto.imagen %}<img src="{{ producto.imagen.url }}" alt="Foto principal" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:2px solid var(--bs-primary)">
+                    {% else %}<div class="d-flex align-items-center justify-content-center bg-light text-muted" style="width:120px;height:120px;border-radius:8px"><i class="bi bi-image fs-2"></i></div>{% endif %}
+                    <figcaption class="small text-muted mt-1">Principal (inventario)</figcaption>
+                </figure>
+            </div>
+            {% if fotos %}
+            <form method="post" class="mb-0">
+                {% csrf_token %}<input type="hidden" name="accion" value="orden">
+                <div class="d-flex flex-wrap gap-3">
+                    {% for f in fotos %}
+                    <figure class="m-0 text-center" style="width:120px">
+                        <img src="{{ f.imagen.url }}" alt="Foto {{ forloop.counter }}" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6">
+                        <div class="d-flex gap-1 mt-1 align-items-center">
+                            <label class="visually-hidden" for="orden-{{ f.pk }}">Orden de la foto {{ forloop.counter }}</label>
+                            <input id="orden-{{ f.pk }}" type="number" min="0" max="999" name="orden_{{ f.pk }}" value="{{ f.orden }}" class="form-control form-control-sm">
+                            <button type="submit" form="del-{{ f.pk }}" class="btn btn-sm btn-outline-danger" title="Eliminar foto {{ forloop.counter }}"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Eliminar</span></button>
+                        </div>
+                    </figure>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-secondary mt-3">Guardar orden</button>
+            </form>
+            {% for f in fotos %}<form id="del-{{ f.pk }}" method="post" action="{% url 'tienda:producto_foto_eliminar' pe.pk f.pk %}" onsubmit="return confirm('¿Eliminar esta foto?');">{% csrf_token %}</form>{% endfor %}
+            {% else %}<p class="text-muted small mb-0">Aún no hay fotos adicionales.</p>{% endif %}
+        </div></div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card"><div class="card-body">
+            <h2 class="h6">Agregar fotos</h2>
+            {% if libres %}
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}<input type="hidden" name="accion" value="subir">
+                <label class="form-label small" for="fotos">Puedes elegir varias a la vez ({{ libres }} disponible{{ libres|pluralize }})</label>
+                <input id="fotos" class="form-control" type="file" name="fotos" accept="image/*" multiple required>
+                <div class="form-text">Máximo 3 MB por foto. Se reducen y optimizan al guardar.</div>
+                <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-upload"></i> Subir fotos</button>
+            </form>
+            {% else %}<p class="text-muted small mb-0">Llegaste al máximo de {{ maximo }} fotos adicionales. Elimina alguna para agregar más.</p>{% endif %}
+        </div></div>
+    </div>
+</div>
+{% endblock %}

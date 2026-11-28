@@ -1,0 +1,23 @@
+{# Variables: categorias_inicio, forma (circulo|cuadro|arco|linea|foto), titulo, mostrar_total, clase #}
+{% if config.mostrar_categorias_inicio and categorias_inicio %}
+<section class="tv-bloque tv-cats tv-cats--{{ forma }} {{ clase }}" aria-labelledby="bl-categorias">
+    <div class="tv-bloque__cab">
+        <h2 id="bl-categorias" class="tv-bloque__titulo">{{ titulo|default:'Compra por categoría' }}</h2>
+        <a class="tv-bloque__vermas" href="{{ url_catalogo }}">Ver todo</a>
+    </div>
+    <ul class="tv-cats__lista">
+        {% for c in categorias_inicio %}
+        <li>
+            <a class="tv-cat" href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}">
+                <span class="tv-cat__img">
+                    {% if c.imagen_url %}<img src="{{ c.imagen_url }}" alt="" loading="lazy" width="240" height="240">
+                    {% else %}<span class="tv-cat__inicial" aria-hidden="true">{{ c.nombre|slice:':1'|upper }}</span>{% endif %}
+                </span>
+                <span class="tv-cat__nombre">{{ c.nombre }}</span>
+                {% if mostrar_total %}<span class="tv-cat__total">{{ c.total }} producto{{ c.total|pluralize }}</span>{% endif %}
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

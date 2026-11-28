@@ -1,0 +1,11 @@
+{# Variables: lista (banners secundarios o promocionales), clase #}
+{% for b in lista %}
+<div class="tv-lateral {{ clase }}">
+    <img src="{{ b.imagen.url }}" alt="" class="tv-banner__img" loading="lazy">
+    <div class="tv-banner__texto">
+        {% if b.titulo %}<h3>{{ b.titulo }}</h3>{% endif %}
+        {% if b.subtitulo %}<p>{{ b.subtitulo }}</p>{% endif %}
+        {% if b.enlace %}<a class="tv-lateral__enlace" href="{{ b.enlace }}"{% if not b.texto_boton %} aria-label="{{ b.titulo|default:'Ver promoción' }}"{% endif %}>{{ b.texto_boton|default:'Ver más' }}</a>{% endif %}
+    </div>
+</div>
+{% endfor %}

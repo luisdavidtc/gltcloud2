@@ -1,0 +1,43 @@
+<div class="erp-card p-3 p-md-4 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h5 mb-0">Registrar vendedor</h1>
+        <a class="btn btn-outline-secondary" href="{% url 'sales:sale_create' %}">Volver al POS</a>
+    </div>
+    <form method="post" action="{% url 'accounts:user_list' %}?tab=responsables" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+            {{ form.nombre }}
+            {% for error in form.nombre.errors %}<div class="text-danger small" role="alert">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-auto"><button class="btn btn-primary" type="submit">Registrar</button></div>
+    </form>
+</div>
+<div class="erp-card p-3 p-md-4">
+    <h2 class="h5">Vendedores registrados</h2>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th scope="col">Nombre</th><th scope="col">Estado</th><th scope="col" class="text-end">Acción</th></tr></thead>
+            <tbody>
+            {% for responsable in responsables %}
+                <tr>
+                    <th scope="row">{{ responsable.nombre }}</th>
+                    <td>{% if responsable.activo %}Activo{% else %}Inactivo{% endif %}</td>
+                    <td class="text-end">
+                        <form method="post" action="{% url 'sales:responsable_estado' responsable.pk %}">
+                            {% csrf_token %}
+                            {% if responsable.activo %}
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" name="accion" value="desactivar">Desactivar</button>
+                            {% else %}
+                            <button type="submit" class="btn btn-sm btn-outline-primary" name="accion" value="activar">Reactivar</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="3" class="text-center text-muted py-4">Todavía no hay vendedores registrados.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

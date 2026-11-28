@@ -1,0 +1,73 @@
+<div class="card mun-card">
+    <div class="card-body">
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-12 col-md-5 col-xl-4">
+                <label class="form-label small text-muted mb-1" for="munBuscar">Buscar</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="search" id="munBuscar" class="form-control" autocomplete="off"
+                           placeholder="Buscar en los registros de muestra...">
+                </div>
+            </div>
+            {% for f in filtros %}
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label small text-muted mb-1" for="munFiltro{{ f.idx }}">{{ f.etiqueta }}</label>
+                <select id="munFiltro{{ f.idx }}" class="form-select mun-filtro" data-col="{{ f.idx }}">
+                    <option value="">Todos</option>
+                    {% for o in f.opciones %}<option value="{{ o }}">{{ o }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label small text-muted mb-1" for="munDesde">Desde</label>
+                <input type="date" id="munDesde" class="form-control" disabled title="Filtro por fechas: disponible en una fase posterior">
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label small text-muted mb-1" for="munHasta">Hasta</label>
+                <input type="date" id="munHasta" class="form-control" disabled title="Filtro por fechas: disponible en una fase posterior">
+            </div>
+            <div class="col-12 col-md-auto">
+                <button type="button" class="btn btn-outline-secondary w-100" id="munLimpiar"><i class="bi bi-x-circle"></i> Limpiar</button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="munTabla">
+                <thead>
+                    <tr>
+                        {% for c in columnas_ui %}<th class="{{ c.clase }} text-nowrap">{{ c.etiqueta }}</th>{% endfor %}
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in filas %}
+                    <tr data-texto="{{ fila.texto }}">
+                        {% for c in fila.celdas %}
+                        <td class="{{ c.clase }}">{% if c.tipo == 'estado' %}<span class="badge text-bg-{{ c.color }}">{{ c.v }}</span>{% else %}{{ c.v }}{% endif %}</td>
+                        {% endfor %}
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-mun-abrir="ver" title="Ver (demostración)" aria-label="Ver registro de muestra"><i class="bi bi-eye"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-mun-abrir="editar" title="Editar (demostración)" aria-label="Editar registro de muestra"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-mun-eliminar title="Eliminar (demostración)" aria-label="Eliminar registro de muestra"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="munSinResultados" class="d-none">
+                        <td colspan="{{ columnas_ui|length|add:1 }}" class="text-center text-muted py-4">Ningún registro de muestra coincide con la búsqueda.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+            <small class="text-muted"><span id="munContador">{{ filas|length }}</span> de {{ filas|length }} registros de muestra</small>
+            <nav aria-label="Paginación de muestra">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+                    <li class="page-item active"><span class="page-link">1</span></li>
+                    <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>

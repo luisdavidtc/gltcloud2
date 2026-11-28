@@ -1,0 +1,48 @@
+{% extends 'tienda/publica/base.html' %}
+{% load static %}
+{% block title %}Pedido {{ pedido.numero_display }} - {{ config.nombre_visible }}{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+    <h1 class="h4"><i class="bi bi-bag-check text-tienda"></i> Pedido {{ pedido.numero_display }}</h1>
+    <p class="mb-1">Estado: <span class="badge text-bg-secondary" data-estado-pedido>{{ pedido.get_estado_display }}</span></p>
+    {% if pedido.medio_pago == 'en_linea' %}
+        {% if pedido.estado_pago == 'aprobado' %}
+        <div class="alert alert-success d-flex gap-2 align-items-start" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><div><strong>¡Pago recibido!</strong> Tu pedido fue confirmado. {{ config.nombre_visible }} se pondrá en contacto para coordinar la entrega.</div></div>
+        {% elif pedido.estado == 'cancelado' %}
+        <div class="alert alert-secondary" role="status"><strong>Pedido cancelado.</strong> {% if pedido.estado_pago == 'expirado' %}No recibimos el pago a tiempo y liberamos los productos. {% endif %}Puedes hacer un nuevo pedido cuando quieras.</div>
+        {% else %}
+        <div class="alert alert-warning" role="status">
+            <strong>{% if pedido.estado_pago == 'rechazado' or pedido.estado_pago == 'anulado' %}El pago no se completó.{% else %}Pago pendiente.{% endif %}</strong>
+            Reservamos tus productos{% if pedido.pago_vence_en %} hasta las {{ pedido.pago_vence_en|date:"H:i" }}{% endif %}; después se liberan.
+            {% if puede_pagar %}
+            <form method="post" action="{% url 'tienda_publica:pedido_pagar' slug pedido.token %}" class="mt-2">{% csrf_token %}
+                <button type="submit" class="btn btn-tienda"><i class="bi bi-credit-card" aria-hidden="true"></i> {% if pedido.estado_pago == 'pendiente' %}Pagar ahora{% else %}Intentar de nuevo{% endif %}</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endif %}
+    <p class="text-muted small">Guarda esta página: es tu enlace de seguimiento. {% if pedido.medio_pago != 'en_linea' %}{{ config.nombre_visible }} se pondrá en contacto contigo para coordinar pago y entrega.{% endif %}</p>
+    <table class="table">
+        <tbody>
+        {% for it in items %}
+            <tr><td>{{ it.cantidad }} × {{ it.nombre }}</td><td class="text-end">${{ it.subtotal|floatformat:0 }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+            {% if pedido.cupon_codigo %}
+            <tr><th>Cupón {{ pedido.cupon_codigo }} ({{ pedido.cupon_porcentaje|floatformat:-2 }} %)</th>
+                <td class="text-end"></td></tr>
+            {% endif %}
+            <tr><th>Total</th><th class="text-end">${{ pedido.total|floatformat:-2 }}</th></tr>
+        </tfoot>
+    </table>
+    <p class="mb-1"><strong>{{ pedido.get_tipo_entrega_display }}</strong>{% if pedido.direccion_entrega %} — {{ pedido.direccion_entrega }}, {{ pedido.ciudad_entrega }}{% endif %}</p>
+    {% if pedido.tipo_entrega == 'envio' %}
+    {% include 'tienda/publica/_reparto.html' %}
+    <script src="{% static 'js/domicilios_refresco.js' %}?v=fase2-1" defer></script>
+    {% endif %}
+    {% if config.instrucciones_pago and pedido.medio_pago != 'en_linea' %}<p class="small mt-3"><strong>Cómo pagar:</strong><br>{{ config.instrucciones_pago|linebreaksbr }}</p>{% endif %}
+    <a href="{% url 'tienda_publica:catalogo' slug %}" class="btn btn-outline-secondary mt-2">Volver a la tienda</a>
+</div></div>
+{% endblock %}

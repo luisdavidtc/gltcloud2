@@ -1,0 +1,43 @@
+<!doctype html>
+{% load static %}
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arqueo parcial {{ sesion.numero }}</title>
+  <link rel="stylesheet" href="{% static 'css/print.css' %}">
+</head>
+<body>
+  <div class="toolbar-no-print">
+    <button class="primario" type="button" onclick="window.print()">Imprimir / guardar PDF</button>
+  </div>
+  <div class="stage">
+  <main class="ticket{% if impresion.tamano_ticket == '58mm' %} tamano-58mm{% endif %}">
+    <h1>Arqueo parcial</h1>
+    <p>{{ empresa_caja }} · {{ sesion.numero }}{% if sesion.caja_id %} · {{ sesion.caja.nombre }}{% endif %}</p>
+    <p>{{ arqueo.fecha|date:"d/m/Y H:i:s" }} · {{ arqueo.usuario }}</p>
+    <table>
+      <tbody>
+        <tr><th scope="row">Efectivo inicial</th><td>{{ arqueo.inicial }}</td></tr>
+        <tr><th scope="row">Ingresos</th><td>{{ arqueo.ingresos }}</td></tr>
+        <tr><th scope="row">Egresos</th><td>{{ arqueo.egresos }}</td></tr>
+        <tr><th scope="row">Esperado</th><td>{{ arqueo.esperado }}</td></tr>
+        <tr><th scope="row">Contado</th><td>{{ arqueo.contado }}</td></tr>
+        <tr><th scope="row">Diferencia</th><td>{{ arqueo.diferencia }}</td></tr>
+      </tbody>
+    </table>
+    <h2>Denominaciones</h2>
+    <table>
+      <thead><tr><th scope="col">Valor</th><th scope="col">Cantidad</th></tr></thead>
+      <tbody>
+        {% for denominacion, cantidad in arqueo.cantidades.items %}
+        <tr><td>{{ denominacion }}</td><td>{{ cantidad }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'cashregister/_pagos_arqueados.html' %}
+    {% if arqueo.observaciones %}<p>{{ arqueo.observaciones }}</p>{% endif %}
+  </main>
+  </div>
+</body>
+</html>

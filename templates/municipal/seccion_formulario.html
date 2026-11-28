@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ seccion.titulo }} - {{ modulo.titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ modulo.titulo }}{% endblock %}
+
+{% block content %}
+{% include 'municipal/_aviso_demo.html' %}
+{% include 'municipal/_cabecera.html' %}
+<div class="card mun-card">
+    <div class="card-body">
+        {# Sin action y sin atributos name: aunque se envíe, no viaja ningún dato. #}
+        <form id="munForm" novalidate autocomplete="off" onsubmit="return false;">
+            <div class="row g-3">
+                {% for etiqueta, tipo, valor in seccion.campos %}
+                <div class="{% if tipo == 'switch' %}col-12{% else %}col-md-6{% endif %}">
+                    {% if tipo == 'switch' %}
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="munCfg{{ forloop.counter0 }}">
+                        <label class="form-check-label" for="munCfg{{ forloop.counter0 }}">{{ etiqueta }}</label>
+                    </div>
+                    {% elif tipo == 'select' %}
+                    <label class="form-label" for="munCfg{{ forloop.counter0 }}">{{ etiqueta }}</label>
+                    <select class="form-select" id="munCfg{{ forloop.counter0 }}">{% for o in valor %}<option>{{ o }}</option>{% endfor %}</select>
+                    {% elif tipo == 'file' %}
+                    <label class="form-label" for="munCfg{{ forloop.counter0 }}">{{ etiqueta }}</label>
+                    <div class="mun-logo-placeholder mb-2"><i class="bi bi-image"></i><span>Vista previa del logo (no disponible)</span></div>
+                    <input class="form-control" type="file" id="munCfg{{ forloop.counter0 }}" disabled>
+                    <div class="form-text">La carga de archivos se habilitará en una fase posterior.</div>
+                    {% else %}
+                    <label class="form-label" for="munCfg{{ forloop.counter0 }}">{{ etiqueta }}</label>
+                    <input class="form-control" type="{{ tipo }}" id="munCfg{{ forloop.counter0 }}" value="{{ valor }}">
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-primary" id="munGuardar"><i class="bi bi-check2"></i> Guardar cambios (demostración)</button>
+                <button type="reset" class="btn btn-outline-secondary">Restablecer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% include 'municipal/_reportes.html' %}
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/municipal.js' %}"></script>{% endblock %}

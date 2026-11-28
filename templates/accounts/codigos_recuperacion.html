@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Códigos de recuperación - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Mi perfil y seguridad{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/twofactor.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-7">
+        <div class="card erp-card">
+            <div class="card-header bg-white d-flex align-items-center gap-2">
+                <i class="bi bi-key text-secondary"></i>
+                <span class="fw-semibold">Tus códigos de recuperación</span>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning small">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Guarda estos 10 códigos ahora. <strong>No volverán a mostrarse.</strong>
+                    Cada uno sirve para iniciar sesión una sola vez si pierdes el acceso a tu aplicación autenticadora.
+                </div>
+
+                <div class="row row-cols-2 g-2 mb-4" id="erpCodigosRecuperacion">
+                    {% for codigo in codigos %}
+                    <div class="col"><div class="erp-2fa-recovery-code">{{ codigo }}</div></div>
+                    {% endfor %}
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <a href="{% url 'accounts:descargar_codigos_pdf' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-file-earmark-pdf"></i> Descargar en PDF
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+                        <i class="bi bi-printer"></i> Imprimir
+                    </button>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn erp-btn-accent w-100">
+                        <i class="bi bi-check2-circle"></i> Ya guardé mis códigos, continuar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

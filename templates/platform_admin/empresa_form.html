@@ -1,0 +1,161 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}{{ titulo }} - Superadmin{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-building text-primary"></i> Datos de la empresa
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nombre comercial <span class="text-danger">*</span></label>
+                    {{ empresa_form.nombre_comercial }}
+                    {% for error in empresa_form.nombre_comercial.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Razón social</label>
+                    {{ empresa_form.razon_social }}
+                    {% for error in empresa_form.razon_social.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">NIT <span class="text-danger">*</span></label>
+                    {{ empresa_form.nit }}
+                    {% for error in empresa_form.nit.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Teléfono</label>
+                    {{ empresa_form.telefono }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">WhatsApp</label>
+                    {{ empresa_form.whatsapp }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Correo electrónico</label>
+                    {{ empresa_form.email }}
+                    {% for error in empresa_form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Logo</label>
+                    {{ empresa_form.logo }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Dirección</label>
+                    {{ empresa_form.direccion }}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Ciudad</label>
+                    {{ empresa_form.ciudad }}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Departamento</label>
+                    {{ empresa_form.departamento }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">País</label>
+                    {{ empresa_form.pais }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Moneda</label>
+                    {{ empresa_form.moneda }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Zona horaria</label>
+                    {{ empresa_form.zona_horaria }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Empresa matriz (si es una sucursal)</label>
+                    {{ empresa_form.empresa_principal }}
+                    <div class="form-text">{{ empresa_form.empresa_principal.help_text }}</div>
+                    {% for error in empresa_form.empresa_principal.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if admin_form %}
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-person-badge text-primary"></i> Usuario administrador
+        </div>
+        <div class="card-body">
+            <p class="text-muted small">
+                Se crea automáticamente junto con la empresa, con rol
+                <strong>Administrador</strong>, la marca de <strong>Dueño</strong> y una contraseña temporal que se
+                mostrará <strong>una sola vez</strong> al terminar.
+            </p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Usuario <span class="text-danger">*</span></label>
+                    {{ admin_form.admin_username }}
+                    {% for error in admin_form.admin_username.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Correo electrónico</label>
+                    {{ admin_form.admin_email }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Nombres <span class="text-danger">*</span></label>
+                    {{ admin_form.admin_first_name }}
+                    {% for error in admin_form.admin_first_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Apellidos</label>
+                    {{ admin_form.admin_last_name }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Teléfono</label>
+                    {{ admin_form.admin_telefono }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-box-seam text-primary"></i> Plan inicial
+        </div>
+        <div class="card-body">
+            {% if advertencia_sin_modulos %}
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                El plan elegido no tiene módulos configurados (o no se eligió ningún plan).
+                Si continúas así, la empresa quedará creada <strong>sin ningún módulo activo</strong>.
+            </div>
+            {% endif %}
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Plan</label>
+                    {{ plan_form.plan }}
+                    <div class="form-text">{{ plan_form.plan.help_text }}</div>
+                </div>
+            </div>
+            {% if advertencia_sin_modulos %}
+            <div class="form-check mt-3">
+                {{ plan_form.confirmar_sin_modulos }}
+                <label class="form-check-label" for="{{ plan_form.confirmar_sin_modulos.id_for_label }}">
+                    {{ plan_form.confirmar_sin_modulos.label }}
+                </label>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle"></i> Guardar
+        </button>
+        {% if empresa %}
+        <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+        {% else %}
+        <a href="{% url 'platform_admin:empresa_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+        {% endif %}
+    </div>
+</form>
+{% endblock %}

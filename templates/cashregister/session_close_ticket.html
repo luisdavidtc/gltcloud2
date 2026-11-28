@@ -1,0 +1,160 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cierre {{ sesion.numero }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+<style>
+    :root {
+        --primario: {{ branding.color_primario|default:'#2563eb' }};
+        --secundario: {{ branding.color_secundario|default:'#9333ea' }};
+    }
+</style>
+</head>
+<body>
+
+<div class="toolbar-no-print">
+    <button class="primario" onclick="window.print()">🖨️ Imprimir</button>
+    <button onclick="window.close()">Cerrar</button>
+</div>
+
+<div class="stage">
+    <!-- ============ TICKET DE CIERRE DE CAJA 58mm / 80mm ============ -->
+    <div class="ticket {% if impresion.tamano_ticket == '58mm' %}tamano-58mm{% endif %}">
+        <div class="t-center">
+            {% if impresion.mostrar_logo and branding.logo_impresion %}
+            <img class="t-logo-img" src="{{ branding.logo_impresion.url }}" alt="Logo">
+            {% elif impresion.mostrar_logo and branding.logo_principal %}
+            <img class="t-logo-img" src="{{ branding.logo_principal.url }}" alt="Logo">
+            {% else %}
+            <div class="t-logo">{{ empresa.nombre_comercial|default:'ERP'|slice:':2'|upper }}</div>
+            {% endif %}
+            <h1>{{ empresa.nombre_comercial|default:'Mi Empresa' }}</h1>
+            {% if empresa.nit %}<p class="sub">{{ empresa.razon_social }} · NIT {{ empresa.nit }}</p>{% endif %}
+            {% if empresa.direccion %}<p class="sub">{{ empresa.direccion }}{% if empresa.telefono %} · Tel {{ empresa.telefono }}{% endif %}</p>{% endif %}
+        </div>
+        <hr>
+        <div class="doc-title t-center">CIERRE DE CAJA</div>
+        <div class="doc-meta">
+            <span>{{ sesion.numero }}</span>
+             {% if sesion.caja_id %}<span>{{ sesion.caja.nombre }}</span>{% endif %}
+            <span>{{ sesion.get_estado_display }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Responsable:</span>
+            <span>{{ sesion.usuario.get_full_name|default:sesion.usuario.username }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Apertura:</span>
+            <span>{{ sesion.fecha_apertura|date:"d/m/Y H:i" }}</span>
+        </div>
+        <div class="doc-meta">
+            <span>Cierre:</span>
+            <span>{{ sesion.fecha_cierre|date:"d/m/Y H:i"|default:"—" }}</span>
+        </div>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">RESUMEN DE SALDO</div>
+        <table class="totales">
+            <tr><td class="lbl">Saldo inicial</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.saldo_inicial|floatformat:0 }}</td></tr>
+            <tr><td class="lbl">Total ingresos</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.total_ingresos_caja|floatformat:0 }}</td></tr>
+            <tr><td class="lbl">Total egresos</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.total_egresos_caja|floatformat:0 }}</td></tr>
+            <tr class="total-final"><td>SALDO FINAL</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.saldo_final|floatformat:0 }}</td></tr>
+        </table>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">VENTAS POR MÉTODO DE PAGO</div>
+        <table>
+            <thead><tr><td>Método</td><td class="r">Cant.</td><td class="r">Total</td></tr></thead>
+            <tbody>
+                {% for fila in datos.ventas_por_metodo %}
+                <tr>
+                    <td>{{ fila.metodo_pago_display }}</td>
+                    <td class="r">{{ fila.cantidad }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ fila.total|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3">Sin ventas registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <table class="totales">
+            <tr class="total-final"><td>TOTAL VENTAS</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.total_ventas|floatformat:0 }}</td></tr>
+        </table>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">GASTOS</div>
+        <table>
+            <thead><tr><td>Concepto</td><td class="r">Valor</td></tr></thead>
+            <tbody>
+                {% for gasto in datos.gastos %}
+                <tr>
+                    <td>{{ gasto.concepto }}<div class="item-code">{{ gasto.fecha_hora|date:"d/m H:i" }}</div></td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ gasto.valor|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="2">Sin gastos registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <table class="totales">
+            <tr class="total-final"><td>TOTAL GASTOS</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.total_gastos|floatformat:0 }}</td></tr>
+        </table>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">OTROS INGRESOS</div>
+        <table>
+            <thead><tr><td>Concepto</td><td class="r">Valor</td></tr></thead>
+            <tbody>
+                {% for ingreso in datos.otros_ingresos %}
+                <tr>
+                    <td>{{ ingreso.concepto }}<div class="item-code">{{ ingreso.fecha_hora|date:"d/m H:i" }}</div></td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ ingreso.valor|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="2">Sin otros ingresos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <table class="totales">
+            <tr class="total-final"><td>TOTAL OTROS ING.</td><td class="r">{{ empresa.simbolo_moneda }}{{ datos.total_otros_ingresos|floatformat:0 }}</td></tr>
+        </table>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">LISTADO DE VENTAS</div>
+        <table>
+            <thead><tr><td>Venta</td><td class="r">Pago</td><td class="r">Total</td></tr></thead>
+            <tbody>
+                {% for venta in datos.ventas %}
+                <tr>
+                    <td>{{ venta.numero }}<div class="item-code">{{ venta.fecha|date:"H:i" }} · {{ venta.cliente.nombre_completo }}</div></td>
+                    <td class="r">{{ venta.forma_pago_display }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ venta.total|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3">Sin ventas registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <hr><div class="doc-title">ARQUEO FÍSICO</div>
+        <div>Fecha de operación: {{ sesion.business_date|date:"d/m/Y" }}</div>
+        <div>{{ sesion.motivo_cierre }}</div>
+        {% if sesion.efectivo_esperado != None %}<div>Esperado: {{ empresa.simbolo_moneda }}{{ sesion.efectivo_esperado }}</div>{% endif %}
+        {% if sesion.efectivo_contado != None %}
+        <div>Contado: {{ empresa.simbolo_moneda }}{{ sesion.efectivo_contado }}</div>
+        <div>Diferencia: {{ empresa.simbolo_moneda }}{{ sesion.diferencia }}</div>
+        {% elif sesion.arqueo_pendiente %}<div><strong>ARQUEO FÍSICO PENDIENTE DE VERIFICACIÓN</strong></div>{% else %}<div>Sin conteo físico registrado.</div>{% endif %}
+        {% for valor, cantidad in sesion.cierre_denominaciones.items %}<div>${{ valor }} × {{ cantidad }}</div>{% endfor %}
+        <div class="footer-msg">Comprobante de cierre de caja</div>
+        <div class="legal">Este comprobante no reemplaza los documentos legales de cada venta.</div>
+        <div class="firma-box">
+            <div class="firma-linea"></div>
+            Firma responsable de caja
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

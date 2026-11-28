@@ -1,0 +1,21 @@
+{# Tabla de la línea de tiempo de un crédito (services.historial_credito). Uso: include con `eventos`. #}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th class="text-end">Cargo</th><th class="text-end">Abono</th><th class="text-end">Saldo</th><th>Usuario</th></tr></thead>
+        <tbody>
+        {% for e in eventos %}
+        <tr>
+            <td>{{ e.fecha|date:'d/m/Y H:i' }}</td>
+            <td class="fw-semibold">{{ e.concepto }}</td>
+            <td class="small">{{ e.detalle }}</td>
+            <td class="text-end">{% if e.cargo %}$ {{ e.cargo|floatformat:0 }}{% endif %}</td>
+            <td class="text-end text-success">{% if e.abono %}$ {{ e.abono|floatformat:0 }}{% endif %}</td>
+            <td class="text-end text-muted">{% if e.saldo is not None %}$ {{ e.saldo|floatformat:0 }}{% endif %}</td>
+            <td>{{ e.usuario|default:'' }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Sin movimientos.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{{ modulo.titulo }} - Gestión Municipal - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ modulo.titulo }}{% endblock %}
+
+{% block content %}
+{% include 'municipal/_aviso_demo.html' %}
+{% include 'municipal/_cabecera.html' %}
+{% if modulo.nota %}
+<div class="alert alert-info small d-flex gap-2"><i class="bi bi-info-circle"></i><span>{{ modulo.nota }}</span></div>
+{% endif %}
+<div class="row g-3">
+    {% for s in modulo.secciones %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <a class="card mun-card-link h-100 text-decoration-none" href="{% url 'municipal:seccion' modulo.slug s.slug %}">
+            <div class="card-body d-flex gap-3">
+                <div class="mun-icono"><i class="bi {{ s.icono }}"></i></div>
+                <div class="min-w-0">
+                    <h6 class="fw-bold mb-1 text-body">{{ s.titulo }}</h6>
+                    <p class="small text-muted mb-2">{{ s.descripcion }}</p>
+                    <span class="badge text-bg-warning">Demostración</span>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

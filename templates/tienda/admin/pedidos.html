@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Pedidos online - GLT Cloud{% endblock %}
+{% block page_title %}Pedidos online{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-5"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Número (WEB-00001), nombre o teléfono"></div>
+    <div class="col-md-3">
+        <select name="estado" class="form-select" onchange="this.form.submit()">
+            <option value="">Todos los estados</option>
+            {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
+</form>
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Entrega</th><th class="text-end">Total</th><th>Estado</th><th>Pago</th><th>Venta</th><th>Fecha</th></tr></thead>
+        <tbody>
+        {% for p in pagina %}
+            <tr>
+                <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
+                <td>{{ p.cliente_nombre }}</td>
+                <td>{{ p.cliente_telefono }}</td>
+                <td>{{ p.get_tipo_entrega_display }}</td>
+                <td class="text-end">${{ p.total|floatformat:0 }}</td>
+                <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
+                <td>{% if p.medio_pago == 'en_linea' %}{% if p.estado_pago == 'aprobado' %}<span class="badge text-bg-success">Pagado</span>{% elif p.estado_pago == 'pendiente' %}<span class="badge text-bg-warning">Por pagar</span>{% else %}<span class="badge text-bg-secondary">{{ p.get_estado_pago_display }}</span>{% endif %}{% else %}<span class="text-muted small">Manual</span>{% endif %}</td>
+                <td>{% if p.venta_id %}<i class="bi bi-check-circle text-success"></i>{% else %}—{% endif %}</td>
+                <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="9" class="text-center text-muted py-4">No hay pedidos.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3 d-flex gap-2">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Anterior</a>{% endif %}
+    <span class="align-self-center small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

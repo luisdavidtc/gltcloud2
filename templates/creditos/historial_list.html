@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-clock-history me-1"></i> Historial de movimientos</h5>
+</div>
+<div class="erp-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Cliente, documento o factura..."></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Desde</label><input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="form-control"></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Hasta</label><input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="form-control"></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Tipo</label>
+            <select name="tipo" class="form-select">{% for v, e in tipos %}<option value="{{ v }}" {% if tipo_filtro == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><button class="btn erp-btn-accent w-100"><i class="bi bi-funnel"></i> Filtrar</button></div>
+    </form>
+</div>
+<div class="erp-card p-3 p-md-4">
+    <div class="table-responsive">
+        <table class="table erp-cart-table align-middle mb-0">
+            <thead><tr><th>Fecha</th><th>Cliente</th><th>Factura</th><th>Movimiento</th><th>Detalle</th><th class="text-end">Valor</th><th class="text-end">Saldo después</th><th>Usuario</th><th></th></tr></thead>
+            <tbody>
+            {% for e in eventos %}
+            <tr>
+                <td>{{ e.fecha|date:'d/m/Y H:i' }}</td>
+                <td>{{ e.credito.cliente.nombre_completo }}</td>
+                <td><a href="{% url 'creditos:credito_detail' e.credito.pk %}">{{ e.credito.numero_factura_display }}</a></td>
+                <td><span class="badge {% if e.tipo == 'pago' %}bg-success{% elif e.tipo == 'reverso' or e.tipo == 'anulacion' %}bg-secondary{% elif e.tipo == 'mora' %}bg-danger{% elif e.tipo == 'plan' %}bg-primary{% else %}bg-info text-dark{% endif %}">{{ e.concepto }}</span></td>
+                <td class="small">{{ e.detalle }}</td>
+                <td class="text-end fw-semibold">$ {{ e.valor|floatformat:0 }}</td>
+                <td class="text-end text-muted">{% if e.saldo is not None %}$ {{ e.saldo|floatformat:0 }}{% else %}—{% endif %}</td>
+                <td>{{ e.usuario|default:'—' }}</td>
+                <td class="text-end"><a href="{% url 'creditos:credito_historial' e.credito.pk %}" class="btn btn-sm btn-outline-secondary" title="Historial completo del crédito"><i class="bi bi-clock-history"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9" class="text-center text-muted py-5">No hay movimientos con esos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if eventos.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between mt-3 small">
+        <span>Página {{ eventos.number }} de {{ eventos.paginator.num_pages }}</span>
+        <span>
+            {% if eventos.has_previous %}<a href="?q={{ q|urlencode }}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&tipo={{ tipo_filtro }}&page={{ eventos.previous_page_number }}">Anterior</a>{% endif %}
+            {% if eventos.has_next %} <a href="?q={{ q|urlencode }}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&tipo={{ tipo_filtro }}&page={{ eventos.next_page_number }}">Siguiente</a>{% endif %}
+        </span>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

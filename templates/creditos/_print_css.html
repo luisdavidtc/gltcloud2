@@ -1,0 +1,9 @@
+{# Oculta el menú y la barra superior al imprimir un estado de cuenta; el resto del diseño no cambia. #}
+<style>
+@media print {
+    .erp-sidebar, .navbar, nav.navbar, .sidebar-backdrop, .no-print, .erp-toast-source, .alert { display: none !important; }
+    .erp-main, main { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    body, .erp-card { background: #fff !important; box-shadow: none !important; }
+    .erp-card { border: 1px solid #ccc !important; break-inside: avoid; }
+}
+</style>

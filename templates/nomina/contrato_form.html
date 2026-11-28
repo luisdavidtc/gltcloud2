@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-file-earmark-text me-1"></i> Nuevo contrato · {{ empleado.nombre_completo }}</h5>
+    <a href="{% url 'nomina:empleado_detail' empleado.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post">{% csrf_token %}
+<div class="erp-card p-3 p-md-4">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Tipo de contrato *</label>
+            <select name="tipo" class="form-select" required>
+                <option value="">Selecciona…</option>
+                {% for val, label in tipos_contrato %}
+                <option value="{{ val }}" {% if datos.tipo == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Salario base *</label>
+            <input type="number" name="salario_base" class="form-control" min="1" step="0.01" value="{{ datos.salario_base }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Auxilio de transporte</label>
+            <input type="number" name="auxilio_transporte" class="form-control" min="0" step="0.01" value="{{ datos.auxilio_transporte|default:'0' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha inicio *</label>
+            <input type="date" name="fecha_inicio" class="form-control" value="{{ datos.fecha_inicio }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fecha fin</label>
+            <input type="date" name="fecha_fin" class="form-control" value="{{ datos.fecha_fin }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Nivel riesgo ARL</label>
+            <select name="nivel_riesgo" class="form-select">
+                <option value="">—</option>
+                {% for val, label in niveles_riesgo %}
+                <option value="{{ val }}" {% if datos.nivel_riesgo == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">EPS</label>
+            <input type="text" name="eps" class="form-control" value="{{ datos.eps }}" maxlength="100">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Fondo de pensión</label>
+            <input type="text" name="fondo_pension" class="form-control" value="{{ datos.fondo_pension }}" maxlength="100">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Caja de compensación</label>
+            <input type="text" name="caja_compensacion" class="form-control" value="{{ datos.caja_compensacion }}" maxlength="100">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">ARL</label>
+            <input type="text" name="arl" class="form-control" value="{{ datos.arl }}" maxlength="100">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">% Salud empleado</label>
+            <input type="number" name="porcentaje_salud_empleado" class="form-control" step="0.01" value="{{ datos.porcentaje_salud_empleado|default:'4.00' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">% Pensión empleado</label>
+            <input type="number" name="porcentaje_pension_empleado" class="form-control" step="0.01" value="{{ datos.porcentaje_pension_empleado|default:'4.00' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold mb-1">Observaciones</label>
+            <textarea name="observaciones" class="form-control" rows="2">{{ datos.observaciones }}</textarea>
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="activo" value="1" id="activo" checked>
+                <label class="form-check-label" for="activo">Marcar como contrato activo (desactiva los anteriores)</label>
+            </div>
+        </div>
+        <div class="col-12 text-end">
+            <button type="submit" class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Guardar contrato</button>
+        </div>
+    </div>
+</div>
+</form>
+{% endblock %}

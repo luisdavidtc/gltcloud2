@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block page_title %}Domicilios GLT{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+{% include 'tienda/domicilios/_alertas.html' %}
+<section class="erp-card p-3 mb-3" aria-labelledby="listaVerificacion">
+    <h2 class="h5" id="listaVerificacion">Lista de verificación para activar</h2>
+    <ul class="list-unstyled mb-2">
+        {% for paso in preparacion %}
+        <li><i class="bi {% if paso.ok %}bi-check-circle-fill text-success{% else %}bi-circle text-muted{% endif %}" aria-hidden="true"></i>
+            {{ paso.texto }}<span class="visually-hidden">{% if paso.ok %} (listo){% else %} (pendiente){% endif %}</span></li>
+        {% endfor %}
+    </ul>
+    {% if config.activo and not preparacion_lista %}
+    <p class="alert alert-warning mb-0" role="status">Domicilios GLT está activo pero incompleto: los clientes no podrán pedir envíos hasta que completes los pasos pendientes.</p>
+    {% elif preparacion_lista and not config.activo %}
+    <p class="small mb-0" role="status">Todo está listo. Marca «Activo» en la configuración y guarda para recibir pedidos con envío.</p>
+    {% elif not preparacion_lista %}
+    <p class="small text-muted mb-0">Guarda la configuración sin activar, completa los pasos pendientes y luego actívala.</p>
+    {% endif %}
+</section>
+<div class="row g-3 mb-3">
+    <div class="col"><div class="erp-card p-3"><strong>{{ entregados }}</strong><div>Entregados</div></div></div>
+    <div class="col"><div class="erp-card p-3"><strong>{{ rechazados }}</strong><div>Rechazados</div></div></div>
+    <div class="col"><div class="erp-card p-3"><strong>{{ incidencias }}</strong><div>Con incidencia</div></div></div>
+    <div class="col"><div class="erp-card p-3"><strong>{{ promedio|default_if_none:"—" }}</strong><div>Tiempo medio</div></div></div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <section class="erp-card p-3 mb-3">
+            <h2 class="h5">Configuración de domicilios</h2>
+            <form method="post" id="configDomicilios">{% csrf_token %}
+                {% for campo in form %}
+                {% if campo.is_hidden %}{{ campo }}{% else %}
+                <p><label for="{{ campo.id_for_label }}">{{ campo.label }}:</label> {{ campo }}
+                    {% for error in campo.errors %}<span class="text-danger small">{{ error }}</span>{% endfor %}</p>
+                {% if campo.name == 'direccion' %}
+                <div id="mapaLocal" data-busqueda-url="{% url 'tienda:domicilios_buscar_ubicacion' %}" class="mb-3">
+                    <div id="mapaLocalLienzo" class="border rounded" style="height:300px;position:relative;z-index:0"></div>
+                    <p class="small text-muted mt-2" data-mapa-aviso role="status">Escribe la ciudad y la dirección para ubicar el local automáticamente. Puedes mover el marcador si necesitas ajustar el punto.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-mapa-gps>Usar mi ubicación</button>
+                    <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer" hidden data-mapa-enlace>Abrir en OpenStreetMap</a>
+                </div>
+                {% endif %}
+                {% endif %}
+                {% endfor %}
+                {{ form.non_field_errors }}
+                <button class="btn btn-primary" name="accion" value="config">Guardar configuración</button>
+            </form>
+        </section>
+        {% if config %}
+        <section class="erp-card p-3 mb-3">
+            <h2 class="h5">Zonas de cobertura</h2>
+            {% for zona in zonas %}
+            <div class="d-flex justify-content-between border-bottom py-2">
+                {{ zona.ciudad }} · {{ zona.barrio|default:"Toda la ciudad" }}
+                <span>$ {{ zona.tarifa|floatformat:"-2g" }}{% if not zona.activa %} · Inactiva{% endif %}</span>
+                <a href="?zona={{ zona.pk }}">Editar</a>
+            </div>
+            {% empty %}<p class="text-muted">Agrega la primera zona de cobertura.</p>{% endfor %}
+            <form class="mt-3" method="post" id="zonaCoberturaForm">{% csrf_token %}{{ fzona.as_p }}
+                <div id="mapaCobertura" class="border rounded mb-2" style="height:260px;position:relative;z-index:0"></div>
+                <p class="small text-muted" id="zonaCoberturaAviso" role="status"></p>
+                <select class="form-select mb-2" id="zonaCoberturaResultado" aria-label="Zona encontrada" hidden></select>
+                <button type="button" class="btn btn-sm btn-outline-secondary mb-2" id="zonaLimpiar">Quitar límites y radio</button>
+                <button class="btn btn-primary" name="accion" value="zona">Guardar zona</button>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+    <div class="col-lg-6">
+        <section class="erp-card p-3 mb-3">
+            <h2 class="h5">Domiciliarios</h2>
+            {% for d in domiciliarios %}
+            <div class="d-flex justify-content-between gap-2 border-bottom py-2">
+                <span>{{ d }} · {{ d.usuario.telefono }}</span>
+                <span>{% if not d.activo %}Inactivo{% elif d.ocupado %}Ocupado{% elif d.disponible %}Disponible{% else %}No disponible{% endif %}</span>
+                <a href="?domiciliario={{ d.pk }}">Editar</a>
+            </div>
+            {% endfor %}
+            <form class="mt-3" method="post">{% csrf_token %}{{ frepartidor.as_p }}
+                <p class="form-text">Para editar un domiciliario, deja la contraseña vacía si quieres conservarla.</p>
+                <button class="btn btn-primary" name="accion" value="repartidor">Guardar domiciliario</button>
+            </form>
+        </section>
+    </div>
+</div>
+<section class="erp-card p-3 mb-3">
+    <h2 class="h5">Ubicación de entregas en curso</h2>
+    <div class="row g-3">{% for entrada in ubicaciones %}
+        <div class="col-md-6 col-xl-4">
+            <a href="{% url 'tienda:domicilio_asignacion' entrada.servicio.pedido_id %}">{{ entrada.servicio.pedido.numero_display }}</a>
+            {% if entrada.servicio.ultima_ubicacion %}
+                <div class="small text-muted">Ubicación registrada · {{ entrada.servicio.ultima_ubicacion|date:"d/m/Y H:i" }}</div>
+                {% include 'tienda/domicilios/mapa.html' with mapa=entrada.mapa etiqueta="Última ubicación" %}
+            {% else %}
+                {% include 'tienda/domicilios/mapa.html' with mapa=entrada.mapa etiqueta="Destino" %}
+            {% endif %}
+        </div>
+        {% empty %}<p class="text-muted mb-0">No hay servicios activos.</p>{% endfor %}
+    </div>
+</section>
+<section class="erp-card p-3"><h2 class="h5">Historial reciente</h2>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Pedido</th><th>Domiciliario</th><th>Estado</th><th>Tarifa operativa</th><th>Registro</th></tr></thead>
+        <tbody>{% for s in historial %}<tr>
+            <td><a href="{% url 'tienda:domicilio_asignacion' s.pedido_id %}">{{ s.pedido.numero_display }}</a></td>
+            <td>{{ s.domiciliario }}</td><td>{{ s.get_estado_display }}</td>
+            <td>$ {{ s.tarifa|floatformat:"-2g" }}</td><td>{{ s.creado|date:"d/m/Y H:i" }}</td>
+        </tr>{% empty %}<tr><td colspan="5" class="text-muted">No hay servicios registrados.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% include 'partials/_pagination.html' with page_obj=historial %}
+{% endblock %}
+
+ {% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/domicilios_config_mapa.js' %}?v=ubicacion-automatica-1"></script>
+<script src="{% static 'js/domicilios_refresco.js' %}?v=fase2-1"></script>
+{% endblock %}

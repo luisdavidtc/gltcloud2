@@ -1,0 +1,20 @@
+{% comment %}
+Parcial reutilizable con los botones de exportación de un reporte.
+Recibe del contexto:
+  - url_excel, url_pdf: nombres de URL (ya resueltos con {% url %} por el padre vía `with`)
+  - qs: querystring actual (para que la exportación respete los filtros aplicados en pantalla)
+  - url_ticket (opcional): si se pasa, agrega el botón de ticket
+{% endcomment %}
+<div class="d-flex gap-2">
+    {% if url_ticket %}
+    <a href="{{ url_ticket }}?{{ qs }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-receipt"></i> Ticket
+    </a>
+    {% endif %}
+    <a href="{{ url_pdf }}?{{ qs }}" class="btn btn-sm btn-outline-danger">
+        <i class="bi bi-file-earmark-pdf"></i> PDF
+    </a>
+    <a href="{{ url_excel }}?{{ qs }}" class="btn btn-sm btn-outline-success">
+        <i class="bi bi-file-earmark-excel"></i> Excel
+    </a>
+</div>

@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card">
+            <div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <h6 class="text-muted text-uppercase small fw-bold mb-3">Datos generales</h6>
+                    <div class="row g-3 mb-3">
+                        {% for field in form %}
+                            {% if field.name in "razon_social,nombre_comercial,nit,documento,estado" %}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <h6 class="text-muted text-uppercase small fw-bold mb-3">Contacto</h6>
+                    <div class="row g-3 mb-3">
+                        {% for field in form %}
+                            {% if field.name in "persona_contacto,cargo_contacto,telefono,celular,whatsapp,correo" %}
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <h6 class="text-muted text-uppercase small fw-bold mb-3">Ubicación</h6>
+                    <div class="row g-3 mb-3">
+                        {% for field in form %}
+                            {% if field.name in "direccion,ciudad,departamento,pais,pagina_web" %}
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        {% for field in form %}
+                            {% if field.name == "observaciones" %}
+                            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+                        {% if proveedor %}
+                        <a href="{% url 'providers:provider_detail' proveedor.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                        {% else %}
+                        <a href="{% url 'providers:provider_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

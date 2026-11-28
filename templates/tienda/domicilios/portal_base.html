@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="referrer" content="same-origin">
+    <title>Domicilios GLT</title>
+    <link href="{% static 'css/design-system.css' %}" rel="stylesheet">
+    <link href="{% static 'css/styles.css' %}" rel="stylesheet">
+    <link href="{% static 'css/domicilios_portal.css' %}?v=fase3" rel="stylesheet">
+</head>
+<body>
+<main class="portal-domicilio">
+    <header class="portal-encabezado mb-3">
+        <div>
+            <a class="portal-marca" href="{% url 'tienda:domiciliario_panel' %}">Domicilios GLT</a>
+            <div class="small" role="status">{% if domiciliario.disponible %}Estoy disponible{% else %}No disponible{% endif %}</div>
+        </div>
+        <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-outline-light" type="submit">Salir</button></form>
+    </header>
+    {% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-info{% endif %}" role="status">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+</main>
+<script src="{% static 'js/domicilios_portal.js' %}?v=fase3"></script>
+<script src="{% static 'js/domicilios_refresco.js' %}?v=fase2-1"></script>
+</body>
+</html>

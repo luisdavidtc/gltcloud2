@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Tienda online - GLT Cloud{% endblock %}
+{% block page_title %}Tienda online{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+
+<div class="alert {% if disponible %}alert-success{% else %}alert-warning{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+        {% if disponible %}
+            <i class="bi bi-check-circle"></i> Tu tienda está <strong>abierta al público</strong>:
+            <a href="{{ url_publica }}" target="_blank" rel="noopener">{{ url_publica }}</a>
+        {% else %}
+            <i class="bi bi-exclamation-triangle"></i> Tu tienda <strong>no está abierta al público</strong>.
+            Ábrela desde <a href="{% url 'tienda:configuracion' %}">Configuración</a> cuando tengas productos publicados.
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Pedidos abiertos</div><div class="fs-3 fw-bold">{{ stats.pedidos_abiertos }}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Pedidos totales</div><div class="fs-3 fw-bold">{{ stats.total_pedidos }}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Monto en pedidos (sin cancelados)</div><div class="fs-3 fw-bold">${{ stats.monto_vigente|floatformat:0 }}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Productos publicados / marcados</div>
+        <div class="fs-3 fw-bold">{{ stats.productos_publicados }} / {{ stats.productos_visibles }}</div>
+        <div class="small text-muted">Publicados = visibles con precio y stock</div>
+    </div></div></div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Pedidos recientes</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
+            <tbody>
+            {% for p in recientes %}
+                <tr>
+                    <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
+                    <td>{{ p.cliente_nombre }}</td>
+                    <td>{{ p.get_tipo_entrega_display }}</td>
+                    <td>${{ p.total|floatformat:0 }}</td>
+                    <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
+                    <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Todavía no hay pedidos.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

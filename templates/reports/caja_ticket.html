@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>{{ titulo }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+<style>
+    :root {
+        --primario: {{ branding.color_primario|default:'#2563eb' }};
+        --secundario: {{ branding.color_secundario|default:'#9333ea' }};
+    }
+</style>
+</head>
+<body>
+
+<div class="toolbar-no-print">
+    <button class="primario" onclick="window.print()">🖨️ Imprimir</button>
+    <button onclick="window.close()">Cerrar</button>
+</div>
+
+<div class="stage">
+    <div class="ticket {% if impresion.tamano_ticket == '58mm' %}tamano-58mm{% endif %}">
+        <div class="t-center">
+            {% if impresion.mostrar_logo and branding.logo_impresion %}
+            <img class="t-logo-img" src="{{ branding.logo_impresion.url }}" alt="Logo">
+            {% elif impresion.mostrar_logo and branding.logo_principal %}
+            <img class="t-logo-img" src="{{ branding.logo_principal.url }}" alt="Logo">
+            {% else %}
+            <div class="t-logo">{{ empresa.nombre_comercial|default:'ERP'|slice:':2'|upper }}</div>
+            {% endif %}
+            <h1>{{ empresa.nombre_comercial|default:'Mi Empresa' }}</h1>
+        </div>
+        <hr>
+        <div class="doc-title t-center">{{ titulo }}</div>
+        <div class="doc-meta"><span>Período:</span><span>{{ subtitulo }}</span></div>
+        <hr>
+
+        <table class="totales">
+            <tr><td class="lbl">Sesiones</td><td class="r">{{ resumen.cantidad_sesiones }}</td></tr>
+            <tr><td class="lbl">Saldo inicial total</td><td class="r">{{ empresa.simbolo_moneda }}{{ resumen.total_saldo_inicial|floatformat:0 }}</td></tr>
+            <tr><td class="lbl">Total ingresos</td><td class="r">{{ empresa.simbolo_moneda }}{{ resumen.total_ingresos|floatformat:0 }}</td></tr>
+            <tr><td class="lbl">Total egresos</td><td class="r">{{ empresa.simbolo_moneda }}{{ resumen.total_egresos|floatformat:0 }}</td></tr>
+            <tr class="total-final"><td>SALDO FINAL TOTAL</td><td class="r">{{ empresa.simbolo_moneda }}{{ resumen.total_saldo_final|floatformat:0 }}</td></tr>
+        </table>
+        <hr>
+
+        <div class="doc-title t-center" style="font-size: 11px;">SESIONES</div>
+        <table>
+            <thead><tr><td>Sesión</td><td class="r">Egresos</td><td class="r">Saldo</td></tr></thead>
+            <tbody>
+                {% for f in filas %}
+                <tr>
+                    <td>{{ f.sesion.numero }}<div class="item-code">{{ f.sesion.usuario.get_full_name|default:f.sesion.usuario.username }} · {{ f.sesion.fecha_apertura|date:"d/m H:i" }}</div></td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ f.total_egresos|floatformat:0 }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ f.saldo_actual|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3">Sin sesiones registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="footer-msg">Reporte generado automáticamente</div>
+        <div class="legal">Este comprobante no reemplaza los cierres individuales de cada sesión.</div>
+    </div>
+</div>
+
+</body>
+</html>

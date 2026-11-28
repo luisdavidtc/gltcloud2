@@ -1,0 +1,5 @@
+<div class="row g-3">
+    {% for fecha, titulo, resumen in noticias %}
+    <div class="col-md-6 col-lg-4"><div class="card h-100"><div class="card-body"><small class="text-muted">{{ fecha }}</small><h2 class="h6 fw-bold mt-1">{{ titulo }}</h2><p class="small text-muted mb-0">{{ resumen }}</p></div></div></div>
+    {% endfor %}
+</div>

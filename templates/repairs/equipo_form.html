@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - Servicio Técnico{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<style>
+.erp-ss { position: relative; }
+.erp-ss-input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .75rem center;
+    background-size: 14px;
+    padding-right: 2rem;
+}
+.erp-ss-menu {
+    display: none; position: absolute; z-index: 1050; left: 0; right: 0;
+    max-height: 240px; overflow-y: auto;
+    background: var(--erp-card-bg, #fff);
+    border: 1px solid var(--erp-card-border, #dee2e6);
+    border-radius: .5rem;
+    box-shadow: 0 8px 24px rgba(15, 47, 58, .12);
+    margin-top: .25rem;
+}
+.erp-ss-menu.show { display: block; }
+.erp-ss-item {
+    display: block; width: 100%; text-align: left; border: 0; background: transparent;
+    padding: .45rem .75rem; font-size: .875rem; color: inherit; cursor: pointer;
+}
+.erp-ss-item:hover, .erp-ss-item.active { background: rgba(15, 185, 177, .12); }
+.erp-ss-empty { padding: .5rem .75rem; font-size: .8rem; color: #64748b; }
+.erp-ss select.erp-search-select { position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0; }
+</style>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">{{ titulo }}</div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" class="row g-3">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="col-md-{% if field.name == 'caracteristicas' or field.name == 'notas' %}12{% else %}6{% endif %}">
+                        <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+                        <a href="{% if equipo %}{% url 'repairs:equipo_detail' equipo.pk %}{% else %}{% url 'repairs:equipo_list' %}{% endif %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    function enhanceSelect(select) {
+        if (!select || select.dataset.ssReady) return;
+        select.dataset.ssReady = '1';
+        var wrap = document.createElement('div');
+        wrap.className = 'erp-ss';
+        select.parentNode.insertBefore(wrap, select);
+        wrap.appendChild(select);
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control form-control-sm erp-ss-input';
+        input.autocomplete = 'off';
+        input.placeholder = select.getAttribute('data-placeholder') || 'Buscar...';
+        wrap.insertBefore(input, select);
+        var menu = document.createElement('div');
+        menu.className = 'erp-ss-menu';
+        wrap.appendChild(menu);
+        function labelOf(opt) { return (opt.textContent || '').trim(); }
+        function selectedLabel() {
+            var opt = select.options[select.selectedIndex];
+            return (!opt || !opt.value) ? '' : labelOf(opt);
+        }
+        input.value = selectedLabel();
+        function render(filter) {
+            var q = (filter || '').toLowerCase().trim();
+            menu.innerHTML = '';
+            var count = 0;
+            Array.prototype.forEach.call(select.options, function (opt, idx) {
+                var text = labelOf(opt);
+                if (!text && !opt.value) return;
+                if (q && text.toLowerCase().indexOf(q) === -1 && String(opt.value).toLowerCase().indexOf(q) === -1) return;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'erp-ss-item' + (opt.selected ? ' active' : '');
+                btn.textContent = text || '—';
+                btn.dataset.index = idx;
+                btn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    select.selectedIndex = parseInt(btn.dataset.index, 10);
+                    input.value = labelOf(select.options[select.selectedIndex]);
+                    menu.classList.remove('show');
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                menu.appendChild(btn);
+                count += 1;
+            });
+            if (!count) {
+                var empty = document.createElement('div');
+                empty.className = 'erp-ss-empty';
+                empty.textContent = 'Sin resultados';
+                menu.appendChild(empty);
+            }
+            menu.classList.add('show');
+        }
+        input.addEventListener('focus', function () { render(input.value); });
+        input.addEventListener('input', function () { render(input.value); });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { menu.classList.remove('show'); input.value = selectedLabel(); }
+        });
+        input.addEventListener('blur', function () {
+            setTimeout(function () {
+                menu.classList.remove('show');
+                var found = false;
+                Array.prototype.forEach.call(select.options, function (opt, idx) {
+                    if (!found && labelOf(opt).toLowerCase() === input.value.trim().toLowerCase()) {
+                        select.selectedIndex = idx; found = true;
+                    }
+                });
+                input.value = selectedLabel();
+            }, 150);
+        });
+    }
+    document.querySelectorAll('select.erp-search-select').forEach(enhanceSelect);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block page_title %}Solicitar recogida · {{ pedido.numero_display }}{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+    <h1 class="h4">Solicitar recogida · {{ pedido.numero_display }}</h1>
+    {% if 'tienda_online' in modulos_activos_codigos %}<a class="btn btn-outline-secondary" href="{% url 'tienda:pedido_detalle' pedido.pk %}">Volver al pedido</a>{% endif %}
+</div>
+<div class="row g-3">
+    <div class="col-lg-7"><div class="erp-card p-3 mb-3">
+        <h2 class="h5">Pedido · {{ pedido.get_estado_display }}</h2>
+        <p>{{ pedido.cliente_nombre }} · {{ pedido.cliente_telefono }} · <strong>$ {{ pedido.total|floatformat:"-2g" }}</strong></p>
+        <ul>{% for item in items %}<li>{{ item.cantidad }} × {{ item.nombre }}</li>{% endfor %}</ul>
+        {% if pedido.notas_cliente %}<p>{{ pedido.notas_cliente }}</p>{% endif %}
+        <div class="row g-2">
+            <div class="col-md-6"><strong>Recogida</strong><div>{{ origen }}</div>{% include 'tienda/domicilios/mapa.html' with mapa=mapa_origen etiqueta="Recogida" elegir_navegador=True %}</div>
+            <div class="col-md-6"><strong>Entrega</strong><div>{{ destino }}</div>{% include 'tienda/domicilios/mapa.html' with mapa=mapa_destino etiqueta="Entrega" elegir_navegador=True %}</div>
+        </div>
+    </div></div>
+    <div class="col-lg-5"><div class="erp-card p-3 mb-3">
+        <h2 class="h5">Asignación</h2>
+        {% if actual %}
+        <p>{{ actual.domiciliario }} · {{ actual.get_estado_display }}</p>
+        {% if avisos_repartidor.url %}
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            {% if avisos_repartidor.correo %}<a class="btn btn-outline-secondary" href="{{ avisos_repartidor.correo }}">Preparar correo</a>{% endif %}
+            {% if avisos_repartidor.whatsapp %}<a class="btn btn-outline-secondary" href="{{ avisos_repartidor.whatsapp }}" target="_blank" rel="noopener noreferrer">Preparar WhatsApp</a>{% endif %}
+        </div>
+        {% if not avisos_repartidor.correo or not avisos_repartidor.whatsapp %}
+        <p class="small text-muted">Completa el correo y el celular del domiciliario en la configuración de Domicilios.</p>
+        {% endif %}
+        {% else %}
+        <p class="small text-muted">Configura la URL HTTPS del ERP para compartir el servicio con el domiciliario.</p>
+        {% endif %}
+        {% endif %}
+        {% if not actual.recogido %}
+        {% if pedido.estado != 'listo' %}
+        {% if pedido.estado == 'pendiente' or pedido.estado == 'confirmado' or pedido.estado == 'en_preparacion' %}
+        <p class="text-muted mb-2">En el detalle del pedido, abre <strong>Cambiar estado</strong>, elige
+            <strong>{% if pedido.estado == 'pendiente' %}Confirmado{% elif pedido.estado == 'confirmado' %}En preparación{% else %}Listo para entregar{% endif %}</strong>
+            y pulsa <strong>Actualizar estado</strong>. La asignación se habilita cuando el pedido queda listo.</p>
+        {% else %}
+        <p class="text-muted mb-2">El estado «{{ pedido.get_estado_display }}» no admite una nueva asignación.</p>
+        {% endif %}
+        {% elif not candidatos %}
+        <p class="text-muted mb-2">No hay domiciliarios disponibles. Un domiciliario activo y sin servicio abierto puede activar su disponibilidad desde su portal.</p>
+        {% else %}
+        <form method="post" class="mb-2">{% csrf_token %}
+            <label class="form-label" for="domiciliarioElegido">Domiciliario disponible</label>
+            <select id="domiciliarioElegido" name="domiciliario" class="form-select mb-2" required>
+                <option value="">Selecciona un domiciliario</option>
+                {% for d in candidatos %}<option value="{{ d.pk }}">{{ d }} · {{ d.usuario.telefono }} · Disponible</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary" name="accion" value="asignar">{% if actual %}Reasignar{% else %}Confirmar asignación{% endif %}</button>
+        </form>
+        {% endif %}
+        {% endif %}
+        {% if actual %}
+        <form method="post">{% csrf_token %}
+            {% if actual.estado == 'incidencia' %}<button class="btn btn-outline-primary" name="accion" value="reanudar">Reanudar servicio</button>{% endif %}
+            {% if not actual.recogido %}<button class="btn btn-outline-danger" name="accion" value="cancelar">Cancelar servicio</button>{% endif %}
+        </form>
+        {% endif %}
+        {% if pin_renovable %}
+        <form method="post" class="mt-3">{% csrf_token %}
+            <label class="form-label" for="motivoRenovacionPin">Motivo para renovar el código bloqueado</label>
+            <textarea class="form-control mb-2" id="motivoRenovacionPin" name="nota" maxlength="1000" rows="2" required></textarea>
+            <button class="btn btn-warning" name="accion" value="renovar_pin">Emitir un código nuevo</button>
+        </form>
+        {% endif %}
+    </div></div>
+</div>
+<div class="erp-card p-3"><h2 class="h5">Seguimiento y evidencias</h2>
+    {% for servicio in historial %}
+    <h3 class="h6">{{ servicio.domiciliario }} · {{ servicio.get_estado_display }}</h3>
+    {% include 'tienda/domicilios/eventos.html' with eventos=servicio.eventos.all mostrar_avisos=True %}
+    {% empty %}<p class="text-muted mb-0">Este pedido aún no tiene un servicio asignado.</p>{% endfor %}
+</div>
+{% endblock %}

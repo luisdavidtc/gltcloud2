@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Clientes - Reportes{% endblock %}
+{% block page_title %}Clientes{% endblock %}
+
+{% block content %}
+{% url 'reports:clientes_excel' as url_excel %}
+{% url 'reports:clientes_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Clientes</h4>
+        <p class="text-muted mb-0">Clientes con más compras e historial de compras.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start py-2">
+    <i class="bi bi-info-circle mt-1"></i>
+    <div class="small">Este ERP no registra ventas a crédito ni cuentas por cobrar, por lo que no existe un saldo de "deuda" por cliente: todas las compras del histórico se consideran pagadas.</div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label small mb-1">Buscar cliente</label>
+                <input type="text" name="q" value="{{ filtros.busqueda }}" class="form-control form-control-sm" placeholder="Nombre, apellido o documento...">
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Clientes con más compras</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    {% include 'reports/_th_orden.html' with campo='nombre' etiqueta='Cliente' filtros=filtros %}
+                    <th>Documento</th>
+                    <th>Teléfono</th>
+                    {% include 'reports/_th_orden.html' with campo='cantidad_compras' etiqueta='Compras' filtros=filtros extra_class='text-end' %}
+                    {% include 'reports/_th_orden.html' with campo='total_compras' etiqueta='Total comprado' filtros=filtros extra_class='text-end' %}
+                    <th class="text-end">Historial</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in clientes %}
+                <tr>
+                    <td>{{ c.nombre_completo }}</td>
+                    <td>{{ c.documento }}</td>
+                    <td>{{ c.telefono }}</td>
+                    <td class="text-end">{{ c.cantidad_compras }}</td>
+                    <td class="text-end">$ {{ c.total_compras|floatformat:0 }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'reports:cliente_historial' c.id %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-clock-history"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay clientes para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

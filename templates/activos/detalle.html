@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load core_extras %}
+{% block page_title %}{{ activo }}{% endblock %}
+{% block content %}
+<a class="btn btn-outline-secondary mb-3" href="{% url 'activos:listado' %}">Volver a activos</a>
+<div class="erp-card p-3 mb-3">
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Categoría</dt><dd class="col-sm-9">{{ activo.categoria }}</dd>
+    <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">{% if activo.compra_anulada %}Compra anulada{% elif activo.fecha_baja %}Baja el {{ activo.fecha_baja|date:"d/m/Y" }}{% else %}En uso{% if activo.totalmente_depreciado %} · Totalmente depreciado{% endif %}{% endif %}</dd>
+    <dt class="col-sm-3">Serie</dt><dd class="col-sm-9">{{ activo.serie|default:"—" }}</dd>
+    <dt class="col-sm-3">Ubicación</dt><dd class="col-sm-9">{{ activo.ubicacion|default:"—" }}</dd>
+    <dt class="col-sm-3">Responsable</dt><dd class="col-sm-9">{{ activo.responsable|default_if_none:"—" }}</dd>
+    <dt class="col-sm-3">Adquisición</dt><dd class="col-sm-9">{{ activo.fecha_adquisicion|date:"d/m/Y" }}</dd>
+    <dt class="col-sm-3">Inicio en el ERP</dt><dd class="col-sm-9">{{ activo.fecha_inicio|date:"d/m/Y" }}</dd>
+    <dt class="col-sm-3">Costo original</dt><dd class="col-sm-9">$ {{ activo.costo|importe_cop }}</dd>
+    <dt class="col-sm-3">Valor residual</dt><dd class="col-sm-9">$ {{ activo.residual|importe_cop }}</dd>
+    <dt class="col-sm-3">Método / vida útil</dt><dd class="col-sm-9">{{ activo.get_metodo_display }} · {{ activo.vida_meses }} meses</dd>
+    <dt class="col-sm-3">Depreciación inicial</dt><dd class="col-sm-9">$ {{ activo.acumulada_inicial|importe_cop }}</dd>
+    <dt class="col-sm-3">Depreciación acumulada</dt><dd class="col-sm-9">$ {{ activo.depreciacion_acumulada|importe_cop }}</dd>
+    <dt class="col-sm-3">Valor en libros</dt><dd class="col-sm-9">$ {{ activo.valor_libros|importe_cop }}</dd>
+    {% if compra %}<dt class="col-sm-3">Compra, proveedor y factura</dt><dd class="col-sm-9"><a href="{% url 'purchases:purchase_detail' compra.pk %}">{{ compra.numero }}</a> · {{ compra.proveedor }} · {{ compra.numero_factura_proveedor|default:"—" }}</dd>{% endif %}
+    {% if asiento_inicial %}<dt class="col-sm-3">Asiento inicial</dt><dd class="col-sm-9"><a href="{% url 'accounting:asientos_detail' asiento_inicial.pk %}">{{ asiento_inicial.numero_completo }}</a></dd>{% endif %}
+  </dl>
+</div>
+<div class="erp-card p-3 mb-3">
+<h2 class="h5">Depreciaciones</h2>
+{% if puede_operar and not activo.fecha_baja and not activo.compra_anulada and siguiente_mes %}
+<form method="post" action="{% url 'activos:depreciar' activo.pk %}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    {% csrf_token %}<label>Mes de corte <input class="form-control" type="month" name="mes" value="{{ siguiente_mes|date:'Y-m' }}" required></label>
+    <button class="btn erp-btn-accent">Calcular propuesta</button>
+</form>
+{% endif %}
+<table class="table">
+<thead><tr><th>Corte</th><th>Importe</th><th>Contabilización</th></tr></thead>
+<tbody>{% for d in activo.depreciaciones.all %}<tr>
+<td>{{ d.fecha|date:"d/m/Y" }}</td><td>$ {{ d.importe|importe_cop }}</td>
+<td>{% if d.asiento_id %}<a href="{% url 'accounting:asientos_detail' d.asiento_id %}">{{ d.asiento.numero_completo }}</a>
+{% elif puede_operar and not activo.fecha_baja and not activo.compra_anulada %}
+<form method="post" action="{% url 'activos:aprobar' activo.pk d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Aprobar y contabilizar</button></form>
+{% else %}Propuesta{% endif %}</td></tr>
+{% empty %}<tr><td colspan="3">Todavía no hay depreciaciones generadas.</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<div class="erp-card p-3">
+<h2 class="h5">Historial de mantenimiento, traslados y bajas</h2>
+<ul class="list-group mb-3">{% for evento in activo.eventos.all %}
+<li class="list-group-item"><strong>{{ evento.get_tipo_display }}</strong> · {{ evento.fecha|date:"d/m/Y" }} · {{ evento.usuario }}<br>{{ evento.detalle|linebreaksbr }}
+    {% if evento.asiento_id %}<a href="{% url 'accounting:asientos_detail' evento.asiento_id %}">{{ evento.asiento.numero_completo }}</a>{% endif %}
+</li>
+{% empty %}<li class="list-group-item">Todavía no hay movimientos de control.</li>{% endfor %}</ul>
+{% if puede_operar and not activo.fecha_baja and not activo.compra_anulada %}
+<details><summary>Registrar operación</summary>
+<form method="post" action="{% url 'activos:evento' activo.pk %}" class="mt-2">
+{% csrf_token %}{{ evento_form.as_p }}<button class="btn erp-btn-accent">Registrar</button>
+</form></details>
+{% endif %}
+</div>
+{% endblock %}

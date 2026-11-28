@@ -1,0 +1,8 @@
+<div class="card"><ul class="list-group list-group-flush">
+    {% for concepto, monto in p.lineas %}<li class="list-group-item d-flex justify-content-between"><span>{{ concepto }}</span><span>{{ monto }}</span></li>{% endfor %}
+    <li class="list-group-item d-flex justify-content-between fw-bold bg-body-tertiary"><span>{{ p.total.0 }}</span><span>{{ p.total.1 }}</span></li>
+</ul></div>
+<div class="d-flex justify-content-between mt-3">
+    <a class="btn btn-outline-secondary" href="{{ anterior_url }}">{{ anterior_etiqueta }}</a>
+    <a class="btn btn-primary" href="{{ siguiente_url }}">{{ siguiente_etiqueta }} <i class="bi bi-arrow-right"></i></a>
+</div>

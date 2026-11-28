@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Inventario - Reportes{% endblock %}
+{% block page_title %}Inventario{% endblock %}
+
+{% block content %}
+{% url 'reports:inventario_excel' as url_excel %}
+{% url 'reports:inventario_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Inventario</h4>
+        <p class="text-muted mb-0">Stock actual, productos con bajo stock y productos agotados.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.total_productos }}</p><p class="kpi-label">Productos</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.unidades_totales }}</p><p class="kpi-label">Unidades en stock</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-warning">{{ resumen.bajo_stock }}</p><p class="kpi-label">Bajo stock</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-danger">{{ resumen.agotados }}</p><p class="kpi-label">Agotados</p>
+    </div></div></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-4">
+                <label class="form-label small mb-1">Buscar</label>
+                <input type="text" name="q" value="{{ filtros.busqueda }}" class="form-control form-control-sm" placeholder="Nombre, código, marca...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Categoría</label>
+                <select name="categoria" class="form-select form-select-sm">
+                    <option value="">Todas</option>
+                    {% for c in categorias %}
+                    <option value="{{ c.id }}" {% if filtros.categoria_id == c.id|stringformat:'s' %}selected{% endif %}>{{ c.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Estado de stock</label>
+                <select name="estado_stock" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option value="normal" {% if filtros.estado_stock == 'normal' %}selected{% endif %}>Normal</option>
+                    <option value="bajo" {% if filtros.estado_stock == 'bajo' %}selected{% endif %}>Bajo stock</option>
+                    <option value="agotado" {% if filtros.estado_stock == 'agotado' %}selected{% endif %}>Agotado</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Código</th>
+                    {% include 'reports/_th_orden.html' with campo='nombre' etiqueta='Producto' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='categoria' etiqueta='Categoría' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='stock' etiqueta='Stock' filtros=filtros extra_class='text-end' %}
+                    <th class="text-end">Mínimo</th>
+                    {% include 'reports/_th_orden.html' with campo='precio_venta' etiqueta='Precio venta' filtros=filtros extra_class='text-end' %}
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in productos %}
+                <tr>
+                    <td>{{ p.codigo }}</td>
+                    <td>{{ p.nombre }}</td>
+                    <td class="text-muted">{{ p.categoria.nombre }}</td>
+                    <td class="text-end">{{ p.stock }}</td>
+                    <td class="text-end">{{ p.stock_minimo }}</td>
+                    <td class="text-end">$ {{ p.precio_venta|floatformat:0 }}</td>
+                    <td>
+                        {% if p.stock == 0 %}
+                        <span class="badge bg-danger-subtle text-danger">Agotado</span>
+                        {% elif p.stock_bajo %}
+                        <span class="badge bg-warning-subtle text-warning">Bajo stock</span>
+                        {% else %}
+                        <span class="badge bg-success-subtle text-success">Normal</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay productos para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

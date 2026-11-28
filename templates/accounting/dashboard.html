@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Contabilidad - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Contabilidad{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+
+{# ===================== Hero ===================== #}
+<div class="acc-hero erp-animate-in">
+    <svg class="acc-hero-illustration" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="100" cy="100" r="92" fill="#0FB9B1" opacity="0.06"/>
+        <circle cx="100" cy="100" r="66" fill="none" stroke="#0F2F3A" stroke-width="1.5" opacity="0.08"/>
+        <g opacity="0.16">
+            <rect x="52" y="112" width="14" height="40" rx="2" fill="#0FB9B1"/>
+            <rect x="74" y="94" width="14" height="58" rx="2" fill="#0F2F3A"/>
+            <rect x="96" y="72" width="14" height="80" rx="2" fill="#0FB9B1"/>
+            <rect x="118" y="88" width="14" height="64" rx="2" fill="#0F2F3A"/>
+        </g>
+        <path d="M50 78 L74 62 L98 70 L136 40" fill="none" stroke="#0FB9B1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+        <path d="M122 40 L136 40 L136 54" fill="none" stroke="#0FB9B1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22"/>
+    </svg>
+
+    <div class="acc-hero-row">
+        <div class="acc-hero-icon">
+            <i class="bi bi-calculator-fill"></i>
+        </div>
+        <div>
+            <h1 class="acc-hero-title">Módulo de Contabilidad</h1>
+            <p class="acc-hero-desc mb-0">Plan de cuentas, asientos, libros contables y estados financieros de la empresa.</p>
+        </div>
+        <div class="acc-hero-period">
+            <label for="accPeriodoSelect">Período contable</label>
+            <select id="accPeriodoSelect" class="form-select form-select-sm">
+                {% for periodo in periodos %}
+                <option value="{{ periodo }}" {% if periodo == periodo_actual %}selected{% endif %}>{{ periodo }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="mt-3">
+        <a class="btn btn-primary" href="{% url 'accounting:capturar_documentos' %}">
+            <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i> Capturar documentos
+        </a>
+    </div>
+</div>
+
+{# ===================== KPIs ===================== #}
+<div class="row row-cols-2 row-cols-md-3 row-cols-xxl-5 g-3 mb-5">
+    {% for kpi in kpis %}
+    <div class="col">
+        <div class="card kpi-card acc-kpi-card h-100">
+            <div class="card-body">
+                <div class="kpi-icon" style="background-color: {{ kpi.color }};">
+                    <i class="bi {{ kpi.icono }}"></i>
+                </div>
+                <div>
+                    <p class="kpi-value">{{ kpi.valor }}</p>
+                    <p class="kpi-label mb-0">{{ kpi.label }}</p>
+                    {% if kpi.variacion %}
+                    <span class="acc-kpi-trend {% if kpi.variacion_positiva %}is-up{% else %}is-down{% endif %}">
+                        <i class="bi {% if kpi.variacion_positiva %}bi-arrow-up-short{% else %}bi-arrow-down-short{% endif %}"></i>
+                        {{ kpi.variacion }} vs. mes anterior
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{# ===================== Módulos agrupados por categoría ===================== #}
+{% regroup modulos by categoria as categorias_lista %}
+{% for categoria in categorias_lista %}
+<div class="acc-category">
+    <h2 class="acc-category-title"><span class="acc-category-dot"></span>{{ categoria.grouper }}</h2>
+    <div class="row g-4">
+        {% for modulo in categoria.list %}
+        <div class="col-12 col-md-6 col-xl-4">
+            <a href="{% if modulo.url_name %}{% url modulo.url_name %}{% else %}{% url 'accounting:en_desarrollo' modulo.codigo %}{% endif %}" class="acc-module-card erp-animate-in">
+                <div class="acc-module-card-top">
+                    <div class="acc-module-icon" style="background-color: {{ modulo.color }}1a; color: {{ modulo.color }};">
+                        <i class="bi {{ modulo.icono }}"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <h3 class="acc-module-title h6 mb-1">{{ modulo.titulo }}</h3>
+                        <p class="acc-module-desc mb-0">{{ modulo.descripcion }}</p>
+                    </div>
+                    <div class="acc-module-arrow">
+                        <i class="bi bi-arrow-right"></i>
+                    </div>
+                </div>
+                <div class="acc-module-footer">
+                    <i class="bi {{ modulo.info_icono }}"></i> {{ modulo.info_secundaria }}
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+
+{% endblock %}

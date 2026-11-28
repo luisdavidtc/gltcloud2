@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:conteo_list' %}">Conteo físico</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Historial</li>
+    </ol>
+</nav>
+<div class="erp-card p-0 erp-animate-in">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>#</th><th>Alcance</th><th>Inicio</th><th>Cierre</th><th>Estado</th><th>Responsable</th><th></th></tr></thead>
+            <tbody>
+            {% for c in pagina %}
+                <tr>
+                    <td>{{ c.pk }}</td><td>{{ c.descripcion_alcance }}</td>
+                    <td class="small">{{ c.fecha_inicio|date:"d/m/Y H:i" }}</td>
+                    <td class="small">{{ c.fecha_cierre|date:"d/m/Y H:i" }}</td>
+                    <td>{% if c.estado == 'aprobado' %}<span class="badge text-bg-success">Aprobado</span>{% else %}<span class="badge text-bg-secondary">Cancelado</span>{% endif %}</td>
+                    <td class="small">{{ c.resuelto_por|default_if_none:"—" }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory:conteo_detail' c.pk %}">Ver</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'inventory:conteo_pdf' c.pk %}">PDF</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Aún no hay conteos cerrados.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3 d-flex justify-content-center gap-2">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span class="small align-self-center">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

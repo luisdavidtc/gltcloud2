@@ -1,0 +1,15 @@
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+    <input type="hidden" name="acceso" value="{{ acceso.codigo }}">
+    <span><i class="bi bi-{{ acceso.icono }} me-2" data-icono aria-hidden="true"></i><span data-nombre>{{ acceso.nombre }}</span></span>
+    <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" data-accion="subir" aria-label="Subir {{ acceso.nombre }}" title="Subir">
+            <i class="bi bi-arrow-up" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-accion="bajar" aria-label="Bajar {{ acceso.nombre }}" title="Bajar">
+            <i class="bi bi-arrow-down" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-outline-danger" data-accion="quitar" aria-label="Quitar {{ acceso.nombre }}" title="Quitar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+</li>

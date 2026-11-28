@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<div class="card"><div class="card-body p-4">
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="row g-3">
+            {% for field in form %}
+            <div class="{% if field.name in 'titulo subtitulo enlace' %}col-md-12{% else %}col-md-6{% endif %}">
+                {% if field.name == 'activo' %}
+                <div class="form-check form-switch mt-md-4">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+                {% else %}
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% endif %}
+                {% if field.name == 'imagen' and banner and banner.imagen %}<div class="mt-2"><img src="{{ banner.imagen.url }}" alt="Imagen actual" style="max-height:80px"></div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                {% if field.name == 'imagen' %}<div class="form-text">Se reduce y optimiza al guardar. Recomendado: 1600×700 px para el principal.</div>{% endif %}
+                {% if field.name == 'enlace' %}<div class="form-text">Opcional. Ruta de tu tienda o dirección que empiece por https://.</div>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar banner</button>
+            <a href="{% url 'tienda:diseno' %}?seccion=banners" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div></div>
+{% endblock %}

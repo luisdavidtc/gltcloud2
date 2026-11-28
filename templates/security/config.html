@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Configuración de seguridad - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Configuración de seguridad{% endblock %}
+
+{% block content %}
+{% include 'security/_submenu.html' with activo='config' %}
+
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <p class="text-muted small mb-4">
+        Marca qué módulos deben pedir un código de verificación por
+        correo antes de dejar entrar al usuario.
+    </p>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Módulo</th>
+                    <th class="text-center">Requiere token</th>
+                    <th>Última actualización</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for modulo in modulos %}
+                <tr>
+                    <td>
+                        <i class="bi {{ modulo.icono }} text-muted me-1"></i>
+                        {{ modulo.nombre }}
+                    </td>
+                    <td class="text-center">
+                        <form method="post" class="erp-form-toggle-modulo d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="modulo_id" value="{{ modulo.id }}">
+                            <div class="form-check form-switch d-inline-flex justify-content-center">
+                                <input type="checkbox" class="form-check-input erp-toggle-modulo" role="switch"
+                                       name="requiere_token" onchange="this.form.submit()"
+                                       {% if modulo.requiere_token %}checked{% endif %}>
+                            </div>
+                        </form>
+                    </td>
+                    <td class="text-muted small">
+                        {{ modulo.actualizado_en|date:'d/m/Y H:i' }}
+                        {% if modulo.actualizado_por %} · {{ modulo.actualizado_por.get_full_name|default:modulo.actualizado_por.username }}{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+{% endblock %}

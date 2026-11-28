@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Anular venta - GLT Cloud{% endblock %}
+{% block page_title %}Anular venta{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger">
+            <div class="card-body text-center p-4">
+                <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 3rem;"></i>
+                <h4 class="mt-3">¿Anular la venta {{ venta.numero }}?</h4>
+                <p class="text-muted">
+                    Esta acción marcará la venta como <strong>anulada</strong> y
+                    devolverá automáticamente el stock de todos los productos al inventario.
+                </p>
+                <form method="post" class="mt-4 text-start">
+                    {% csrf_token %}
+                    <label class="form-label small fw-semibold">Motivo de la anulación <span class="text-danger">*</span></label>
+                    <textarea name="motivo" class="form-control" rows="3" minlength="5" maxlength="500" required
+                              placeholder="Ej.: error de digitación, cliente desistió de la compra…">{{ motivo|default:'' }}</textarea>
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" name="confirmar" id="confirmarAnular" required>
+                        <label class="form-check-label small" for="confirmarAnular">
+                            Confirmo que quiero anular esta venta. Queda registrada con mi usuario, fecha y motivo.
+                        </label>
+                    </div>
+                  <div class="d-flex justify-content-center gap-2 mt-4">
+                    <a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Sí, anular venta</button>
+                  </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

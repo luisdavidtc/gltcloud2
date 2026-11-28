@@ -1,0 +1,17 @@
+{% if beneficios %}
+<section id="entrega-tienda" class="tv-beneficios" aria-label="Beneficios de comprar aquí">
+    <ul class="tv-beneficios__lista">
+        {% for b in beneficios %}
+        <li><i class="bi {{ b.icono }}" aria-hidden="true"></i><div><strong>{{ b.titulo }}</strong><span>{% if b.icono == 'bi-truck' and config.instrucciones_entrega %}{{ config.instrucciones_entrega|truncatechars:140 }}{% else %}{{ b.texto }}{% endif %}</span></div></li>
+        {% endfor %}
+        {% if config.pago_en_linea_disponible and not config.instrucciones_pago %}
+        <li><i class="bi bi-credit-card" aria-hidden="true"></i><div><strong>Pago en línea</strong><span>Elige tu método al finalizar el pedido.</span></div></li>
+        {% endif %}
+        {% if config.email_contacto %}
+        <li><i class="bi bi-shield-check" aria-hidden="true"></i><div><strong>Consultas sobre garantía</strong><span><a href="mailto:{{ config.email_contacto }}?subject=Consulta%20sobre%20garant%C3%ADa">Escríbenos</a></span></div></li>
+        {% elif whatsapp_numero %}
+        <li><i class="bi bi-shield-check" aria-hidden="true"></i><div><strong>Consultas sobre garantía</strong><span><a href="https://wa.me/{{ whatsapp_numero }}?text=Quisiera%20consultar%20sobre%20la%20garant%C3%ADa">Escríbenos</a></span></div></li>
+        {% endif %}
+    </ul>
+</section>
+{% endif %}

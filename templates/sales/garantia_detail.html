@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Garantía - GLT Cloud{% endblock %}
+{% block page_title %}Garantía · {{ g.producto.nombre }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><a href="{% url 'sales:garantia_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Garantías</a>
+    <form method="post" action="{% url 'sales:garantia_whatsapp' g.pk %}" target="_blank">{% csrf_token %}<button class="btn btn-outline-success btn-sm"><i class="bi bi-whatsapp"></i> Enviar por WhatsApp</button></form></div>
+<div class="card"><div class="card-body">
+    <p class="mb-1">Cliente: <strong>{{ g.cliente.nombre_completo }}</strong> · Venta <a href="{% url 'sales:sale_detail' g.venta_id %}">{{ g.venta.numero }}</a></p>
+    <p class="mb-1">Vigencia: {{ g.fecha_inicio|date:"d/m/Y" }} → <strong>{{ g.fecha_vencimiento|date:"d/m/Y" }}</strong> · Estado: <strong>{{ g.estado_efectivo }}</strong></p>
+    {% if g.condiciones %}<p class="mb-1">Condiciones: {{ g.condiciones }}</p>{% endif %}
+    {% if g.observaciones %}<p class="mb-1 small" style="white-space:pre-line">{{ g.observaciones }}</p>{% endif %}
+    {% if g.estado == 'activa' %}<form method="post" action="{% url 'sales:garantia_reclamo' g.pk %}" class="mt-3">{% csrf_token %}
+        <label class="form-label small fw-semibold">Registrar reclamo</label><textarea name="observacion" class="form-control" rows="2" minlength="5" required></textarea>
+        <button class="btn btn-warning btn-sm mt-2">Registrar reclamo</button></form>{% endif %}
+</div></div>
+{% endblock %}

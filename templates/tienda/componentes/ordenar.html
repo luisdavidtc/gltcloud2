@@ -1,0 +1,15 @@
+{# Barra del listado: cantidad de resultados + orden. Conserva búsqueda y categoría. #}
+<div class="tv-toolbar">
+    <span class="tv-toolbar__n">{% if pagina.paginator.count %}{{ pagina.start_index }}–{{ pagina.end_index }} de {% endif %}{{ pagina.paginator.count }} producto{{ pagina.paginator.count|pluralize }}</span>
+    <form method="get" class="tv-toolbar__orden">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if categoria_id %}<input type="hidden" name="categoria" value="{{ categoria_id }}">{% endif %}
+        {% if not q and not categoria_id %}<input type="hidden" name="ver" value="catalogo">{% endif %}
+        <label for="orden-{{ clase|default:'x' }}">Ordenar por</label>
+        <select id="orden-{{ clase|default:'x' }}" name="orden" class="form-select form-select-sm" data-autosubmit>
+            <option value="">Predeterminado</option>
+            {% for valor, etiqueta in ordenes %}<option value="{{ valor }}" {% if orden == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn btn-sm btn-outline-secondary" type="submit">Aplicar</button></noscript>
+    </form>
+</div>

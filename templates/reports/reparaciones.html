@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Servicio Técnico - Reportes{% endblock %}
+{% block page_title %}Servicio Técnico{% endblock %}
+
+{% block content %}
+{% url 'reports:reparaciones_excel' as url_excel %}
+{% url 'reports:reparaciones_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Servicio Técnico</h4>
+        <p class="text-muted mb-0">Órdenes ingresadas, entregadas, pendientes y por técnico.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for valor, etiqueta in estados %}
+                    <option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Técnico</label>
+                <select name="tecnico" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for t in tecnicos %}
+                    <option value="{{ t.id }}" {% if filtros.tecnico_id == t.id|stringformat:'s' %}selected{% endif %}>{{ t.get_full_name|default:t.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Orden, cliente o IMEI</label>
+                <input type="text" name="q" value="{{ filtros.busqueda }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-1">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.total }}</p><p class="kpi-label">Ingresadas</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-success">{{ resumen.entregadas }}</p><p class="kpi-label">Entregadas</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-warning">{{ resumen.pendientes }}</p><p class="kpi-label">Pendientes</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-muted">{{ resumen.sin_tecnico }}</p><p class="kpi-label">Sin técnico asignado</p>
+    </div></div></div>
+</div>
+
+{% if resumen.por_tecnico %}
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">Por técnico</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead class="table-light"><tr><th>Técnico</th><th class="text-end">Órdenes</th><th class="text-end">Entregadas</th></tr></thead>
+            <tbody>
+                {% for t in resumen.por_tecnico %}
+                <tr>
+                    <td>{{ t.tecnico__first_name|default:t.tecnico__username }} {{ t.tecnico__last_name }}</td>
+                    <td class="text-end">{{ t.cantidad }}</td>
+                    <td class="text-end">{{ t.entregadas }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">Órdenes</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>N.º Orden</th>
+                    {% include 'reports/_th_orden.html' with campo='fecha' etiqueta='Recepción' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='cliente' etiqueta='Cliente' filtros=filtros %}
+                    <th>Equipo</th>
+                    <th>Técnico</th>
+                    {% include 'reports/_th_orden.html' with campo='estado' etiqueta='Estado' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='total' etiqueta='Total' filtros=filtros extra_class='text-end' %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in ordenes %}
+                <tr>
+                    <td>{{ o.numero_orden }}</td>
+                    <td>{{ o.fecha_recepcion|date:'d/m/Y H:i' }}</td>
+                    <td>{{ o.cliente.nombre_completo }}</td>
+                    <td>{{ o.equipo }}</td>
+                    <td>{{ o.tecnico.get_full_name|default:o.tecnico.username|default:'—' }}</td>
+                    <td>{{ o.get_estado_display }}</td>
+                    <td class="text-end">$ {{ o.total|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No hay órdenes para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

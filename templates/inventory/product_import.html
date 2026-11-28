@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}Importar Inventario - GLT Cloud{% endblock %}
+{% block page_title %}Importar Inventario desde Excel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0 fw-bold"><i class="bi bi-file-earmark-excel text-success"></i> Importar productos desde Excel</h5>
+    <a href="{% url 'inventory:product_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver a Inventario</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">1. Sube tu archivo</div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="archivo">Archivo Excel (.xlsx)</label>
+                        <input type="file" name="archivo" id="archivo" class="form-control" accept=".xlsx" required>
+                        <div class="form-text">Tamaño máximo {{ max_tamano_mb }} MB. Usa la plantilla de la derecha para no tener problemas de columnas.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Importar</button>
+                </form>
+            </div>
+        </div>
+
+        {% if resultado %}
+            {% if resultado.error_encabezados %}
+            <div class="alert alert-danger mt-3">
+                <i class="bi bi-exclamation-triangle"></i> {{ resultado.error_encabezados }}
+            </div>
+            {% elif resultado.errores %}
+            <div class="alert alert-danger mt-3 mb-2">
+                <i class="bi bi-exclamation-triangle"></i>
+                Se encontraron {{ resultado.errores|length }} error(es). No se importó ningún producto —
+                corrige el archivo y vuelve a subirlo.
+            </div>
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light"><tr><th style="width: 90px;">Fila</th><th>Error</th></tr></thead>
+                        <tbody>
+                            {% for error in resultado.errores %}
+                            <tr>
+                                <td class="fw-semibold">{{ error.fila }}</td>
+                                <td class="text-danger">{{ error.mensaje }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        {% endif %}
+
+        {% if resumen %}
+        <div class="card mt-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-check-circle text-success"></i> Resumen de la importación</div>
+            <div class="card-body">
+                <div class="row text-center g-3">
+                    <div class="col-4">
+                        <p class="fs-3 fw-bold text-success mb-0">{{ resumen.creados }}</p>
+                        <p class="text-muted small mb-0">Creados</p>
+                    </div>
+                    <div class="col-4">
+                        <p class="fs-3 fw-bold text-primary mb-0">{{ resumen.actualizados }}</p>
+                        <p class="text-muted small mb-0">Actualizados</p>
+                    </div>
+                    <div class="col-4">
+                        <p class="fs-3 fw-bold text-secondary mb-0">{{ resumen.categorias_creadas }}</p>
+                        <p class="text-muted small mb-0">Categorías nuevas</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">2. Descarga la plantilla</div>
+            <div class="card-body">
+                <p class="text-muted small">La plantilla trae las columnas exactas que este sistema espera, más una fila de ejemplo (en cursiva) que puedes borrar.</p>
+                <a href="{% url 'inventory:product_import_template' %}" class="btn btn-outline-success w-100 mb-3">
+                    <i class="bi bi-download"></i> Descargar plantilla Excel
+                </a>
+                <ul class="small text-muted mb-0 ps-3">
+                    <li><strong>Código, Nombre, Categoría, Precio compra, Precio venta y Stock</strong> son obligatorios.</li>
+                    <li>Si el <strong>código</strong> ya existe en tu inventario, ese producto se <strong>actualiza</strong> (no se duplica).</li>
+                    <li>Si no existe, se <strong>crea</strong> como producto nuevo.</li>
+                    <li>Si la <strong>categoría</strong> no existe todavía, se crea automáticamente.</li>
+                    <li>No cambies el nombre, el orden ni la cantidad de columnas de la plantilla.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

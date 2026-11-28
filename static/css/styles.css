@@ -1,0 +1,767 @@
+/* ===========================================================
+   Estilos personalizados del ERP - Celulares
+   Colores corporativos: sidebar azul oscuro, fondo gris claro
+   =========================================================== */
+
+:root {
+    --erp-sidebar-bg: #0E1116;                               /* Carbón muy oscuro */
+    --erp-sidebar-bg-hover: rgba(255, 255, 255, 0.06);       /* Hover sutil */
+    --erp-sidebar-item-active: #3D5AFE;                      /* Azul violáceo: ítem activo */
+    --erp-sidebar-divider: rgba(255, 255, 255, 0.07);
+    --erp-sidebar-active: var(--erp-brand-accent, #0FB9B1);  /* Turquesa (acentos, pill activo) */
+    --erp-sidebar-text: #AEB6C2;
+    --erp-sidebar-text-active: #ffffff;
+    --erp-bg: var(--erp-app-bg, #F6F8FA);                    /* Gris muy claro */
+    --erp-primary: var(--erp-brand-accent, #0FB9B1);
+    --erp-sidebar-width: 248px;
+}
+
+/* [data-bs-theme="dark"]: el sidebar ya es oscuro por diseño (queda
+   igual); solo el fondo del panel de contenido y las cards cambian
+   (ver overrides de --erp-app-bg / --erp-card-bg en design-system.css). */
+
+body {
+    background-color: var(--erp-bg);
+    font-family: var(--erp-font-family, 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif);
+}
+
+/* ===================== Sidebar ===================== */
+.erp-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: var(--erp-sidebar-width);
+    background-color: var(--erp-sidebar-bg);
+    color: var(--erp-sidebar-text);
+    display: flex;
+    flex-direction: column;
+    z-index: 1040;
+    transition: transform 0.28s ease;
+    overflow: hidden;
+    /* CORREGIDO: visible por defecto en escritorio.
+       Antes estaba con translateX(-100%) en TODOS los tamaños, por eso
+       en tu captura se veía la franja negra vacía: el sidebar estaba
+       a medio salir / tapado y el hover-zone de 10px no lo mantenía abierto.
+       En móvil sí sigue oculto (ver media query al final). */
+    transform: translateX(0);
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.erp-sidebar.show,
+.erp-sidebar:hover {
+    transform: translateX(0);
+}
+
+/* Franja invisible pegada al borde izquierdo de la ventana. Al pasar el
+   mouse sobre ella se revela el sidebar (selector de hermano adyacente
+   "+", por eso el div debe ir inmediatamente antes de <aside class="erp-sidebar">
+   en el HTML). Una vez el sidebar aparece, queda por encima de esta
+   franja (mayor z-index) y el propio `:hover` del sidebar lo mantiene
+   abierto mientras el mouse siga sobre él. */
+.erp-sidebar-hover-zone {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 10px;
+    height: 100vh;
+    z-index: 1039;
+}
+
+.erp-sidebar-hover-zone:hover + .erp-sidebar {
+    transform: translateX(0);
+}
+
+/* Cabecera: fondo GLT + logo pequeño + Principal/Sucursal · Nº (vertical) */
+.erp-sidebar .sidebar-brand {
+    /* Como en tu dibujo: fondo + logo + sucursal/principal */
+    position: relative;
+    padding: 1.4rem 0.85rem 1.2rem;
+    color: #fff;
+    border-bottom: 1px solid var(--erp-sidebar-divider);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+    overflow: hidden;
+    text-align: center;
+    /* Realce suave para que no se vea solo negro plano */
+    background:
+        radial-gradient(ellipse at center, rgba(61, 90, 254, 0.22) 0%, transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 100%);
+}
+
+/* Logo GLT de fondo (visible sobre el carbón del sidebar) */
+.erp-sidebar .sidebar-brand-bg {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 140%;
+    max-width: 220px;
+    height: auto;
+    object-fit: contain;
+    opacity: 0.4;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+    /* La PNG es oscura: screen hace resaltar la marca clara */
+    mix-blend-mode: screen;
+    filter: brightness(1.4) contrast(1.15);
+}
+
+
+/* Cuadro del logo del negocio — pequeño */
+.erp-sidebar .sidebar-brand-logo {
+    position: relative;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.erp-sidebar .sidebar-brand-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.erp-sidebar .sidebar-brand-no-logo {
+    display: block;
+    font-size: 0.48rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.7);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding: 0 2px;
+}
+
+/* Sucursal/Principal · Nº */
+.erp-sidebar .sidebar-brand-meta {
+    position: relative;
+    z-index: 1;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.78);
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    max-width: 100%;
+    padding: 0 0.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+
+.erp-sidebar .sidebar-brand i {
+    color: #fff;
+    font-size: 1.2rem;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    background: var(--erp-sidebar-item-active);
+}
+
+
+/* Solo la navegación se desplaza; marca y pie quedan fijos. */
+.erp-sidebar > .nav {
+    /* Todo el menú que estaba: Dashboard, Ventas, Inventario, etc. siempre visible */
+    padding: 0.75rem 0.65rem;
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    flex-wrap: nowrap;
+    gap: 0.1rem;
+}
+
+.erp-sidebar > .nav::-webkit-scrollbar { width: 6px; }
+.erp-sidebar > .nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+}
+
+.erp-sidebar .nav-link {
+    color: var(--erp-sidebar-text);
+    padding: 0.45rem 0.7rem;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border-radius: 0.6rem;
+    border-left: 3px solid transparent;
+    transition: background-color var(--erp-transition-fast, 0.15s ease),
+                color var(--erp-transition-fast, 0.15s ease);
+    white-space: nowrap;
+}
+
+.erp-sidebar .nav-link i {
+    font-size: 0.95rem;
+    width: 18px;
+    flex: 0 0 auto;
+    text-align: center;
+}
+
+.erp-sidebar .nav-link .erp-nav-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+/* En los links normales el texto ocupa el espacio restante; en Caja,
+   donde hay un badge de estado a la derecha, el texto va dentro de
+   .erp-nav-label para no empujar el badge fuera del sidebar. */
+.erp-sidebar .nav-link:not(.d-flex) .erp-nav-text {
+    flex: 1 1 auto;
+}
+
+.erp-sidebar .nav-link .erp-nav-label {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    overflow: hidden;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.erp-sidebar .nav-link:hover {
+    background-color: var(--erp-sidebar-bg-hover);
+    color: var(--erp-sidebar-text-active);
+    border-left-color: transparent;
+}
+
+.erp-sidebar .nav-link:focus-visible {
+    outline: 2px solid #8FA0FF;
+    outline-offset: -2px;
+}
+
+.erp-sidebar .nav-link.active {
+    background-color: var(--erp-sidebar-item-active);
+    color: #ffffff;
+    border-left-color: transparent;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(61, 90, 254, 0.30);
+}
+
+.erp-sidebar .nav-link.active:hover {
+    background-color: var(--erp-sidebar-item-active);
+}
+
+/* Navs anidados (submenús): sin padding propio. */
+.erp-submenu > .nav { padding: 0.15rem 0; gap: 0.1rem; }
+
+/* Pie: perfil de usuario (siempre abajo, fuera del scroll de la nav). */
+.erp-sidebar .sidebar-footer {
+    flex: 0 0 auto;
+    padding: 0.75rem 0.85rem;
+    font-size: 0.72rem;
+    border-top: 1px solid var(--erp-sidebar-divider);
+    color: #6B7482;
+}
+
+.erp-sidebar .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.4rem 0.35rem 0.75rem;
+}
+
+.erp-sidebar .sidebar-user-avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--erp-sidebar-item-active);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+}
+
+.erp-sidebar .sidebar-user-info {
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.erp-sidebar .sidebar-user-name,
+.erp-sidebar .sidebar-user-role {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.erp-sidebar .sidebar-user-name {
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.erp-sidebar .sidebar-user-role {
+    color: #8A93A1;
+    font-size: 0.7rem;
+}
+
+.erp-sidebar .sidebar-user-actions {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0 0.35rem 0.75rem;
+}
+
+.erp-sidebar .sidebar-user-actions a {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--erp-sidebar-text);
+    background: rgba(255, 255, 255, 0.05);
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.erp-sidebar .sidebar-user-actions a:hover,
+.erp-sidebar .sidebar-user-actions a:focus-visible {
+    background: rgba(255, 255, 255, 0.10);
+    color: #fff;
+}
+
+.erp-sidebar .sidebar-user-actions a.sidebar-logout:hover {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+
+/* ===================== Submenú tipo accordion ===================== */
+.erp-sidebar .nav-link[data-bs-toggle="collapse"] {
+    cursor: pointer;
+    justify-content: space-between;
+}
+
+.erp-sidebar .nav-link[data-bs-toggle="collapse"] .erp-submenu-caret {
+    margin-left: auto;
+    font-size: 0.85rem;
+    transition: transform var(--erp-transition-base, 0.25s ease);
+}
+
+.erp-sidebar .nav-link[data-bs-toggle="collapse"][aria-expanded="true"] .erp-submenu-caret {
+    transform: rotate(180deg);
+}
+
+.erp-sidebar .nav-link[data-bs-toggle="collapse"].erp-submenu-parent-active {
+    color: var(--erp-sidebar-text-active);
+    background-color: rgba(255, 255, 255, 0.05);
+    font-weight: 600;
+}
+
+.erp-submenu {
+    background-color: transparent;
+    margin-left: 1.55rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--erp-sidebar-divider);
+}
+
+.erp-submenu .nav-link {
+    padding: 0.35rem 0.7rem;
+    min-height: 32px;
+    font-size: 0.76rem;
+}
+
+.erp-submenu .nav-link i {
+    font-size: 0.85rem;
+}
+
+.erp-submenu .nav-link.erp-disabled {
+    color: #64748b;
+    cursor: default;
+    pointer-events: none;
+}
+
+.erp-badge-soon {
+    margin-left: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #8FA5AC;
+    text-transform: uppercase;
+}
+
+/* ===================== Contenido ===================== */
+/*
+ * El contenido reserva el mismo ancho que el sidebar cuando este está
+ * visible (clase .show, alternada por el botón hamburguesa) o cuando
+ * se revela al pasar el mouse (:hover) — así nunca queda una franja
+ * de contenido tapada, sin importar cómo se haya abierto el menú.
+ *
+ * Esto solo aplica en escritorio/tablet (≥768px). En móvil el sidebar
+ * sigue funcionando como overlay puro (ver media query al final de
+ * este bloque) porque en una pantalla angosta no hay espacio real
+ * para "correr" el contenido sin dejarlo demasiado comprimido.
+ *
+ * Todo depende de --erp-sidebar-width (una sola fuente de verdad):
+ * si el ancho del sidebar cambia, este margen se ajusta solo.
+ */
+.erp-content {
+    margin-left: 0;
+    min-height: 100vh;
+    transition: margin-left 0.28s ease;
+}
+
+/* CORREGIDO: en escritorio el sidebar siempre está visible, así que el
+   contenido SIEMPRE reserva su ancho. Antes solo lo hacía con .show o :hover,
+   por eso veías la franja negra tapando el Dashboard. */
+@media (min-width: 768px) {
+    .erp-content {
+        margin-left: var(--erp-sidebar-width);
+    }
+    /* Cuando el usuario lo cierra con la hamburguesa, el contenido vuelve a 0 */
+    body.erp-sidebar-cerrado .erp-content {
+        margin-left: 0;
+    }
+    body.erp-sidebar-cerrado .erp-sidebar {
+        transform: translateX(-100%);
+    }
+}
+
+.erp-navbar {
+    background-color: var(--erp-card-bg, #fff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    padding: 0.9rem 1.75rem;
+    border-bottom: 1px solid var(--erp-card-border, #E7ECEF);
+    /* Sticky (no fixed): el botón hamburguesa que vive adentro queda
+       siempre alcanzable al hacer scroll, pero sin sacarlo del flujo
+       normal (evita la superposición con el título). z-index por
+       debajo del sidebar (1040) y del backdrop (1035) para que, al
+       abrirse el menú, quede correctamente por encima del navbar. */
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+/* Separación mínima de 20px entre el botón hamburguesa y el título de
+   la página, en vez de un margin-left aplicado solo al título. */
+.erp-navbar-toggle-group {
+    gap: 20px;
+}
+
+.erp-main {
+    padding: 1.75rem;
+}
+
+/* Botón de cambio de tema claro/oscuro (nuevo, opcional, no
+   reemplaza ni interfiere con ningún control existente). */
+.erp-theme-toggle,
+.erp-help-button,
+.erp-quick-access-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+}
+
+/* ===================== KPI Cards ===================== */
+.kpi-card {
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-xl, 1rem);
+    box-shadow: var(--erp-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--erp-shadow-card-hover, 0 12px 28px rgba(15, 47, 58, 0.14));
+    border-color: var(--erp-brand-accent, #0FB9B1);
+}
+
+.kpi-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--erp-radius-md, 0.75rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(15, 47, 58, 0.18);
+    flex-shrink: 0;
+}
+
+.kpi-value {
+    font-size: 1.65rem;
+    font-weight: 800;
+    margin: 0;
+    color: var(--erp-text, #16242B);
+    letter-spacing: -0.01em;
+}
+
+.kpi-label {
+    color: var(--erp-text-muted, #64748b);
+    font-size: 0.83rem;
+    margin: 0;
+}
+
+/* ===================== Login ===================== */
+.login-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+    padding: 1rem;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    border-radius: 1rem;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+}
+
+.login-logo {
+    width: 70px;
+    height: 70px;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: #fff;
+    margin: 0 auto 1rem;
+}
+
+/* ===================== Responsive ===================== */
+/* Corrección de layout global (header + sidebar + content):
+   Antes el botón hamburguesa era `position: fixed`, lo que lo sacaba
+   del flujo normal del `.erp-navbar` — el título ocupaba ese espacio y
+   el círculo fijo del botón terminaba flotando ENCIMA del título,
+   tapándolo en todas las páginas.
+
+   Ahora el botón vive dentro del flujo normal del navbar (como ya
+   estaba en el HTML) y es el propio `.erp-navbar` el que se vuelve
+   `position: sticky` para seguir siempre visible al hacer scroll, sin
+   necesidad de sacar nada del flujo. Así el botón SIEMPRE reserva su
+   propio espacio real y nunca se superpone a nada. */
+.sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--erp-sidebar-active);
+    color: #ffffff;
+    font-size: 1.3rem;
+    box-shadow: var(--erp-shadow-md, 0 6px 16px rgba(0, 0, 0, 0.18));
+    z-index: 1;
+    transition: transform var(--erp-transition-fast, 0.15s ease), box-shadow var(--erp-transition-fast, 0.15s ease);
+}
+
+.sidebar-toggle:hover {
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: var(--erp-shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.22));
+}
+
+.sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 1035;
+}
+
+.sidebar-backdrop.show {
+    display: block;
+}
+
+/* ===========================================================
+   Pantalla genérica "Módulo en desarrollo" (core/en_desarrollo.html)
+   Reutilizada por todos los ítems "🚧 Próximamente" del sidebar.
+   =========================================================== */
+.erp-en-desarrollo-icono {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto;
+    border-radius: 50%;
+    background-color: rgba(37, 99, 235, 0.1);
+    color: var(--erp-color-primario, #2563eb);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+}
+
+.erp-badge-soon-lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background-color: #fef3c7;
+    color: #92400e;
+    font-weight: 600;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+}
+
+.erp-mensaje-bienvenida {
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--erp-radius-md, 0.75rem);
+    padding: 1rem 1.25rem;
+    font-size: 0.925rem;
+    color: #14532d;
+}
+
+.erp-mensaje-bienvenida a {
+    color: #15803d;
+}
+
+/* ===========================================================
+   Botón flotante de ayuda por WhatsApp (visible en todo el ERP)
+   =========================================================== */
+.erp-whatsapp-flotante {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 1040;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background-color: #25d366;
+    color: #ffffff;
+    padding: 0.85rem 1.1rem;
+    border-radius: 999px;
+    box-shadow: var(--erp-shadow-md, 0 6px 16px rgba(0, 0, 0, 0.18));
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: transform var(--erp-transition-fast, 0.15s ease), box-shadow var(--erp-transition-fast, 0.15s ease);
+}
+
+.erp-whatsapp-flotante:hover {
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: var(--erp-shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.22));
+}
+
+.erp-whatsapp-flotante i {
+    font-size: 1.3rem;
+}
+
+/* ===========================================================
+   Responsive del sidebar (layout, sin tocar ninguna funcionalidad)
+   =========================================================== */
+
+/* Tablet: el sidebar sigue empujando el contenido (igual que en
+   escritorio), solo que más angosto para dejar más aire al contenido
+   en pantallas medianas. Una sola variable controla ambos (ancho del
+   propio sidebar y el margen que reserva el contenido). */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    :root {
+        --erp-sidebar-width: 224px;
+    }
+}
+
+/* Escritorio/tablet: el backdrop oscuro es un recurso de móvil (para
+   tapar el contenido mientras el sidebar flota encima). Aquí el
+   contenido ya se corre solo (ver regla de .erp-content más arriba),
+   así que no hace falta oscurecer nada. */
+@media (min-width: 768px) {
+    .sidebar-backdrop {
+        display: none !important;
+    }
+}
+
+/* Móvil: el sidebar vuelve a comportarse como un overlay puro (no
+   empuja el contenido — en una pantalla angosta no queda espacio útil
+   si se comparte con un menú de 260-290px). La regla de .erp-content
+   de más arriba ya está condicionada a min-width:768px, así que en
+   móvil simplemente no se aplica y el margen se queda en 0. */
+@media (max-width: 767.98px) {
+    .erp-sidebar {
+        width: min(var(--erp-sidebar-width), 85vw);
+        /* En móvil sí oculto por defecto, se abre con .show */
+        transform: translateX(-100%);
+    }
+    .erp-sidebar.show {
+        transform: translateX(0);
+    }
+}
+
+@media (max-width: 576px) {
+    .erp-whatsapp-flotante {
+        right: 1rem;
+        bottom: 1rem;
+        padding: 0.85rem;
+    }
+    .erp-whatsapp-flotante .erp-whatsapp-texto {
+        display: none;
+    }
+}
+
+/* ===========================================================
+   Menú lateral siempre visible (Configuración > Identidad visual).
+   Solo en escritorio (≥992px) y solo si la empresa no eligió el modo
+   "flotante": el sidebar queda anclado, el contenido reserva su ancho
+   y el botón de hamburguesa deja de hacer falta. En tablet y móvil el
+   comportamiento (drawer) no cambia.
+   =========================================================== */
+@media (min-width: 992px) {
+    body.erp-sidebar-fijo .erp-sidebar {
+        transform: translateX(0);
+        box-shadow: none;
+    }
+    body.erp-sidebar-fijo .erp-sidebar-hover-zone {
+        display: none;
+    }
+    body.erp-sidebar-fijo .erp-content {
+        margin-left: var(--erp-sidebar-width);
+    }
+    body.erp-sidebar-fijo .sidebar-toggle {
+        display: none;
+    }
+    body.erp-sidebar-fijo .erp-navbar-toggle-group {
+        gap: 0;
+    }
+}

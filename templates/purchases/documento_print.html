@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>{% if tipo == 'orden' %}Orden de compra{% else %}Recepción de mercancía{% endif %} {{ doc.numero }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+<style>
+    :root {
+        --primario: {{ branding.color_primario|default:'#2563eb' }};
+        --secundario: {{ branding.color_secundario|default:'#9333ea' }};
+    }
+    @page { size: A4; margin: 12mm; }
+    .firmas { display: flex; gap: 40px; margin-top: 56px; }
+    .firmas div { flex: 1; border-top: 1px solid var(--borde); padding-top: 6px; font-size: 12px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="toolbar-no-print">
+    <button class="primario" onclick="window.print()">🖨️ Imprimir</button>
+    <button onclick="window.close()">Cerrar</button>
+</div>
+
+<div class="stage">
+    <div class="invoice invoice-factura">
+        <div class="invoice-band">
+            <div class="invoice-band-brand">
+                {% if impresion.mostrar_logo and branding.logo_principal %}
+                <img class="invoice-logo-img" src="{{ branding.logo_principal.url }}" alt="Logo">
+                {% else %}
+                <div class="invoice-logo">{{ empresa.nombre_comercial|default:'ERP'|slice:':2'|upper }}</div>
+                {% endif %}
+                <div class="invoice-band-empresa">
+                    <h1>{{ empresa.nombre_comercial|default:'Mi Empresa' }}</h1>
+                    <p>{{ empresa.razon_social }}{% if empresa.nit %} · NIT {{ empresa.nit }}{% endif %}</p>
+                    <p>{{ empresa.direccion }}{% if empresa.municipio %}, {{ empresa.municipio }}{% endif %}{% if empresa.telefono %} · {{ empresa.telefono }}{% endif %}</p>
+                </div>
+            </div>
+            <div class="invoice-band-doc">
+                <h2>{% if tipo == 'orden' %}Orden de compra{% else %}Comprobante de recepción{% endif %}</h2>
+                <span class="badge">{{ doc.numero }} · {{ doc.get_estado_display }}</span>
+            </div>
+        </div>
+
+        <table class="factura-datos">
+            <tr>
+                <td class="fd-label">Proveedor</td>
+                <td class="fd-value" colspan="3">{{ doc.proveedor.razon_social }}{% if doc.proveedor.nombre_comercial %} ({{ doc.proveedor.nombre_comercial }}){% endif %}
+                    <span class="fd-sub">NIT: {{ doc.proveedor.nit|default:'—' }}</span></td>
+            </tr>
+            <tr>
+                <td class="fd-label">Dirección</td><td class="fd-value">{{ doc.proveedor.direccion|default:'—' }}</td>
+                <td class="fd-label">Tel.</td><td class="fd-value">{{ doc.proveedor.telefono|default:'—' }}</td>
+            </tr>
+            {% if tipo == 'orden' %}
+            <tr>
+                <td class="fd-label">Fecha</td><td class="fd-value">{{ doc.fecha|date:'d/m/Y H:i' }}</td>
+                <td class="fd-label">Entrega esperada</td><td class="fd-value">{{ doc.fecha_esperada|date:'d/m/Y'|default:'—' }}</td>
+            </tr>
+            <tr>
+                <td class="fd-label">Forma de pago</td><td class="fd-value">{{ doc.get_forma_pago_display }}</td>
+                <td class="fd-label">Elaborada por</td><td class="fd-value">{{ doc.creado_por.get_full_name|default:doc.creado_por.username|default:'—' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td class="fd-label">Fecha de recepción</td><td class="fd-value">{{ doc.fecha_recepcion|date:'d/m/Y' }}</td>
+                <td class="fd-label">Orden de compra</td><td class="fd-value">{{ orden.numero }}</td>
+            </tr>
+            <tr>
+                <td class="fd-label">Factura / remisión</td><td class="fd-value">{{ doc.numero_factura_proveedor|default:'—' }}</td>
+                <td class="fd-label">Bodega</td><td class="fd-value">{{ doc.bodega.nombre|default:'Principal' }}</td>
+            </tr>
+            <tr>
+                <td class="fd-label">Recibida por</td><td class="fd-value">{{ doc.creado_por.get_full_name|default:doc.creado_por.username|default:'—' }}</td>
+                <td class="fd-label">Confirmada por</td><td class="fd-value">{{ doc.confirmado_por.get_full_name|default:doc.confirmado_por.username|default:'—' }}</td>
+            </tr>
+            {% endif %}
+        </table>
+
+        {% if tipo == 'orden' %}
+        <table class="items">
+            <thead><tr><td>Producto</td><td class="r">Cantidad</td><td class="r">Costo unit.</td><td class="r">Descuento</td><td class="r">Subtotal</td></tr></thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td><div class="item-name">{{ item.producto.nombre }}</div><div class="item-code">{{ item.producto.codigo }}</div></td>
+                    <td class="r">{{ item.cantidad }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ item.costo_unitario|floatformat:0 }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ item.descuento|floatformat:0 }}</td>
+                    <td class="r">{{ empresa.simbolo_moneda }}{{ item.subtotal|floatformat:0 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="invoice-totales">
+            <table>
+                <tr><td class="lbl">Subtotal</td><td class="r">{{ empresa.simbolo_moneda }}{{ doc.subtotal|floatformat:0 }}</td></tr>
+                {% if doc.descuento_valor %}<tr><td class="lbl">Descuento ({{ doc.descuento_porcentaje|floatformat:0 }}%)</td><td class="r">-{{ empresa.simbolo_moneda }}{{ doc.descuento_valor|floatformat:0 }}</td></tr>{% endif %}
+                <tr><td class="lbl">IVA ({{ doc.iva_porcentaje|floatformat:0 }}%)</td><td class="r">{{ empresa.simbolo_moneda }}{{ doc.iva_valor|floatformat:0 }}</td></tr>
+                <tr class="total-final"><td>Total</td><td class="r">{{ empresa.simbolo_moneda }}{{ doc.total|floatformat:0 }}</td></tr>
+            </table>
+        </div>
+        {% else %}
+        <table class="items">
+            <thead><tr><td>Producto</td><td class="r">Recibido</td><td class="r">Dañado</td><td class="r">Devuelto</td><td class="r">Faltante</td><td class="r">A inventario</td></tr></thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td><div class="item-name">{{ item.producto.nombre }}</div><div class="item-code">{{ item.producto.codigo }}{% if item.observacion %} · {{ item.observacion }}{% endif %}</div></td>
+                    <td class="r">{{ item.cantidad_recibida }}</td><td class="r">{{ item.cantidad_danada }}</td>
+                    <td class="r">{{ item.cantidad_devuelta }}</td><td class="r">{{ item.cantidad_faltante }}</td>
+                    <td class="r"><strong>{{ item.cantidad_aceptada }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="invoice-totales">
+            <table>
+                <tr><td class="lbl">Total recibido</td><td class="r">{{ doc.total_recibido }}</td></tr>
+                <tr><td class="lbl">Dañado / devuelto / faltante</td><td class="r">{{ doc.total_danado }} / {{ doc.total_devuelto }} / {{ doc.total_faltante }}</td></tr>
+                <tr class="total-final"><td>Ingresado al inventario</td><td class="r">{{ doc.total_aceptado }}</td></tr>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if doc.observaciones %}
+        <div class="invoice-legalzone"><div class="legal"><p class="legal-titulo">Observaciones</p>{{ doc.observaciones|linebreaksbr }}</div></div>
+        {% endif %}
+
+        <div class="firmas"><div>Elaboró</div><div>{% if tipo == 'orden' %}Aprobó{% else %}Recibió{% endif %}</div><div>Proveedor / transportador</div></div>
+    </div>
+</div>
+</body>
+</html>

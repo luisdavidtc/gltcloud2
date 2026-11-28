@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-arrow-left-right me-1"></i> Traslado entre cuentas</h5>
+    <a href="{% url 'accounting:bancos' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Bancos y cuentas
+    </a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <form method="post" class="erp-card p-3 p-md-4">{% csrf_token %}
+            <p class="small text-muted mb-3">
+                Mueve dinero de una cuenta a otra (ej. <strong>Caja mayor → Banco principal</strong>).
+                Se registra un egreso en el origen y un ingreso en el destino, en una sola operación.
+            </p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">Cuenta origen *</label>
+                    <select name="origen" id="cuentaOrigen" class="form-select" required>
+                        <option value="">Selecciona…</option>
+                        {% for c in cuentas %}
+                        <option value="{{ c.pk }}" data-saldo="{{ saldos|default:0 }}"
+                            {% if datos.origen == c.pk|stringformat:'s' %}selected{% endif %}>
+                            {{ c.icono }} {{ c.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text" id="saldoOrigenHint">Saldo disponible según la cuenta elegida</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">Cuenta destino *</label>
+                    <select name="destino" id="cuentaDestino" class="form-select" required>
+                        <option value="">Selecciona…</option>
+                        {% for c in cuentas %}
+                        <option value="{{ c.pk }}" {% if datos.destino == c.pk|stringformat:'s' %}selected{% endif %}>
+                            {{ c.icono }} {{ c.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Valor *</label>
+                    <div class="input-group"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" name="valor" class="form-control" min="1" step="0.01"
+                           value="{{ datos.valor }}" required><span class="input-group-text">COP</span></div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Fecha</label>
+                    <input type="date" name="fecha" class="form-control"
+                           value="{{ datos.fecha|default:hoy }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Concepto</label>
+                    <input type="text" name="concepto" class="form-control text-uppercase" maxlength="200"
+                           value="{{ datos.concepto }}" placeholder="Ej. Consolidar efectivo del día">
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn erp-btn-accent"
+                            onclick="return confirm('¿Confirmar el traslado entre cuentas?')">
+                        <i class="bi bi-check-circle"></i> Realizar traslado
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-5">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Saldos actuales</h6>
+            <ul class="list-group list-group-flush small" id="listaSaldos">
+                {% for c in cuentas %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span>{{ c.icono }} {{ c.nombre }}</span>
+                    <strong data-cuenta="{{ c.pk }}">
+                        {% for pk, sal in saldos.items %}{% if pk == c.pk %}${{ sal|importe_cop }}{% endif %}{% endfor %}
+                    </strong>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted">No hay cuentas disponibles para traslado.</li>
+                {% endfor %}
+            </ul>
+            <p class="small text-muted mt-3 mb-0">
+                El cajón físico del POS no aparece aquí: el efectivo consolidado se maneja en
+                <strong>Caja mayor</strong> después del cierre de caja.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+  const saldos = {
+{% for pk, sal in saldos.items %}
+    "{{ pk }}": {{ sal }},{% endfor %}
+  };
+  const sel = document.getElementById('cuentaOrigen');
+  const hint = document.getElementById('saldoOrigenHint');
+  // Rellenar texto de opciones con saldo
+  Array.from(sel.options).forEach(function (opt) {
+    if (!opt.value) return;
+    const s = saldos[opt.value];
+    if (s !== undefined) {
+      opt.textContent = opt.textContent.trim() + ' — $' + Number(s).toLocaleString('es-CO', {maximumFractionDigits: 0});
+    }
+  });
+  function refresh() {
+    const id = sel.value;
+    if (id && saldos[id] !== undefined) {
+      const n = Number(saldos[id]);
+      hint.textContent = 'Disponible: $' + n.toLocaleString('es-CO', {maximumFractionDigits: 0});
+      hint.className = 'form-text' + (n <= 0 ? ' text-danger fw-semibold' : '');
+    } else {
+      hint.textContent = 'Saldo disponible según la cuenta elegida';
+      hint.className = 'form-text';
+    }
+  }
+  sel.addEventListener('change', refresh);
+  refresh();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{# Modal «Nuevo proveedor» (AJAX). Mismo estilo que «Nuevo cliente». Se inicializa con static/js/providers_modal.js #}
+<div class="modal fade erp-modal-elegante" id="modalNuevoProveedor" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-truck text-primary"></i> Nuevo proveedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formNuevoProveedor" novalidate data-crear-url="{% url 'providers:provider_create_ajax' %}">
+                    {% csrf_token %}
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Razón social <span class="text-danger">*</span></label>
+                            <input type="text" name="razon_social" class="form-control" maxlength="200" data-label="Razón social" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nombre comercial</label>
+                            <input type="text" name="nombre_comercial" class="form-control" maxlength="200">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">NIT / Cédula <span class="text-danger">*</span></label>
+                            <input type="text" name="nit" class="form-control" maxlength="30" data-label="NIT / Cédula" required>
+                            <div class="form-text">Sin puntos ni comas. Para persona natural, escribe la cédula.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Documento adicional</label>
+                            <input type="text" name="documento" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Persona de contacto</label>
+                            <input type="text" name="persona_contacto" class="form-control" maxlength="150">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Correo</label>
+                            <input type="email" name="correo" class="form-control" data-label="Correo">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Celular</label>
+                            <input type="text" name="celular" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Ciudad</label>
+                            <input type="text" name="ciudad" class="form-control" maxlength="100">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Dirección</label>
+                            <input type="text" name="direccion" class="form-control" maxlength="255">
+                        </div>
+                    </div>
+                    <div id="modalProveedorErrores" class="text-danger small mt-3" role="alert"></div>
+                    <div class="d-flex justify-content-between align-items-center mt-3">
+                        <a href="{% url 'providers:provider_create' %}" class="small text-muted">Usar el formulario completo</a>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar proveedor</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

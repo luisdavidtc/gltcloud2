@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Cerrar caja - GLT Cloud{% endblock %}
+{% block page_title %}Cerrar caja {{ sesion.numero }}{% endblock %}
+
+{% block content %}
+{% with simbolo=company_config.simbolo_moneda|default:"$" %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-warning">
+            <div class="card-body text-center p-4">
+                <i class="bi bi-lock-fill text-warning" style="font-size: 3rem;"></i>
+                <h4 class="mt-3">¿Cerrar la caja {{ sesion.numero }}?</h4>
+                <p class="text-muted">
+                    Esta acción calculará el saldo final, cambiará el estado a
+                    <strong>Cerrada</strong> y no permitirá registrar más movimientos
+                    ni ventas en efectivo asociados a esta caja.
+                </p>
+
+                <div class="row row-cols-2 g-3 my-3 text-start">
+                    <div class="col">
+                        <div class="text-muted small">Saldo inicial</div>
+                        <div class="fw-semibold fs-5">{{ simbolo }}{{ resumen_caja.saldo_inicial }}</div>
+                    </div>
+                    <div class="col">
+                        <div class="text-muted small">Total ingresos</div>
+                        <div class="fw-semibold fs-5 text-success">{{ simbolo }}{{ resumen_caja.total_ingresos }}</div>
+                    </div>
+                    <div class="col">
+                        <div class="text-muted small">Total egresos</div>
+                        <div class="fw-semibold fs-5 text-danger">{{ simbolo }}{{ resumen_caja.total_egresos }}</div>
+                    </div>
+                    <div class="col">
+                        <div class="text-muted small">Saldo final estimado</div>
+                        <div class="fw-semibold fs-5 text-primary">{{ simbolo }}{{ resumen_caja.saldo_actual }}</div>
+                    </div>
+                </div>
+
+                {% if ventas_por_metodo %}
+                <div class="text-start">
+                    <div class="text-muted small mb-1">Ventas por método de pago</div>
+                    <table class="table table-sm">
+                        <tbody>
+                            {% for fila in ventas_por_metodo %}
+                            <tr>
+                                <td>{{ fila.metodo_pago_display }}</td>
+                                <td class="text-muted">{{ fila.cantidad }} venta{{ fila.cantidad|pluralize }}</td>
+                                <td class="text-end fw-semibold">{{ simbolo }}{{ fila.total }}</td>
+                            </tr>
+                            {% endfor %}
+                            <tr class="border-top">
+                                <td colspan="2" class="fw-semibold">Total ventas</td>
+                                <td class="text-end fw-semibold">{{ simbolo }}{{ total_ventas }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                <form method="post" class="mt-3 text-start">
+                    {% csrf_token %}
+                    {% if form_cierre.errors %}<div class="alert alert-danger">{{ form_cierre.errors }}</div>{% endif %}
+                    {% include 'cashregister/_denominations_imagenes.html' with prefijo='cierre' total_id='id_efectivo_contado' titulo_total='EFECTIVO CONTADO' esperado=resumen_caja.saldo_actual es_cierre=True form_arqueo=form_cierre %}
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                    <a href="{% url 'cashregister:session_detail' sesion.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-warning"><i class="bi bi-lock-fill"></i> Sí, cerrar caja</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endwith %}
+{% endblock %}

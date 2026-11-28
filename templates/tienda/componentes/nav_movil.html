@@ -1,0 +1,16 @@
+<nav class="tv-navmovil" aria-label="Navegación móvil">
+    <a href="{% url 'tienda_publica:catalogo' slug %}"><i class="bi bi-house" aria-hidden="true"></i><span>Inicio</span></a>
+    <button type="button" data-bs-toggle="offcanvas" data-bs-target="#tv-offcanvas" aria-controls="tv-offcanvas"><i class="bi bi-grid" aria-hidden="true"></i><span>Categorías</span></button>
+    <a href="#buscar-tienda"><i class="bi bi-search" aria-hidden="true"></i><span>Buscar</span></a>
+    {% if whatsapp_numero %}<a href="https://wa.me/{{ whatsapp_numero }}" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>{% endif %}
+    <a href="{% url 'tienda_publica:carrito' slug %}" class="tv-navmovil__carrito"><i class="bi bi-cart3" aria-hidden="true"></i><span>Carrito</span>{% if carrito_unidades %}<b>{{ carrito_unidades }}</b>{% endif %}</a>
+</nav>
+<div class="offcanvas offcanvas-start" tabindex="-1" id="tv-offcanvas" aria-labelledby="tv-offcanvas-t">
+    <div class="offcanvas-header">
+        <h2 class="offcanvas-title h5" id="tv-offcanvas-t">Categorías</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body">
+        {% include 'tienda/componentes/menu_categorias.html' with menu_id='movil' %}
+    </div>
+</div>

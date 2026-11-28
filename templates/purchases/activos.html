@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Activos fijos adquiridos - GLT Cloud{% endblock %}
+{% block page_title %}Activos fijos adquiridos{% endblock %}
+{% block content %}
+<section class="card"><div class="card-body">
+    <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+        <input class="form-control w-auto" name="q" value="{{ request.GET.q }}" placeholder="Nombre o código" aria-label="Buscar activo">
+        <button class="btn btn-primary">Buscar</button>
+        <a href="{% url 'purchases:gestion' %}" class="btn btn-outline-secondary">Panel de compras</a>
+        {% if 'contabilidad' in modulos_activos_codigos %}
+        <a href="{% url 'activos:listado' %}" class="btn btn-outline-secondary">Inventario y depreciación de activos</a>
+        {% endif %}
+    </form>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Adquisición</th><th>Activo</th><th>Cantidad</th><th class="text-end">Importe de adquisición</th><th>Proveedor</th><th>Compra</th><th>Estado</th></tr></thead>
+        <tbody>{% for activo in activos %}
+        <tr><td>{{ activo.fecha_adquisicion|date:'d/m/Y' }}</td><td>{{ activo.item.producto.nombre }}</td>
+            <td>{{ activo.cantidad }}</td><td class="text-end text-nowrap">$ {{ activo.costo_adquisicion|floatformat:'2g' }}</td>
+            <td>{{ activo.item.compra.proveedor }}</td><td><a href="{% url 'purchases:purchase_detail' activo.item.compra_id %}">{{ activo.item.compra.numero }}</a></td>
+            <td>{% if activo.item.compra.estado == 'anulada' %}Anulado{% else %}Registrado{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Sin activos adquiridos.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if activos.paginator.num_pages > 1 %}
+    <nav class="d-flex justify-content-between align-items-center" aria-label="Páginas de activos">
+        <div>{% if activos.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{% query_replace page=activos.previous_page_number %}">Anterior</a>{% endif %}</div>
+        <small>Página {{ activos.number }} de {{ activos.paginator.num_pages }}</small>
+        <div>{% if activos.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?{% query_replace page=activos.next_page_number %}">Siguiente</a>{% endif %}</div>
+    </nav>
+    {% endif %}
+</div></section>
+{% endblock %}

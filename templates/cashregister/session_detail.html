@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ sesion.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Sesión de caja {{ sesion.numero }}{% endblock %}
+
+{% block content %}
+{% if movimientos_tesoreria %}
+<div class="card mb-3"><div class="card-body">
+<h2 class="h5">Movimientos en tesorería</h2>
+<div class="table-responsive"><table class="table mb-0">
+<thead><tr><th>Fecha</th><th>Método</th><th>Concepto</th><th>Tipo</th><th>Valor</th></tr></thead>
+<tbody>{% for movimiento in movimientos_tesoreria %}
+<tr><td>{{ movimiento.fecha|date:"d/m/Y" }}</td><td>{{ movimiento.metodo }}</td><td>{{ movimiento.concepto }}</td><td>{{ movimiento.get_tipo_display }}</td><td>{{ movimiento.valor }}</td></tr>
+{% endfor %}</tbody></table></div>
+</div></div>
+{% endif %}
+{% with simbolo=company_config.simbolo_moneda|default:"$" %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-cash-coin"></i> {{ sesion.numero }}{% if sesion.caja %} · {{ sesion.caja }}{% endif %}</span>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{% url 'cashregister:parcial' sesion.pk %}" class="btn btn-outline-secondary btn-sm">Arqueos parciales</a>
+                    {% if sesion.estado == 'abierta' %}
+                    <span class="badge bg-success">Abierta</span>
+                    {% if puede_cerrar_caja %}
+                    <a href="{% url 'cashregister:session_close' sesion.pk %}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-lock-fill"></i> Cerrar Caja
+                    </a>
+                    {% endif %}
+                    {% else %}
+                    <span class="badge bg-secondary">Cerrada</span>
+                    {% if sesion.arqueo_pendiente and puede_cerrar_caja %}
+                    <a href="{% url 'cashregister:session_close' sesion.pk %}" class="btn btn-warning btn-sm">Registrar conteo pendiente</a>
+                    {% endif %}
+                    <a href="{% url 'cashregister:session_close_pdf' sesion.pk %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-file-earmark-pdf"></i> PDF
+                    </a>
+                    <a href="{% url 'cashregister:session_close_ticket' sesion.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-receipt"></i> Ticket
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5 text-muted">Fecha de operación</dt><dd class="col-sm-7">{{ sesion.business_date|date:"d/m/Y" }}</dd>
+                    {% if sesion.motivo_cierre %}<dt class="col-sm-5 text-muted">Motivo del cierre</dt><dd class="col-sm-7">{{ sesion.motivo_cierre }}</dd>{% endif %}
+                    {% if sesion.cierre_automatico_detectado_en %}<dt class="col-sm-5 text-muted">Cierre automático detectado</dt><dd class="col-sm-7">{{ sesion.cierre_automatico_detectado_en|date:"d/m/Y H:i" }}</dd>{% endif %}
+                    {% if sesion.efectivo_esperado != None %}<dt class="col-sm-5 text-muted">Efectivo esperado</dt><dd class="col-sm-7">{{ simbolo }}{{ sesion.efectivo_esperado }}</dd>{% endif %}
+                    {% if sesion.efectivo_contado != None %}
+                    <dt class="col-sm-5 text-muted">Efectivo contado</dt><dd class="col-sm-7">{{ simbolo }}{{ sesion.efectivo_contado }}</dd>
+                    <dt class="col-sm-5 text-muted">Diferencia</dt><dd class="col-sm-7 {% if sesion.diferencia < 0 %}text-danger{% else %}text-success{% endif %}">{{ simbolo }}{{ sesion.diferencia }}</dd>
+                    {% elif sesion.cierre_automatico %}<dt class="col-sm-5 text-muted">Arqueo físico</dt><dd class="col-sm-7"><span class="badge bg-warning text-dark">Pendiente de verificación</span> Cierre automático sin conteo físico; el efectivo esperado es el calculado por el sistema.</dd>{% endif %}
+                    {% if sesion.apertura_denominaciones %}
+                    <dt class="col-sm-5 text-muted">Denominaciones de apertura</dt><dd class="col-sm-7">{% for valor, cantidad in sesion.apertura_denominaciones.items %}<span class="badge bg-body-secondary text-body me-1 mb-1">${{ valor }} × {{ cantidad }}</span>{% endfor %}</dd>{% endif %}
+                    {% if sesion.cierre_denominaciones %}
+                    <dt class="col-sm-5 text-muted">Denominaciones de cierre</dt><dd class="col-sm-7">{% for valor, cantidad in sesion.cierre_denominaciones.items %}<span class="badge bg-body-secondary text-body me-1 mb-1">${{ valor }} × {{ cantidad }}</span>{% endfor %}</dd>{% endif %}
+
+                    <dt class="col-sm-5 fw-normal text-muted">Estado</dt>
+                    <dd class="col-sm-7">{{ sesion.get_estado_display }}</dd>
+
+                    <dt class="col-sm-5 fw-normal text-muted">Fecha y hora de apertura</dt>
+                    <dd class="col-sm-7">{{ sesion.fecha_apertura|date:"d/m/Y H:i" }}</dd>
+
+                    <dt class="col-sm-5 fw-normal text-muted">Saldo inicial</dt>
+                    <dd class="col-sm-7">{{ simbolo }}{{ sesion.saldo_inicial }}</dd>
+
+                    <dt class="col-sm-5 fw-normal text-muted">Usuario responsable</dt>
+                    <dd class="col-sm-7">{{ sesion.usuario.get_full_name|default:sesion.usuario.username }}</dd>
+
+                    {% if sesion.fecha_cierre %}
+                    <dt class="col-sm-5 fw-normal text-muted">Fecha y hora de cierre</dt>
+                    <dd class="col-sm-7">{{ sesion.fecha_cierre|date:"d/m/Y H:i" }}</dd>
+
+                    <dt class="col-sm-5 fw-normal text-muted">Saldo final</dt>
+                    <dd class="col-sm-7 fw-semibold">{{ simbolo }}{{ sesion.saldo_final }}</dd>
+                    {% endif %}
+
+                    {% if sesion.observaciones %}
+                    <dt class="col-sm-5 fw-normal text-muted">Observaciones</dt>
+                    <dd class="col-sm-7" style="white-space: pre-line;">{{ sesion.observaciones }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <!-- ============ RESUMEN DE CAJA ============ -->
+        <div class="row row-cols-2 row-cols-md-4 g-3 mt-1" id="resumenCajaCards">
+            <div class="col">
+                <div class="card h-100 text-center">
+                    <div class="card-body py-3">
+                        <div class="text-muted small">Saldo inicial</div>
+                        <div class="fw-semibold fs-5" id="resumenSaldoInicial">{{ simbolo }}{{ resumen_caja.saldo_inicial }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 text-center border-success-subtle">
+                    <div class="card-body py-3">
+                        <div class="text-muted small">Total ingresos</div>
+                        <div class="fw-semibold fs-5 text-success" id="resumenTotalIngresos">{{ simbolo }}{{ resumen_caja.total_ingresos }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 text-center border-danger-subtle">
+                    <div class="card-body py-3">
+                        <div class="text-muted small">Total egresos</div>
+                        <div class="fw-semibold fs-5 text-danger" id="resumenTotalEgresos">{{ simbolo }}{{ resumen_caja.total_egresos }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100 text-center border-primary-subtle">
+                    <div class="card-body py-3">
+                        <div class="text-muted small">Saldo actual</div>
+                        <div class="fw-semibold fs-5 text-primary" id="resumenSaldoActual">{{ simbolo }}{{ resumen_caja.saldo_actual }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if datos_cierre %}
+        <!-- ============ REPORTE DE CIERRE ============ -->
+        <div class="card mt-3">
+            <div class="card-header bg-white">
+                <span class="fw-semibold"><i class="bi bi-clipboard-data"></i> Reporte de cierre</span>
+            </div>
+            <div class="card-body">
+                <h6 class="text-muted small text-uppercase">Ventas por método de pago</h6>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            {% for fila in datos_cierre.ventas_por_metodo %}
+                            <tr>
+                                <td>{{ fila.metodo_pago_display }}</td>
+                                <td class="text-muted">{{ fila.cantidad }} venta{{ fila.cantidad|pluralize }}</td>
+                                <td class="text-end fw-semibold">{{ simbolo }}{{ fila.total }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td class="text-muted">No se registraron ventas en esta sesión.</td></tr>
+                            {% endfor %}
+                            {% if datos_cierre.ventas_por_metodo %}
+                            <tr class="border-top">
+                                <td colspan="2" class="fw-semibold">Total ventas</td>
+                                <td class="text-end fw-semibold">{{ simbolo }}{{ datos_cierre.total_ventas }}</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-muted small text-uppercase">Gastos</h6>
+                        <ul class="list-unstyled small mb-0">
+                            {% for gasto in datos_cierre.gastos %}
+                            <li class="d-flex justify-content-between border-bottom py-1">
+                                <span>{{ gasto.concepto }}</span>
+                                <span class="text-danger">{{ simbolo }}{{ gasto.valor }}</span>
+                            </li>
+                            {% empty %}
+                            <li class="text-muted">Sin gastos registrados.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted small text-uppercase">Otros ingresos</h6>
+                        <ul class="list-unstyled small mb-0">
+                            {% for ingreso in datos_cierre.otros_ingresos %}
+                            <li class="d-flex justify-content-between border-bottom py-1">
+                                <span>{{ ingreso.concepto }}</span>
+                                <span class="text-success">{{ simbolo }}{{ ingreso.valor }}</span>
+                            </li>
+                            {% empty %}
+                            <li class="text-muted">Sin otros ingresos registrados.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ============ MOVIMIENTOS DE CAJA ============ -->
+        <div class="card mt-3" id="movimientosCajaCard"
+             data-sesion-pk="{{ sesion.pk }}"
+             data-simbolo="{{ simbolo }}"
+             data-list-url="{% url 'cashregister:movement_list' sesion.pk %}"
+             data-create-url="{% url 'cashregister:movement_create' sesion.pk %}">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-list-ul"></i> Movimientos de Caja</span>
+                {% if puede_registrar_movimientos %}
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoMovimiento">
+                    <i class="bi bi-plus-lg"></i> Nuevo Movimiento
+                </button>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                <div id="alertaMovimientos" class="alert alert-success d-none rounded-0 mb-0" role="alert"></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Tipo</th>
+                                <th>Concepto</th>
+                                <th class="text-end">Valor</th>
+                                <th>Usuario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movimientosBody">
+                            {% for m in movimientos %}
+                            <tr>
+                                <td>{{ m.fecha_hora|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    {% if m.tipo in m.TIPOS_QUE_SUMAN %}
+                                    <span class="badge bg-success-subtle text-success-emphasis">{{ m.get_tipo_display }}</span>
+                                    {% else %}
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">{{ m.get_tipo_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ m.concepto }}</td>
+                                <td class="text-end">{{ simbolo }}{{ m.valor }}</td>
+                                <td>{{ m.usuario.get_full_name|default:m.usuario.username }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="text-muted text-center small py-3 mb-0 {% if movimientos %}d-none{% endif %}" id="movimientosVacio">
+                        Aún no hay movimientos registrados en esta sesión.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <a href="{% url 'dashboard:index' %}" class="btn btn-light mt-3">
+            <i class="bi bi-arrow-left"></i> Volver al inicio
+        </a>
+    </div>
+</div>
+
+{% if puede_registrar_movimientos %}
+<!-- Modal: Nuevo Movimiento de Caja -->
+<div class="modal fade" id="modalNuevoMovimiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-cash-coin"></i> Nuevo Movimiento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="formNuevoMovimiento">
+                <div class="modal-body">
+                    <div id="alertaNuevoMovimiento" class="alert alert-danger d-none" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="id_tipo_movimiento">Tipo de movimiento <span class="text-danger">*</span></label>
+                        {{ form_movimiento.tipo }}
+                        <div class="invalid-feedback" id="errorTipoMovimiento"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="id_concepto_movimiento">Concepto <span class="text-danger">*</span></label>
+                        {{ form_movimiento.concepto }}
+                        <div class="invalid-feedback" id="errorConceptoMovimiento"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="id_valor_movimiento">Valor <span class="text-danger">*</span></label>
+                        {{ form_movimiento.valor }}
+                        <div class="invalid-feedback" id="errorValorMovimiento"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="id_descripcion_movimiento">Descripción</label>
+                        {{ form_movimiento.descripcion }}
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold" for="id_observaciones_movimiento">Observaciones</label>
+                        {{ form_movimiento.observaciones }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarMovimiento">
+                        <i class="bi bi-check-lg"></i> Guardar movimiento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endwith %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/cash_movements.js' %}"></script>
+{% endblock %}

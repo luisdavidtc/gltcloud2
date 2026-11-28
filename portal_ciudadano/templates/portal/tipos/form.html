@@ -1,0 +1,22 @@
+<div class="card"><div class="card-body">
+    <div class="alert alert-warning small"><i class="bi bi-cone-striped"></i> {{ p.aviso }}</div>
+    {# Sin action y sin atributos name: aunque se envíe, no viaja ningún dato (ni contraseñas). #}
+    <form data-demo="Funcionalidad en desarrollo: no se guardó ni se envió ningún dato." novalidate autocomplete="off" onsubmit="return false;">
+        <div class="row g-3">
+            {% for f in p.campos %}
+            <div class="{{ f.ancho }}">
+                <label class="form-label" for="pf{{ forloop.counter0 }}">{{ f.etiqueta }}{% if f.requerido %} <span class="text-danger">*</span>{% endif %}</label>
+                {% if f.tipo == 'select' %}
+                <select id="pf{{ forloop.counter0 }}" class="form-select">{% for o in f.opciones %}<option>{{ o }}</option>{% endfor %}</select>
+                {% elif f.tipo == 'password' %}
+                <input id="pf{{ forloop.counter0 }}" type="password" class="form-control" autocomplete="new-password">
+                {% else %}
+                <input id="pf{{ forloop.counter0 }}" type="{{ f.tipo }}" class="form-control" value="{{ f.valor }}">
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary mt-4">{{ p.boton }}</button>
+    </form>
+    {% if enlaces %}<div class="mt-3 d-flex flex-column gap-1 small">{% for et, url in enlaces %}<a href="{{ url }}">{{ et }}</a>{% endfor %}</div>{% endif %}
+</div></div>

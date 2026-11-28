@@ -1,0 +1,36 @@
+{% load l10n %}
+<form method="post" action="{% url 'cashregister:arqueo_pos' sesion.pk %}">
+    {% csrf_token %}
+    {% if form.errors %}
+    <div class="alert alert-danger" role="alert">
+        {{ form.non_field_errors }}
+        {% for campo in form %}{% if campo.errors %}<div>{{ campo.label }} {{ campo.errors }}</div>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    <h3 class="h6">Efectivo por denominación</h3>
+    {% include 'cashregister/_denominations.html' with form_arqueo=form prefijo='pos_arqueo' total_id='pos_arqueo_total' es_cierre=True esperado=esperado|unlocalize %}
+    {% if filas %}
+    <h3 class="h6 mt-4">Transferencias recibidas</h3>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th scope="col">Medio de pago</th><th scope="col" class="text-end">Ventas registradas</th><th scope="col">Total recibido</th></tr></thead>
+            <tbody>
+                {% for metodo, campo, total in filas %}
+                <tr>
+                    <th scope="row"><label for="{{ campo.id_for_label }}">{{ metodo.nombre }}</label></th>
+                    <td class="text-end text-nowrap">${{ total|floatformat:2 }}</td>
+                    <td style="min-width: 8rem">{{ campo }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'cashregister:session_detail' sesion.pk %}">Ver sesión</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'cashregister:session_close' sesion.pk %}">Cerrar caja</a>
+        </div>
+        <button class="btn btn-primary" type="submit">Guardar arqueo</button>
+    </div>
+</form>

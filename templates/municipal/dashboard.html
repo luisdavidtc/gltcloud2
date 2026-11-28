@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard municipal - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ modulo.titulo }}{% endblock %}
+
+{% block content %}
+{% include 'municipal/_aviso_demo.html' %}
+{% include 'municipal/_cabecera.html' %}
+{% include 'municipal/_kpis.html' %}
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100 mun-card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-cash-coin text-primary"></i> Resumen de recaudación <span class="badge text-bg-warning ms-1">Demo</span></div>
+            <div class="card-body">
+                {% for nombre, valor in recaudacion %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small"><span>{{ nombre }}</span><span class="text-muted">{{ valor }} % de la meta</span></div>
+                    <div class="progress" role="progressbar" aria-label="{{ nombre }}" aria-valuenow="{{ valor }}" aria-valuemin="0" aria-valuemax="100" style="height: 8px;">
+                        <div class="progress-bar" style="width: {{ valor }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100 mun-card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-pie-chart text-primary"></i> Estado presupuestario <span class="badge text-bg-warning ms-1">Demo</span></div>
+            <div class="card-body">
+                {% for nombre, valor in presupuesto %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small"><span>{{ nombre }}</span><span class="text-muted">{{ valor }} % ejecutado</span></div>
+                    <div class="progress" role="progressbar" aria-label="{{ nombre }}" aria-valuenow="{{ valor }}" aria-valuemin="0" aria-valuemax="100" style="height: 8px;">
+                        <div class="progress-bar bg-info" style="width: {{ valor }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100 mun-card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history text-primary"></i> Actividad reciente <span class="badge text-bg-warning ms-1">Demo</span></div>
+            <ul class="list-group list-group-flush">
+                {% for cuando, que, donde in actividad %}
+                <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                    <span>{{ que }}<br><small class="text-muted">{{ donde }}</small></span>
+                    <small class="text-muted text-nowrap">{{ cuando }}</small>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100 mun-card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-bell text-primary"></i> Alertas y tareas pendientes <span class="badge text-bg-warning ms-1">Demo</span></div>
+            <ul class="list-group list-group-flush">
+                {% for texto, prioridad, color in alertas %}
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span>{{ texto }}</span>
+                    <span class="badge text-bg-{{ color }}">{{ prioridad }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<h6 class="fw-bold mt-4 mb-2">Módulos de Gestión Municipal</h6>
+<div class="row g-3">
+    {% for m in modulos_acceso %}
+    <div class="col-6 col-md-4 col-xl-3">
+        <a class="card mun-card-link h-100 text-decoration-none" href="{% url 'municipal:modulo' m.slug %}">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="mun-icono"><i class="bi {{ m.icono }}"></i></div>
+                <span class="fw-semibold text-body small">{{ m.titulo }}</span>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:purchase_list' %}">Compras</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ compra.numero }}</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo">
+        <i class="bi bi-receipt"></i>
+        <span>{{ compra.numero }}</span>
+        <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">{{ compra.get_estado_display }}</span>
+    </div>
+    <div class="erp-pos-shortcuts">
+        <a href="{% url 'purchases:purchase_list' %}" class="erp-pos-shortcut">
+            <i class="bi bi-clock-history"></i> Historial
+        </a>
+        {% if compra.estado == 'confirmada' %}
+        <a href="{% url 'purchases:purchase_pdf' compra.pk %}" target="_blank" rel="noopener"
+           class="erp-pos-shortcut" data-compra-comprobante>
+            <i class="bi bi-file-earmark-pdf"></i> Comprobante PDF
+        </a>
+        {% endif %}
+        {% if compra.estado == 'borrador' %}
+        <a href="{% url 'purchases:purchase_edit' compra.pk %}" class="erp-pos-shortcut erp-pos-shortcut-primary">
+            <i class="bi bi-pencil"></i> Editar / Confirmar
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="d-flex justify-content-end mb-3">
+    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded bg-body shadow-sm erp-total-a-pagar">
+        <i class="bi bi-cash-stack text-white rounded px-2 py-1" style="background:#007e70" aria-hidden="true"></i>
+        <span class="visually-hidden">Total de la compra</span>
+        <strong class="fs-3">$ {{ compra.total|floatformat:"-2g" }}</strong>
+    </div>
+</div>
+<script src="{% static 'js/purchase_receipt.js' %}?v=1" defer></script>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="text-muted small">
+        <i class="bi bi-truck"></i> {{ compra.proveedor }}
+        &middot; <i class="bi bi-calendar3"></i> {{ compra.fecha|date:'d/m/Y H:i' }}
+        &middot; <i class="bi bi-credit-card"></i> {{ compra.get_forma_pago_display }}
+        {% if compra.forma_pago == 'credito' %}&middot; Pago: {{ compra.get_estado_pago_display }}{% endif %}
+    </div>
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Cant.</th>
+                    <th>Costo unit.{% if compra.costos_incluyen_iva %} con IVA{% endif %}</th>
+                    <th>Descuento</th>
+                    <th class="text-end">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in compra.items.all %}
+                <tr>
+                    <td>{{ item.producto.nombre }} <small class="text-muted">({{ item.producto.codigo }})</small>
+                        {% if item.activo_fijo.activo %}<a class="d-block small" href="{% url 'activos:detalle' item.activo_fijo.activo.pk %}">Ver ficha del activo</a>
+                        {% elif item.es_activo_fijo %}<span class="d-block small">Activo fijo</span>
+                        {% elif item.es_gasto %}<span class="d-block small">Gasto</span>{% endif %}
+                    </td>
+                    <td>{{ item.cantidad|floatformat:"-3" }} {{ item.producto.unidad_medida }}</td>
+                    <td>$ {{ item.costo_unitario|floatformat:0 }}</td>
+                    <td>$ {{ item.descuento|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ item.subtotal|floatformat:0 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if traslados or repartos %}
+<div class="erp-card p-3 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-diagram-3"></i> Reparto a sucursales</div>
+    {% if traslados %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Producto</th><th>Sucursal</th><th class="text-end">Cant.</th><th>Estado</th></tr></thead>
+            <tbody>
+            {% for t in traslados %}
+                <tr>
+                    <td>{{ t.producto.nombre }}</td>
+                    <td>{{ t.empresa_destino }}</td>
+                    <td class="text-end">{{ t.cantidad|floatformat:"-3" }}</td>
+                    <td>
+                        {% if t.estado == 'pendiente' %}<span class="badge text-bg-warning">Pendiente de confirmar</span>
+                        {% elif t.estado == 'completada' %}<span class="badge text-bg-success">Recibido</span>
+                        {% else %}<span class="badge text-bg-secondary">Cancelado</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="small text-muted mb-2">Reparto planeado (se enviará como traslado pendiente al confirmar la compra):</p>
+    <ul class="small mb-0">
+        {% for r in repartos %}<li>{{ r.cantidad|floatformat:"-3" }} × {{ r.producto.nombre }} → {{ r.empresa_destino }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="erp-card p-3 erp-animate-in">
+            <div class="erp-pos-section-label"><i class="bi bi-calculator-fill"></i> Totales</div>
+            <dl class="row mb-0 small">
+                <dt class="col-7 text-muted fw-normal">Subtotal{% if compra.costos_incluyen_iva %} con IVA{% endif %}</dt>
+                <dd class="col-5 text-end">$ {{ compra.subtotal|floatformat:0 }}</dd>
+                <dt class="col-7 text-muted fw-normal">Descuento</dt>
+                <dd class="col-5 text-end">- $ {{ compra.descuento_valor|floatformat:0 }}</dd>
+                {% if compra.costos_incluyen_iva %}
+                <dt class="col-7 text-muted fw-normal">Base gravable</dt>
+                <dd class="col-5 text-end">$ {{ compra.base_gravable|floatformat:2 }}</dd>
+                {% endif %}
+                <dt class="col-7 text-muted fw-normal">IVA{% if compra.costos_incluyen_iva %} incluido{% endif %}</dt>
+                <dd class="col-5 text-end">$ {{ compra.iva_valor|floatformat:2 }}</dd>
+                {% if compra.otros_impuestos %}
+                <dt class="col-7 text-muted fw-normal">Otros impuestos</dt>
+                <dd class="col-5 text-end">$ {{ compra.otros_impuestos|floatformat:2 }}</dd>
+                {% endif %}
+                <dt class="col-7 fw-bold border-top pt-2">Total</dt>
+                <dd class="col-5 text-end fw-bold border-top pt-2">$ {{ compra.total|floatformat:2 }}</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-md-6">
+        {% if compra.forma_pago == 'credito' and compra.cuenta_por_pagar %}
+        <div class="erp-card p-3 erp-animate-in">
+            <div class="erp-pos-section-label"><i class="bi bi-wallet2"></i> Cuenta por pagar</div>
+            <dl class="row mb-0 small">
+                <dt class="col-7 text-muted fw-normal">Vence</dt>
+                <dd class="col-5 text-end">{{ compra.cuenta_por_pagar.fecha_vencimiento|date:'d/m/Y' }}</dd>
+                <dt class="col-7 text-muted fw-normal">Saldo pendiente</dt>
+                <dd class="col-5 text-end">$ {{ compra.cuenta_por_pagar.saldo_pendiente|floatformat:0 }}</dd>
+                <dt class="col-7 text-muted fw-normal">Estado</dt>
+                <dd class="col-5 text-end">{{ compra.cuenta_por_pagar.get_estado_display }}</dd>
+            </dl>
+            {% if form_abono %}
+            <form method="post" action="{% url 'purchases:abono' compra.pk %}" class="row g-2 mt-2">
+                {% csrf_token %}{{ form_abono.referencia }}
+                {% for campo in form_abono.visible_fields %}
+                <div class="col-md-6"><label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}</div>
+                {% endfor %}
+                <div class="col-12"><button class="btn btn-primary btn-sm">Registrar abono</button></div>
+            </form>
+            {% endif %}
+        </div>
+        {% elif compra.sesion_caja %}
+        <div class="erp-card p-3 erp-animate-in">
+            <div class="erp-pos-section-label"><i class="bi bi-cash-coin"></i> Caja</div>
+            <p class="small text-muted mb-0">Pagada de contado, descontada de la caja {{ compra.sesion_caja }}.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if compra.fecha_documento or compra.adjuntos.all %}
+<div class="erp-card p-3 mt-3">
+    <h2 class="h6 fw-bold">Documento de compra</h2>
+    <p class="small mb-2">{{ compra.get_tipo_documento_display }} · {{ compra.fecha_documento|date:'d/m/Y' }}</p>
+    {% for adjunto in compra.adjuntos.all %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'purchases:adjunto' adjunto.pk %}">
+        <i class="bi bi-paperclip" aria-hidden="true"></i> Descargar {{ adjunto.get_tipo_display }}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if puede_anular_confirmada %}
+<details class="erp-card p-3 mt-3">
+    <summary class="fw-semibold text-danger">Anular compra confirmada</summary>
+    <form method="post" action="{% url 'purchases:anular_confirmada' compra.pk %}" class="mt-2">
+        {% csrf_token %}
+        <label class="form-label" for="motivoAnulacionCompra">Motivo</label>
+        <input class="form-control mb-2" id="motivoAnulacionCompra" name="motivo" required minlength="5" maxlength="255">
+        <button class="btn btn-outline-danger btn-sm">Confirmar anulación</button>
+    </form>
+</details>
+{% elif compra.motivo_anulacion %}
+<div class="alert alert-secondary mt-3 mb-0">
+    Compra anulada por {{ compra.anulado_por }} el {{ compra.fecha_anulacion|date:'d/m/Y H:i' }}. {{ compra.motivo_anulacion }}
+</div>
+{% endif %}
+
+{% if abonos %}
+<div class="erp-card p-3 mt-3">
+    <h2 class="h6 fw-bold">Historial de pagos</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Método</th><th>Movimiento</th><th class="text-end">Importe</th><th>Registrado por</th><th>Observación</th><th></th></tr></thead>
+    <tbody>{% for abono in abonos %}<tr>
+        <td>{{ abono.fecha|date:'d/m/Y H:i' }}</td><td>{{ abono.metodo.nombre }}</td>
+        <td>{% if abono.reversa_de_id %}Reversa{% elif abono.reversa %}Abono anulado{% else %}Abono{% endif %}</td>
+        <td class="text-end text-nowrap">$ {{ abono.valor|floatformat:'2g' }}</td><td>{{ abono.usuario }}</td><td>{{ abono.nota }}</td>
+        <td>{% if puede_reversar_abono and not abono.reversa_de_id and not abono.reversa %}
+            <details><summary class="small">Anular abono</summary>
+                <form method="post" action="{% url 'purchases:abono_anular' compra.pk abono.pk %}" class="mt-2">
+                    {% csrf_token %}
+                    <input name="motivo" class="form-control form-control-sm mb-2" placeholder="Motivo" aria-label="Motivo de la anulación" required minlength="5" maxlength="200">
+                    <button class="btn btn-outline-danger btn-sm">Confirmar anulación</button>
+                </form>
+            </details>
+        {% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+
+{% if compra.observaciones %}
+<div class="erp-card p-3 p-md-4 mt-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+    <p class="mb-0 small">{{ compra.observaciones }}</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}

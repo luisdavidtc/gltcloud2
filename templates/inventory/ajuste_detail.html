@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:ajuste_list' %}">Ajustes de inventario</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ ajuste.codigo }}</li>
+    </ol>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-sliders2 me-1"></i> Ajuste {{ ajuste.codigo }}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'inventory:movimiento_list' %}?producto={{ ajuste.producto_id }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-text"></i> Historial del producto</a>
+        <a href="{% url 'inventory:ajuste_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+    </div>
+</div>
+<div class="erp-card p-3 p-md-4 erp-animate-in" style="max-width: 760px;">
+    <dl class="row mb-0">
+        <dt class="col-sm-4">Producto</dt><dd class="col-sm-8">{{ ajuste.producto.nombre }} <span class="text-muted small">({{ ajuste.producto.codigo }})</span></dd>
+        <dt class="col-sm-4">Bodega</dt><dd class="col-sm-8">{{ ajuste.bodega.nombre|default:"—" }}</dd>
+        <dt class="col-sm-4">Tipo</dt><dd class="col-sm-8">{{ ajuste.get_tipo_display }}</dd>
+        <dt class="col-sm-4">Motivo</dt><dd class="col-sm-8">{{ ajuste.get_motivo_display }}</dd>
+        <dt class="col-sm-4">{% if ajuste.tipo == 'correccion' %}Stock real indicado{% else %}Cantidad{% endif %}</dt><dd class="col-sm-8">{{ ajuste.cantidad }}</dd>
+        <dt class="col-sm-4">Stock en la bodega</dt><dd class="col-sm-8">{{ ajuste.stock_anterior }} → <strong>{{ ajuste.stock_posterior }}</strong>
+            <span class="{% if ajuste.diferencia > 0 %}text-success{% else %}text-danger{% endif %}">({{ ajuste.diferencia|stringformat:"+d" }})</span></dd>
+        <dt class="col-sm-4">Costo unitario</dt><dd class="col-sm-8">$ {{ ajuste.costo_unitario }}</dd>
+        <dt class="col-sm-4">Observaciones</dt><dd class="col-sm-8">{{ ajuste.observaciones|default:"—"|linebreaksbr }}</dd>
+        <dt class="col-sm-4">Responsable</dt><dd class="col-sm-8">{{ ajuste.usuario.get_full_name|default:ajuste.usuario.username }}</dd>
+        <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8">{{ ajuste.fecha|date:"d/m/Y H:i:s" }}</dd>
+    </dl>
+    <p class="small text-muted mt-3 mb-0"><i class="bi bi-lock"></i> Los ajustes no se editan ni se eliminan: si hubo un error, registra un nuevo ajuste que lo corrija.</p>
+</div>
+{% endblock %}

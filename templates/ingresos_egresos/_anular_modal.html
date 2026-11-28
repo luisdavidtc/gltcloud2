@@ -1,0 +1,13 @@
+{# Modal de anulación auditable. Variables: url (destino POST), id_modal, etiqueta #}
+<div class="modal fade" id="{{ id_modal }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><form method="post" action="{{ url }}" class="modal-content" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+    {% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">{{ etiqueta }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <p class="small text-muted mb-2">El registro no se elimina: queda como <strong>anulado</strong> con tu usuario, la fecha y el motivo, y se generan los movimientos que compensan el original.</p>
+      <label class="form-label small fw-semibold">Motivo de la anulación</label>
+      <textarea name="motivo" class="form-control" rows="3" minlength="5" maxlength="255" required></textarea>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-danger">Anular</button></div>
+  </form></div>
+</div>

@@ -1,0 +1,29 @@
+<div data-refrescar data-modo="reemplazar" data-url="{% url 'tienda:domicilios_alertas' %}" data-intervalo="20"
+     data-firma="{{ alertas.firma }}" data-total="{{ alertas.total }}" data-titulo="Domicilios: requiere atención"
+     data-mensaje="Hay envíos que requieren atención.">
+    <section class="erp-card p-3 mb-3{% if alertas.total %} border-warning{% endif %}" aria-labelledby="tituloAlertas">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0" id="tituloAlertas">Requiere atención <span class="badge {% if alertas.total %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ alertas.total }}</span></h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-sonido aria-pressed="false">Activar sonido de avisos</button>
+        </div>
+        {% if not alertas.total %}
+        <p class="small text-muted mb-0">Todo en orden: no hay incidencias ni envíos sin domiciliario. Esta lista se actualiza sola.</p>
+        {% endif %}
+        <ul class="list-unstyled mb-0">
+            {% for s in alertas.incidencias %}
+            <li class="d-flex flex-wrap gap-2 align-items-center py-1">
+                <i class="bi bi-exclamation-triangle-fill text-danger" aria-hidden="true"></i>
+                <span><strong>Incidencia</strong> en {{ s.pedido.numero_display }} · {{ s.domiciliario }}</span>
+                <a class="btn btn-sm btn-outline-danger ms-auto" href="{% url 'tienda:domicilio_asignacion' s.pedido_id %}">Revisar</a>
+            </li>
+            {% endfor %}
+            {% for p in alertas.por_asignar %}
+            <li class="d-flex flex-wrap gap-2 align-items-center py-1">
+                <i class="bi bi-bicycle text-warning" aria-hidden="true"></i>
+                <span><strong>{{ p.numero_display }}</strong> sin domiciliario{% if p.rechazado %} · el domiciliario lo rechazó{% endif %}</span>
+                <a class="btn btn-sm btn-outline-primary ms-auto" href="{% url 'tienda:domicilio_asignacion' p.pk %}">Asignar</a>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,68 @@
+/* ===========================================================
+   GLT Cloud Municipal — estilos de la estructura demostrativa (Fase 1)
+   Reutiliza los tokens del design-system del ERP (--erp-*) y las
+   variables de Bootstrap 5.3 (se adaptan al modo oscuro). No redefine
+   ningún componente existente: todas las clases llevan el prefijo mun-.
+   =========================================================== */
+
+.min-w-0 { min-width: 0; }
+
+/* Aviso "datos de demostración" */
+.mun-aviso-demo {
+    background: var(--bs-warning-bg-subtle, #fff3cd);
+    border: 1px solid var(--bs-warning-border-subtle, #ffe69c);
+    color: var(--bs-warning-text-emphasis, #664d03);
+    border-radius: var(--erp-radius-lg, 0.75rem);
+}
+
+/* Tarjetas */
+.mun-card { border-radius: var(--erp-radius-xl, 1rem); }
+.mun-card-link {
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-xl, 1rem);
+    box-shadow: var(--erp-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+    transition: box-shadow var(--erp-transition-base, 0.25s ease),
+                border-color var(--erp-transition-base, 0.25s ease),
+                transform var(--erp-transition-base, 0.25s ease);
+}
+.mun-card-link:hover,
+.mun-card-link:focus-visible {
+    box-shadow: var(--erp-shadow-card-hover, 0 12px 28px rgba(15, 47, 58, 0.14));
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    transform: translateY(-2px);
+}
+.mun-icono {
+    flex: 0 0 auto;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    font-size: 1.25rem;
+    border-radius: var(--erp-radius-md, 0.65rem);
+    color: var(--erp-brand-accent, #0FB9B1);
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, 0.12));
+}
+
+/* Tabla */
+#munTabla thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.02em; color: var(--erp-text-muted, #64748B); }
+#munTabla td { font-size: 0.875rem; }
+
+/* Logo (placeholder) */
+.mun-logo-placeholder {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem;
+    min-height: 120px;
+    border: 2px dashed var(--erp-border-strong, #D6DEE3);
+    border-radius: var(--erp-radius-lg, 0.75rem);
+    color: var(--erp-text-soft, #8FA0A8);
+}
+.mun-logo-placeholder i { font-size: 2rem; }
+
+/* Menú lateral: segundo nivel (módulo -> submódulos) */
+.erp-sidebar .mun-submenu { margin-left: 1rem; }
+.erp-sidebar .mun-submenu-2 { margin-left: 1.4rem; }
+.erp-sidebar .mun-submenu-2 .nav-link { font-size: 0.72rem; min-height: 28px; padding: 0.25rem 0.6rem; }
+.erp-sidebar .mun-submenu > .nav > .nav-link { font-size: 0.76rem; }
+
+@media (max-width: 575.98px) {
+    #munTabla td, #munTabla th { white-space: nowrap; }
+}

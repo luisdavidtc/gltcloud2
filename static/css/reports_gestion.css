@@ -1,0 +1,46 @@
+.gestion-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: .85rem;
+}
+
+.gestion-kpi {
+    display: grid;
+    gap: .35rem;
+    padding: 1rem;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.gestion-kpi:hover {
+    border-color: var(--bs-primary);
+    color: var(--bs-body-color);
+}
+
+.gestion-kpi strong {
+    font-size: clamp(1.1rem, 2vw, 1.55rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.gestion-kpi small,
+.gestion-resumen dt {
+    color: var(--bs-secondary-color);
+}
+
+.gestion-grafica {
+    position: relative;
+    height: 260px;
+}
+
+.gestion-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.5rem;
+    padding: .75rem 1rem;
+    border-radius: .5rem;
+    background: var(--bs-tertiary-bg);
+}
+
+.gestion-resumen dt { font-size: .8rem; }
+.gestion-resumen dd { margin: 0; font-weight: 700; }
+#detalleReporte { scroll-margin-top: 5rem; }

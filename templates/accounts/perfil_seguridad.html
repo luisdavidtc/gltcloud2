@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Seguridad - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Mi perfil y seguridad{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/twofactor.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-12 col-lg-8">
+        <div class="card erp-card">
+            <div class="card-header bg-white d-flex align-items-center gap-2">
+                <i class="bi bi-shield-lock text-secondary"></i>
+                <span class="fw-semibold">Seguridad — Autenticación en dos pasos</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-items-start gap-3 mb-4">
+                    <div class="erp-2fa-status-icon {% if usuario.two_factor_enabled %}is-on{% else %}is-off{% endif %}">
+                        <i class="bi {% if usuario.two_factor_enabled %}bi-shield-check{% else %}bi-shield-exclamation{% endif %}"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-1">
+                            {% if usuario.two_factor_enabled %}
+                                Autenticación en dos pasos activada
+                            {% else %}
+                                Autenticación en dos pasos desactivada
+                            {% endif %}
+                        </h5>
+                        <p class="text-muted mb-0">
+                            {% if usuario.two_factor_enabled %}
+                                Cada inicio de sesión pedirá un código de tu aplicación autenticadora, además de tu contraseña.
+                                {% if usuario.two_factor_confirmed_at %}Activada el {{ usuario.two_factor_confirmed_at|date:"d/m/Y H:i" }}.{% endif %}
+                            {% else %}
+                                Actívala para proteger tu cuenta con un código temporal generado por Google Authenticator, Microsoft Authenticator, Authy, 2FAS o Aegis.
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {% if usuario.two_factor_enabled %}
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <a href="{% url 'accounts:activar_2fa' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-repeat"></i> Regenerar clave secreta
+                        </a>
+                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#erpModalDesactivar2fa">
+                            <i class="bi bi-shield-x"></i> Desactivar Google Authenticator
+                        </button>
+                    </div>
+
+                    <div class="erp-2fa-info-box">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <i class="bi bi-key text-secondary"></i>
+                            <span class="fw-semibold">Códigos de recuperación</span>
+                        </div>
+                        <p class="text-muted small mb-0">
+                            Te quedan <strong>{{ codigos_disponibles }}</strong> código(s) de recuperación sin usar.
+                            Si se agotan o los perdiste, regenera la clave secreta para obtener 10 códigos nuevos.
+                        </p>
+                    </div>
+                {% else %}
+                    <a href="{% url 'accounts:activar_2fa' %}" class="btn erp-btn-accent">
+                        <i class="bi bi-shield-plus"></i> Activar Google Authenticator
+                    </a>
+                {% endif %}
+
+                <hr class="my-4">
+
+                <div class="d-flex align-items-center gap-2 text-muted">
+                    <i class="bi bi-laptop"></i>
+                    <span class="small">Dispositivos confiables — próximamente</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card erp-card h-100">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-clock-history text-secondary"></i> Últimos eventos
+            </div>
+            <div class="card-body p-0">
+                {% if ultimos_eventos %}
+                <ul class="list-group list-group-flush">
+                    {% for evento in ultimos_eventos %}
+                    <li class="list-group-item small">
+                        <div class="d-flex justify-content-between">
+                            <span>{{ evento.get_evento_display }}</span>
+                            <span class="text-muted">{{ evento.creado_en|date:"d/m H:i" }}</span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted small p-3 mb-0">Todavía no hay eventos registrados.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: confirmar desactivación con contraseña -->
+<div class="modal fade" id="erpModalDesactivar2fa" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="{% url 'accounts:desactivar_2fa' %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-body p-4">
+                <div class="erp-seguridad-icono mb-3" style="background-color: rgba(220,53,69,0.12); color:#dc3545;">
+                    <i class="bi bi-shield-x"></i>
+                </div>
+                <h5 class="fw-bold text-center mb-2">Desactivar autenticación en dos pasos</h5>
+                <p class="text-muted small text-center mb-3">
+                    Tu cuenta quedará protegida únicamente por tu contraseña. Ingresa tu contraseña actual para confirmar.
+                </p>
+                <input type="password" name="password" class="form-control" placeholder="Contraseña actual" required autocomplete="current-password">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Desactivar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

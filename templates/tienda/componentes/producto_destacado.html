@@ -1,0 +1,16 @@
+<section class="tv-bloque tv-feature" aria-label="Productos destacados">
+    <a class="tv-feature__photo" href="{{ pe.url_producto }}" tabindex="-1" aria-hidden="true">
+        {% if pe.producto.imagen %}
+            <img src="{{ pe.producto.imagen.url }}" alt="" loading="lazy">
+        {% else %}
+            <i class="bi bi-image" aria-hidden="true"></i>
+        {% endif %}
+    </a>
+    <div class="tv-feature__info">
+        <span class="tv-feature__badge">Selección de la tienda</span>
+        <h2>{{ pe.producto.nombre }}</h2>
+        {% if pe.producto.descripcion %}<p>{{ pe.producto.descripcion|truncatechars:150 }}</p>{% endif %}
+        <p class="tv-feature__price">${{ pe.precio_venta|floatformat:0 }}</p>
+        <a class="btn btn-tienda" href="{{ pe.url_producto }}">Comprar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+</section>

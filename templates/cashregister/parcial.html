@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block page_title %}Arqueos parciales · {{ sesion.numero }}{% endblock %}
+{% block content %}
+<a class="btn btn-outline-secondary mb-3" href="{% url 'cashregister:session_detail' sesion.pk %}">Ver sesión</a>
+{% if sesion.estado == 'abierta' and puede_registrar %}
+<div class="card mb-3"><div class="card-body">
+<h2 class="h5">Registrar conteo parcial</h2>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Registrar conteo</button></form>
+</div></div>
+{% endif %}
+<div class="card"><div class="card-body">
+<h2 class="h5">Conteos registrados</h2>
+{% for arqueo in arqueos %}
+<details class="mb-2">
+<summary>{{ arqueo.fecha|date:"d/m/Y H:i:s" }} · {{ arqueo.usuario }} · {% if arqueo.diferencia > 0 %}Sobrante{% elif arqueo.diferencia < 0 %}Faltante{% else %}Sin diferencia{% endif %} ({{ arqueo.diferencia }})</summary>
+<p>Inicial {{ arqueo.inicial }} · Ingresos {{ arqueo.ingresos }} · Egresos {{ arqueo.egresos }} · Esperado {{ arqueo.esperado }} · Contado {{ arqueo.contado }}</p>
+<ul>{% for denominacion, cantidad in arqueo.cantidades.items %}<li>${{ denominacion }} × {{ cantidad }}</li>{% endfor %}</ul>
+{% include 'cashregister/_pagos_arqueados.html' %}
+{% if arqueo.observaciones %}<p>{{ arqueo.observaciones }}</p>{% endif %}
+<a href="{% url 'cashregister:parcial_ticket' sesion.pk arqueo.pk %}">Ver ticket de arqueo parcial</a>
+</details>
+{% empty %}<p>Esta sesión todavía no tiene arqueos parciales.</p>{% endfor %}
+</div></div>
+{% endblock %}

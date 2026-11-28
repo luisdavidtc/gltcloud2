@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% load static  privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{# Mismo formulario y mismo JS (purchase_form.js) que "Nueva compra": ids idénticos a propósito. #}
+{% block content %}
+<form method="post" id="compraForm"
+      data-proveedores-url="{% url 'purchases:provider_search' %}"
+      data-productos-url="{% url 'purchases:product_search' %}"
+      data-imagen-generica-url="{% static 'img/producto-generico.png' %}">
+    {% csrf_token %}
+
+    <div class="erp-pos-topbar erp-animate-in">
+        <div class="erp-pos-topbar-titulo">
+            <i class="bi bi-file-earmark-text"></i>
+            <span>{% if orden_existente %}Editar {{ orden_existente.numero }}{% else %}Nueva orden de compra{% endif %}</span>
+            <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">
+                {% if orden_existente %}{{ orden_existente.get_estado_display }}{% else %}Borrador{% endif %}
+            </span>
+        </div>
+        <div class="erp-pos-shortcuts">
+            <a href="{% url 'purchases:orden_list' %}" class="erp-pos-shortcut"><i class="bi bi-clock-history"></i> Órdenes</a>
+            <button type="button" class="erp-pos-shortcut" data-atajo="proveedor"><span class="erp-kbd">F3</span> Proveedor</button>
+            <button type="button" class="erp-pos-shortcut" data-atajo="producto"><span class="erp-kbd">F2</span> Producto</button>
+            <button type="submit" name="accion" value="borrador" class="erp-pos-shortcut"><span class="erp-kbd">F8</span> Guardar</button>
+            {% if not orden_existente or orden_existente.estado == 'borrador' %}
+            <button type="submit" name="accion" value="enviar" class="erp-pos-shortcut erp-pos-shortcut-primary">
+                <span class="erp-kbd erp-kbd-light">F9</span> Guardar y enviar a aprobación
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <script id="datosInicialesCompra" type="application/json">
+        {"items": {{ items_iniciales_json|safe }}, "proveedor": {{ proveedor_inicial_json|safe }}}
+    </script>
+
+    <div class="row g-3 mt-1">
+        <div class="col-lg-8">
+            <div class="erp-card p-3 p-md-4 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos de la orden</div>
+                <div class="position-relative mb-3">
+                    <i class="bi bi-search erp-input-icon"></i>
+                    <input type="text" id="productoBuscar" class="form-control erp-input-search"
+                           placeholder="Buscar producto por nombre o código (F2)...">
+                    <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table erp-cart-table align-middle mb-0" id="itemsTabla">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width: 96px;">Cant.</th>
+                                <th style="width: 100px;">Costo unit.</th>
+                                <th style="width: 90px;">Dto. ($)</th>
+                                <th class="text-end" style="width: 100px;">Subtotal</th>
+                                <th style="width: 34px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsBody">
+                            <tr id="filaVacia"><td colspan="6" class="text-center text-muted py-5">
+                                <i class="bi bi-box-seam d-block mb-2" style="font-size: 1.8rem;"></i>
+                                Agrega productos para armar la orden.
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="erp-card p-3 mb-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-truck"></i> Proveedor</div>
+                <div class="position-relative">
+                    <input type="text" id="proveedorBuscar" class="form-control" placeholder="Buscar por nombre, NIT o teléfono (F3)">
+                    <div id="proveedorResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
+                </div>
+                {{ form.proveedor }}
+                {% for error in form.proveedor.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                <div id="proveedorSeleccionado" class="erp-cliente-chip d-none mt-2 flex-column align-items-start">
+                    <div class="d-flex w-100 align-items-center gap-2">
+                        <i class="bi bi-truck"></i>
+                        <span id="proveedorNombre" class="fw-semibold"></span>
+                        <button type="button" class="btn-close ms-auto" id="proveedorLimpiar" aria-label="Quitar"></button>
+                    </div>
+                    <small id="proveedorDetalle" class="text-muted"></small>
+                </div>
+            </div>
+
+            <div class="erp-card p-3 mb-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-file-earmark-text"></i> Datos de la orden</div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Forma de pago prevista</label>
+                    {{ form.forma_pago }}
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Entrega esperada</label>
+                    {{ form.fecha_esperada }}
+                    {% for error in form.fecha_esperada.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                {% if form.fields.bodega.queryset.count > 1 %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Bodega de destino</label>
+                    {{ form.bodega }}
+                    <div class="form-text">Dónde se recibirá la mercancía. Vacío: bodega principal.</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="erp-card p-3 mb-3 sticky-top erp-animate-in" style="top: 1rem;">
+                <div class="erp-pos-section-label"><i class="bi bi-calculator-fill"></i> Resumen financiero</div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Descuento (%)</label>
+                        {{ form.descuento_porcentaje }}
+                        {% for error in form.descuento_porcentaje.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">IVA (%)</label>
+                        {{ form.iva_porcentaje }}
+                        {% for error in form.iva_porcentaje.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                </div>
+                <hr class="my-2">
+                <dl class="row mb-0 small">
+                    <dt class="col-7 fw-normal text-muted">Subtotal</dt>
+                    <dd class="col-5 text-end" id="resumenSubtotal">$ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">Descuento</dt>
+                    <dd class="col-5 text-end" id="resumenDescuento">- $ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">IVA</dt>
+                    <dd class="col-5 text-end" id="resumenIva">$ 0</dd>
+                    <dt class="col-7 fw-bold border-top pt-2">Total orden</dt>
+                    <dd class="col-5 text-end fw-bold fs-4 border-top pt-2 erp-total-a-pagar" id="resumenTotal">$ 0</dd>
+                </dl>
+                {% if not orden_existente or orden_existente.estado == 'borrador' %}
+                <button type="submit" name="accion" value="enviar" class="btn erp-btn-confirmar w-100 mt-3">
+                    <i class="bi bi-send-check-fill"></i>
+                    <span class="d-block">Guardar y enviar a aprobación</span>
+                    <small class="d-block fw-normal opacity-75">No modifica el inventario (F9)</small>
+                </button>
+                {% endif %}
+                <button type="submit" name="accion" value="borrador" class="btn btn-outline-secondary w-100 mt-2">
+                    {% if orden_existente %}Guardar cambios{% else %}Guardar como borrador{% endif %} (F8)
+                </button>
+            </div>
+
+            <div class="erp-card p-3 erp-animate-in">
+                <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+                {{ form.observaciones }}
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="filaItemTemplate">
+    <tr class="item-fila">
+        <td>
+            <div class="d-flex align-items-center gap-2">
+                <img class="rounded erp-cart-item-img" src="{% static 'img/producto-generico.png' %}" alt="">
+                <div style="min-width: 0;">
+                    <div class="fw-semibold nombre-prod text-truncate" style="max-width: 160px;"></div>
+                    <small class="text-muted codigo-prod"></small>
+                    {% if request|puede:'inventario.editar' %}
+                    <a class="small d-block editar-prod" href="{% url 'inventory:product_update' 0 %}" target="_blank" rel="noopener">
+                        <i class="bi bi-pencil" aria-hidden="true"></i> Editar producto
+                    </a>
+                    {% endif %}
+                    <input type="hidden" name="producto_id" class="prod-id">
+                </div>
+            </div>
+        </td>
+        <td>
+            <div class="erp-qty-stepper">
+                <button type="button" class="erp-qty-btn qty-dec">−</button>
+                <input type="number" name="cantidad" class="erp-qty-input cantidad" value="1" min="1">
+                <button type="button" class="erp-qty-btn qty-inc">+</button>
+            </div>
+        </td>
+        <td><input type="number" name="costo_unitario" class="form-control form-control-sm erp-cart-mini-input costo" step="0.01" min="0"></td>
+        <td><input type="number" name="descuento_item" class="form-control form-control-sm erp-cart-mini-input descuento" value="0" step="0.01" min="0"></td>
+        <td class="text-end fw-semibold subtotal-celda">$ 0</td>
+        <td><button type="button" class="btn btn-sm erp-btn-quitar quitar"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/cantidades.js' %}?v=1"></script>
+<script src="{% static 'js/purchase_form.js' %}?v=inventariable-1"></script>
+{% endblock %}

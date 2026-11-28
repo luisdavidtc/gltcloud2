@@ -1,0 +1,71 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Plan de {{ empresa.nombre_comercial }} - Superadmin{% endblock %}
+{% block page_title %}Plan de {{ empresa.nombre_comercial }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        {% if suscripcion_actual %}
+        <div class="alert alert-secondary">
+            <strong>Plan actual:</strong> {{ suscripcion_actual.plan }} —
+            <span class="badge badge-estado-{{ suscripcion_actual.estado }}">{{ suscripcion_actual.get_estado_display }}</span>
+            {% if suscripcion_actual.fecha_fin %}(vence el {{ suscripcion_actual.fecha_fin|date:"d/m/Y H:i" }}){% endif %}
+        </div>
+        {% else %}
+        <div class="alert alert-warning">Esta empresa todavía no tiene ningún plan asignado.</div>
+        {% endif %}
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-arrow-repeat text-primary"></i> Asignar / cambiar plan</div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Esto crea un nuevo registro de suscripción; el historial de planes
+                    anteriores de la empresa se conserva completo, nunca se sobrescribe.
+                </p>
+                {% if advertencia_sin_modulos %}
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    El plan elegido no tiene módulos configurados y la empresa tampoco tiene
+                    ninguno activo hoy. Si continúas así, quedará <strong>sin ningún módulo activo</strong>.
+                </div>
+                {% endif %}
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Plan <span class="text-danger">*</span></label>
+                            {{ form.plan }}
+                            {% for error in form.plan.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Estado de la suscripción <span class="text-danger">*</span></label>
+                            {{ form.estado }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Fecha de inicio <span class="text-danger">*</span></label>
+                            {{ form.fecha_inicio }}
+                            {% for error in form.fecha_inicio.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Fecha de vencimiento</label>
+                            {{ form.fecha_fin }}
+                        </div>
+                    </div>
+                    {% if advertencia_sin_modulos %}
+                    <div class="form-check mt-3">
+                        {{ form.confirmar_sin_modulos }}
+                        <label class="form-check-label" for="{{ form.confirmar_sin_modulos.id_for_label }}">
+                            {{ form.confirmar_sin_modulos.label }}
+                        </label>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar</button>
+                        <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

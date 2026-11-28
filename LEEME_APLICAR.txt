@@ -1,0 +1,9 @@
+1) Cierra el servidor (Ctrl+C) y copia db.sqlite3 como respaldo.
+2) Copia las dos carpetas/archivos de este zip dentro de tu proyecto, conservando la ruta:
+      purchases\migrations\0006_remove_historialordencompra_orden_and_more.py   (REEMPLAZA el actual)
+      purchases\migrations\0007_ordenes_recepciones.py                          (NUEVO)
+3) Ejecuta, en este orden:
+      python manage.py makemigrations --check --dry-run
+      python manage.py migrate
+      python manage.py test purchases.tests_ordenes
+4) No uses --fake ni --merge.

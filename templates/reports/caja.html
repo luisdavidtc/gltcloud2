@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Reporte de Caja - Reportes{% endblock %}
+{% block page_title %}Caja{% endblock %}
+
+{% block content %}
+{% url 'reports:caja_excel' as url_excel %}
+{% url 'reports:caja_pdf' as url_pdf %}
+{% url 'reports:caja_ticket' as url_ticket %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Caja</h4>
+        <p class="text-muted mb-0">Aperturas, cierres, ingresos, gastos y saldos por sesión.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Usuario</label>
+                <select name="usuario" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for u in usuarios %}
+                    <option value="{{ u.id }}" {% if filtros.usuario_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option value="abierta" {% if filtros.estado == 'abierta' %}selected{% endif %}>Abierta</option>
+                    <option value="cerrada" {% if filtros.estado == 'cerrada' %}selected{% endif %}>Cerrada</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.cantidad_sesiones }}</p><p class="kpi-label">Sesiones</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-success">$ {{ resumen.total_ingresos|floatformat:0 }}</p><p class="kpi-label">Ingresos</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value text-danger">$ {{ resumen.total_egresos|floatformat:0 }}</p><p class="kpi-label">Egresos (incl. gastos)</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">$ {{ resumen.total_saldo_final|floatformat:0 }}</p><p class="kpi-label">Saldo final total</p>
+    </div></div></div>
+</div>
+
+<div class="card mt-3">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Sesión</th>
+                    <th>Usuario</th>
+                    <th>Apertura</th>
+                    <th>Cierre</th>
+                    <th>Estado</th>
+                    <th class="text-end">Saldo inicial</th>
+                    <th class="text-end">Ingresos</th>
+                    <th class="text-end">Egresos</th>
+                    <th class="text-end">Saldo actual</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in filas %}
+                <tr>
+                    <td>{{ f.sesion.numero }}</td>
+                    <td>{{ f.sesion.usuario.get_full_name|default:f.sesion.usuario.username }}</td>
+                    <td>{{ f.sesion.fecha_apertura|date:'d/m/Y H:i' }}</td>
+                    <td>{% if f.sesion.fecha_cierre %}{{ f.sesion.fecha_cierre|date:'d/m/Y H:i' }}{% else %}—{% endif %}</td>
+                    <td>
+                        {% if f.sesion.estado == 'abierta' %}
+                        <span class="badge bg-success-subtle text-success">Abierta</span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">Cerrada</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">$ {{ f.saldo_inicial|floatformat:0 }}</td>
+                    <td class="text-end text-success">$ {{ f.total_ingresos|floatformat:0 }}</td>
+                    <td class="text-end text-danger">$ {{ f.total_egresos|floatformat:0 }}</td>
+                    <td class="text-end fw-semibold">$ {{ f.saldo_actual|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No hay sesiones de caja para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

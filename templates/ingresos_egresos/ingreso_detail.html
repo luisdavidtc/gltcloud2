@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load core_extras privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-in-down me-1"></i> Ingreso {{ ingreso.numero }} {% include 'ingresos_egresos/_estado_badge.html' with doc=ingreso %}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'ingresos_egresos:estado_cuenta' ingreso.cliente_id %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-lines-fill"></i> Estado de cuenta</a>
+        {% if ingreso.estado == 'confirmado' and request|puede:'ingresos.anular' %}<button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"><i class="bi bi-x-octagon"></i> Anular</button>{% endif %}
+        {% if ingreso.estado == 'anulado' and not correccion and request|puede:'ingresos.crear' %}<a href="{% url 'ingresos_egresos:ingreso_create' %}?corregir={{ ingreso.pk }}" class="btn btn-sm erp-btn-accent"><i class="bi bi-pencil-square"></i> Registrar corrección</a>{% endif %}
+        <a href="{% url 'ingresos_egresos:ingreso_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+    </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card p-3 mb-3"><h6 class="fw-bold mb-3">Detalle</h6>
+      <dl class="row mb-0 small">
+        <dt class="col-4 fw-normal text-muted">Cliente</dt><dd class="col-8">{{ ingreso.cliente.nombre_completo }} · {{ ingreso.cliente.documento }}</dd>
+        <dt class="col-4 fw-normal text-muted">Concepto</dt><dd class="col-8">{{ ingreso.concepto }}</dd>
+        <dt class="col-4 fw-normal text-muted">Fecha</dt><dd class="col-8">{{ ingreso.fecha|date:'d/m/Y' }}</dd>
+        <dt class="col-4 fw-normal text-muted">Método de pago</dt><dd class="col-8">{{ ingreso.metodo_pago.nombre }}</dd>
+        <dt class="col-4 fw-normal text-muted">Observaciones</dt><dd class="col-8">{{ ingreso.observaciones|default:'—'|linebreaksbr }}</dd>
+        <dt class="col-4 fw-normal text-muted">Registrado por</dt><dd class="col-8">{{ ingreso.registrado_por.get_full_name|default:ingreso.registrado_por.username }} · {{ ingreso.fecha_registro|date:'d/m/Y H:i' }}</dd>
+        {% if ingreso.corrige %}<dt class="col-4 fw-normal text-muted">Corrige a</dt><dd class="col-8"><a href="{% url 'ingresos_egresos:ingreso_detail' ingreso.corrige.pk %}">{{ ingreso.corrige.numero }}</a></dd>{% endif %}
+        {% if correccion %}<dt class="col-4 fw-normal text-muted">Corregido por</dt><dd class="col-8"><a href="{% url 'ingresos_egresos:ingreso_detail' correccion.pk %}">{{ correccion.numero }}</a></dd>{% endif %}
+      </dl></div>
+    <div class="erp-card p-3 mb-3"><h6 class="fw-bold mb-3">Aplicación a deudas</h6>
+      <table class="table table-sm mb-0"><thead><tr><th>Crédito / factura</th><th class="text-end">Valor</th><th>Estado</th></tr></thead><tbody>
+        {% for a in aplicaciones %}<tr><td><a href="{% url 'creditos:credito_detail' a.credito_id %}">{{ a.credito.numero_factura_display }}</a></td><td class="text-end">$ {{ a.valor|importe_cop }}</td><td>{% if a.abono_reverso_id %}<span class="badge bg-secondary">Revertida</span>{% else %}<span class="badge bg-success">Aplicada</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-muted text-center py-2">No se aplicó a ninguna deuda.</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% if ingreso.estado == 'anulado' %}
+    <div class="erp-card p-3 border-danger"><h6 class="fw-bold text-danger mb-2">Anulación</h6>
+      <dl class="row mb-0 small"><dt class="col-4 fw-normal text-muted">Anulado por</dt><dd class="col-8">{{ ingreso.anulado_por.get_full_name|default:ingreso.anulado_por.username }}</dd>
+        <dt class="col-4 fw-normal text-muted">Fecha</dt><dd class="col-8">{{ ingreso.fecha_anulacion|date:'d/m/Y H:i' }}</dd>
+        <dt class="col-4 fw-normal text-muted">Motivo</dt><dd class="col-8">{{ ingreso.motivo_anulacion }}</dd>
+        <dt class="col-4 fw-normal text-muted">Contraasiento</dt><dd class="col-8">{% if ingreso.reverso_caja %}Ajuste en caja (movimiento #{{ ingreso.reverso_caja_id }}){% elif ingreso.reverso_metodo %}Egreso en {{ ingreso.metodo_pago.nombre }}{% else %}—{% endif %}</dd></dl></div>
+    {% endif %}
+  </div>
+  <div class="col-lg-5"><div class="erp-card p-3 mb-3"><h6 class="fw-bold mb-3">Resumen</h6>
+    <dl class="row mb-0">
+      <dt class="col-6 fw-normal text-muted">Valor recibido</dt><dd class="col-6 text-end fw-bold fs-5">$ {{ ingreso.valor|importe_cop }}</dd>
+      <dt class="col-6 fw-normal text-muted">Aplicado a deudas</dt><dd class="col-6 text-end">$ {{ ingreso.valor_aplicado|importe_cop }}</dd>
+      <dt class="col-6 fw-normal text-muted">Saldo a favor</dt><dd class="col-6 text-end text-success">$ {{ ingreso.valor_saldo_favor|importe_cop }}</dd>
+      <dt class="col-6 fw-normal text-muted border-top pt-2">Saldo a favor actual del cliente</dt><dd class="col-6 text-end border-top pt-2">$ {{ saldo_actual|importe_cop }}</dd>
+    </dl></div>
+    <div class="erp-card p-3"><h6 class="fw-bold mb-2">Trazabilidad</h6>
+      <p class="small mb-1">{% if ingreso.movimiento_caja %}<i class="bi bi-cash-coin"></i> Movimiento de caja #{{ ingreso.movimiento_caja_id }}{% if ingreso.sesion_caja %} · sesión {{ ingreso.sesion_caja.numero|default:ingreso.sesion_caja_id }}{% endif %}{% elif ingreso.movimiento_metodo %}<i class="bi bi-bank"></i> Movimiento en el saldo de {{ ingreso.metodo_pago.nombre }}{% endif %}</p>
+      <p class="small text-muted mb-0">El dinero se registró una sola vez; aplicar a deudas o a saldo a favor no vuelve a mover caja.</p></div></div>
+</div>
+{% url 'ingresos_egresos:ingreso_anular' ingreso.pk as anular_url %}{% include 'ingresos_egresos/_anular_modal.html' with id_modal='modalAnular' url=anular_url etiqueta='Anular ingreso' %}
+{% endblock %}

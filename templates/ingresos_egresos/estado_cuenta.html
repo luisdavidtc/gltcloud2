@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load core_extras privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-person-lines-fill me-1"></i> {{ cliente.nombre_completo }} <small class="text-muted">· {{ cliente.documento }}</small></h5>
+    <div class="d-flex gap-2">
+        {% if request|puede:'ingresos.crear' %}<a href="{% url 'ingresos_egresos:ingreso_create' %}?cliente={{ cliente.pk }}" class="btn btn-sm erp-btn-accent"><i class="bi bi-plus-circle"></i> Registrar ingreso</a>{% endif %}
+        <a href="{% url 'ingresos_egresos:estado_cuenta_index' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i> Otro cliente</a>
+    </div>
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Deuda pendiente</div><div class="fs-4 fw-bold text-danger">$ {{ deuda|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Saldo a favor</div><div class="fs-4 fw-bold text-success">$ {{ saldo_favor|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Saldo neto</div><div class="fs-4 fw-bold">$ {{ neto|importe_cop }}</div><div class="small text-muted">{% if neto > 0 %}El cliente debe{% elif neto < 0 %}A favor del cliente{% else %}Al día{% endif %}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Total recibido</div><div class="fs-4 fw-bold">$ {{ total_recibido|importe_cop }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="erp-card p-3"><h6 class="fw-bold mb-3">Deudas pendientes</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Factura</th><th>Vence</th><th class="text-end">Saldo</th><th></th></tr></thead><tbody>
+    {% for c in creditos %}<tr><td><a href="{% url 'creditos:credito_detail' c.pk %}">{{ c.numero_factura_display }}</a></td><td>{{ c.fecha_vencimiento|date:'d/m/Y'|default:'—' }}</td><td class="text-end">$ {{ c.saldo_pendiente|importe_cop }}</td>
+      <td class="text-end">{% if saldo_favor > 0 and request|puede:'ingresos.saldo_usar' %}
+        <form method="post" action="{% url 'ingresos_egresos:saldo_usar' cliente.pk %}" class="d-flex gap-1 justify-content-end" onsubmit="this.querySelector('button').disabled=true;">{% csrf_token %}
+          <input type="hidden" name="credito" value="{{ c.pk }}"><input type="hidden" name="referencia" value="{{ referencia }}{{ c.pk }}">
+          <input type="number" name="valor" min="1" step="0.01" class="form-control form-control-sm" style="width:110px" placeholder="Valor" required>
+          <button class="btn btn-sm btn-outline-success" title="Pagar con saldo a favor">Usar saldo</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">Sin deudas pendientes.</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+  <div class="col-lg-6"><div class="erp-card p-3"><h6 class="fw-bold mb-3">Movimientos</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Fecha</th><th>Detalle</th><th class="text-end">Valor</th><th class="text-end">Saldo a favor</th></tr></thead><tbody>
+    {% for x in linea %}
+      {% if x.ingreso %}{% with i=x.ingreso %}<tr class="{% if i.estado == 'anulado' %}text-muted{% endif %}"><td>{{ x.fecha|date:'d/m/Y H:i' }}</td>
+        <td><a href="{% url 'ingresos_egresos:ingreso_detail' i.pk %}">{{ i.numero }}</a> · {{ i.concepto }} <span class="small text-muted">({{ i.metodo_pago.nombre }})</span>{% if i.estado == 'anulado' %} <span class="badge bg-secondary">Anulado</span>{% endif %}</td>
+        <td class="text-end">+ $ {{ i.valor|importe_cop }}</td><td></td></tr>{% endwith %}
+      {% else %}{% with m=x.movimiento %}<tr><td>{{ x.fecha|date:'d/m/Y H:i' }}</td><td class="small">{{ m.get_tipo_display }}{% if m.descripcion %} · {{ m.descripcion }}{% endif %}
+        {% if m.tipo == 'uso' and request|puede:'ingresos.anular' and m in usos %}
+        <button class="btn btn-link btn-sm p-0 ms-1 text-danger" data-bs-toggle="modal" data-bs-target="#rev{{ m.pk }}">Revertir</button>
+        <div class="modal fade" id="rev{{ m.pk }}" tabindex="-1"><div class="modal-dialog"><form method="post" action="{% url 'ingresos_egresos:saldo_uso_revertir' m.pk %}" class="modal-content">{% csrf_token %}
+          <div class="modal-header"><h5 class="modal-title">Revertir aplicación de saldo a favor</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body"><label class="form-label small fw-semibold">Motivo</label><textarea name="motivo" class="form-control" rows="2" minlength="5" required></textarea></div>
+          <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger">Revertir</button></div></form></div></div>
+        {% endif %}</td>
+        <td class="text-end"></td><td class="text-end {% if m.con_signo < 0 %}text-danger{% else %}text-success{% endif %}">{% if m.con_signo < 0 %}-{% else %}+{% endif %} $ {{ m.valor|importe_cop }} <span class="small text-muted">→ $ {{ m.saldo_posterior|importe_cop }}</span></td></tr>{% endwith %}{% endif %}
+    {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">Sin movimientos.</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+</div>
+{% endblock %}

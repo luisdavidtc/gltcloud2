@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-plus-circle me-1"></i> Registrar crédito</h5>
+    <a href="{% url 'sales:sale_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-shop"></i> Nueva venta a crédito (POS)</a>
+</div>
+
+<div class="erp-card p-3 mb-3">
+    <p class="mb-1 small">Todo crédito nace de una <strong>venta a un cliente real</strong>: así queda enlazado con inventario, caja, facturación y reportes.</p>
+    <ul class="small text-muted mb-0">
+        <li><strong>Venta nueva:</strong> en el POS activa «Venta a crédito», elige el cliente, el abono inicial y, si quieres financiar, el número de cuotas, la periodicidad y el interés.</li>
+        <li><strong>Venta a crédito ya registrada:</strong> aquí abajo defines (o simulas) su plan de cuotas con tabla de amortización.</li>
+    </ul>
+</div>
+
+<div class="erp-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-9">
+            <label class="form-label small fw-semibold mb-1">Buscar crédito sin plan de cuotas</label>
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Cliente, documento o n.º de factura...">
+        </div>
+        <div class="col-md-3"><button class="btn erp-btn-accent w-100"><i class="bi bi-search"></i> Buscar</button></div>
+    </form>
+</div>
+
+<div class="erp-card p-3 p-md-4">
+    <h6 class="fw-bold mb-3">Créditos activos sin plan de cuotas</h6>
+    <div class="table-responsive">
+        <table class="table erp-cart-table align-middle mb-0">
+            <thead><tr><th>Cliente</th><th>Factura</th><th>Fecha</th><th class="text-end">Valor</th><th class="text-end">Abono inicial</th><th class="text-end">Saldo a financiar</th><th class="text-end">Acciones</th></tr></thead>
+            <tbody>
+            {% for c in creditos %}
+            <tr>
+                <td>{{ c.cliente.nombre_completo }}<br><small class="text-muted">{{ c.cliente.documento }}</small></td>
+                <td><a href="{% url 'sales:sale_detail' c.venta.pk %}">{{ c.numero_factura_display }}</a></td>
+                <td>{{ c.fecha_creacion|date:'d/m/Y' }}</td>
+                <td class="text-end">$ {{ c.valor_total|floatformat:0 }}</td>
+                <td class="text-end text-success">$ {{ c.abono_inicial|floatformat:0 }}</td>
+                <td class="text-end fw-bold text-danger">$ {{ c.saldo_pendiente|floatformat:0 }}</td>
+                <td class="text-end">
+                    {% if request|puede:'creditos.registrar' %}<a href="{% url 'creditos:credito_plan' c.pk %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-list-ol"></i> Definir plan</a>{% endif %}
+                    <a href="{% url 'creditos:credito_detail' c.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-5">No hay créditos pendientes de definir plan{% if q %} con esa búsqueda{% endif %}. {{ con_plan }} crédito(s) ya tienen plan de cuotas.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if creditos.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between mt-3 small">
+        <span>Página {{ creditos.number }} de {{ creditos.paginator.num_pages }}</span>
+        <span>
+            {% if creditos.has_previous %}<a href="?q={{ q|urlencode }}&page={{ creditos.previous_page_number }}">Anterior</a>{% endif %}
+            {% if creditos.has_next %} <a href="?q={{ q|urlencode }}&page={{ creditos.next_page_number }}">Siguiente</a>{% endif %}
+        </span>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

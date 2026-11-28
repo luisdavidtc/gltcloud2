@@ -1,0 +1,29 @@
+<div class="dropdown">
+    <button type="button" class="btn btn-light erp-quick-access-button" id="botonAccesosRapidos"
+            title="Accesos rápidos" aria-label="Accesos rápidos" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="botonAccesosRapidos">
+        <li><h6 class="dropdown-header">Accesos rápidos</h6></li>
+        {% for acceso in accesos_rapidos %}
+        <li>
+            {% if acceso.abre_caja %}
+            <button class="dropdown-item" type="button" data-caja-trigger data-estado-url="{{ acceso.url }}"
+                    data-abrir-url="{% url 'cashregister:cash_open' %}">
+                <i class="bi bi-{{ acceso.icono }} me-2" aria-hidden="true"></i>{{ acceso.nombre }}
+            </button>
+            {% else %}
+            <a class="dropdown-item" href="{{ acceso.url }}">
+                <i class="bi bi-{{ acceso.icono }} me-2" aria-hidden="true"></i>{{ acceso.nombre }}
+            </a>
+            {% endif %}
+        </li>
+        {% empty %}
+        <li><span class="dropdown-item-text text-muted small">Sin accesos guardados</span></li>
+        {% endfor %}
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="{% url 'accounts:accesos_rapidos' %}{% if request.resolver_match.view_name != 'accounts:accesos_rapidos' %}?volver={{ request.get_full_path|urlencode }}{% endif %}">
+            <i class="bi bi-sliders me-2" aria-hidden="true"></i>Personalizar accesos
+        </a></li>
+    </ul>
+</div>

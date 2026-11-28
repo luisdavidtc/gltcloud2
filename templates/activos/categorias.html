@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block page_title %}Categorías de activos fijos{% endblock %}
+{% block content %}
+<div class="row g-3">
+<div class="col-lg-5"><div class="erp-card p-3">
+    <a class="btn btn-outline-secondary mb-3" href="{% url 'activos:listado' %}">Volver a activos</a>
+    <a class="btn btn-outline-secondary mb-3" href="{% url 'activos:categorias' %}">Nueva categoría</a>
+    <ul class="list-group">{% for categoria in categorias %}
+        <li class="list-group-item"><a href="{% url 'activos:categoria_editar' categoria.pk %}">{{ categoria }}</a></li>
+    {% empty %}<li class="list-group-item">Todavía no hay categorías.</li>{% endfor %}</ul>
+</div></div>
+<div class="col-lg-7"><form class="erp-card p-3" method="post">
+    {% csrf_token %}{{ form.as_p }}
+    <button class="btn erp-btn-accent">Guardar categoría</button>
+</form></div>
+</div>
+{% endblock %}

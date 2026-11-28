@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>{% block titulo %}{% endblock %}</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#111;margin:0;background:#f3f4f6}
+.hoja{background:#fff;max-width:800px;margin:20px auto;padding:30px}
+.toolbar-no-print{text-align:center;padding:10px}.toolbar-no-print button{padding:6px 14px;margin:0 4px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:5px}th{background:#f1f5f9;text-align:left}
+.r{text-align:right}.enc{display:flex;justify-content:space-between;border-bottom:2px solid #2563eb;padding-bottom:8px}
+h1{font-size:18px;margin:0;color:#2563eb}.firmas{display:flex;justify-content:space-between;margin-top:60px}.firmas div{border-top:1px solid #111;width:40%;text-align:center;padding-top:4px}
+@media print{.toolbar-no-print{display:none}body{background:#fff}.hoja{margin:0;max-width:none;padding:0}}
+</style></head><body>
+<div class="toolbar-no-print"><button onclick="window.print()">🖨️ Imprimir</button><button onclick="window.close()">Cerrar</button></div>
+<div class="hoja">
+<div class="enc"><div><strong>{{ company.nombre_comercial }}</strong><br>NIT {{ company.nit }}</div><div class="r">{% block cabecera %}{% endblock %}</div></div>
+{% block cuerpo %}{% endblock %}
+</div></body></html>

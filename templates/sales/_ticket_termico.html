@@ -1,0 +1,152 @@
+{% with formato=impresion.tamano_ticket moneda=empresa.simbolo_moneda %}
+<article class="ticket-pos{% if formato == '58mm' %} ticket-pos--58{% else %} ticket-pos--80{% endif %}" aria-labelledby="ticketNumero">
+    <header class="ticket-pos__negocio">
+        {% if impresion.mostrar_logo and branding.logo_impresion %}
+        <img class="ticket-pos__logo" src="{{ branding.logo_impresion.url }}" alt="">
+        {% elif impresion.mostrar_logo and branding.logo_principal %}
+        <img class="ticket-pos__logo" src="{{ branding.logo_principal.url }}" alt="">
+        {% elif formato == '80mm' %}
+        {% include 'sales/_ticket_store_icon.html' %}
+        {% endif %}
+        <h1>{% if formato == '58mm' %}<span class="ticket-pos__audifono" aria-hidden="true"></span>{% endif %}{{ empresa.nombre_comercial|default:empresa.razon_social }}</h1>
+        <p class="ticket-pos__tipo">{% if venta.cufe %}Factura electrónica de venta{% else %}Remisión / Factura de venta{% endif %}</p>
+        {% if formato == '80mm' %}
+    </header>
+    <section class="ticket-pos__caja" aria-labelledby="ticketVendedor">
+        <h2 class="ticket-pos__rotulo" id="ticketVendedor">DATOS DEL VENDEDOR</h2>
+        {% endif %}
+        {% if empresa.razon_social and empresa.razon_social != empresa.nombre_comercial and empresa.nombre_comercial %}<p>{{ empresa.razon_social }}</p>{% endif %}
+        {% if empresa.nit or empresa.regimen_tributario %}<p>{% if empresa.nit %}<strong>NIT:</strong> <span class="ticket-pos__mono">{{ empresa.nit }}</span>{% endif %}{% if empresa.nit and empresa.regimen_tributario %} • {% endif %}{% if empresa.regimen_tributario %}{{ empresa.get_regimen_tributario_display }}{% endif %}</p>{% endif %}
+        {% if formato == '80mm' and empresa.representante_legal %}<p><strong>Rep. legal:</strong> {{ empresa.representante_legal }}</p>{% endif %}
+        {% if empresa.direccion or empresa.municipio or empresa.telefono %}<p>{{ empresa.direccion }}{% if empresa.direccion and empresa.municipio %} · {% endif %}{{ empresa.municipio }}{% if empresa.telefono %}{% if empresa.direccion or empresa.municipio %} • {% endif %}TEL: {{ empresa.telefono }}{% endif %}</p>{% endif %}
+    {% if formato == '80mm' %}</section>{% else %}</header>{% endif %}
+
+    <section class="ticket-pos__caja" aria-labelledby="ticketNumero">
+        <h2 class="ticket-pos__rotulo" id="ticketNumero">DATOS DE FACTURA</h2>
+        <dl class="ticket-pos__datos">
+            <div><dt>Factura N°:</dt><dd class="ticket-pos__mono">{{ referencia_ticket }}</dd></div>
+            <div><dt>Fecha:</dt><dd class="ticket-pos__mono">{{ venta.fecha|date:'d/m/Y H:i' }}</dd></div>
+            {% if venta.sesion_caja_id %}
+            <div><dt>Caja:</dt><dd class="ticket-pos__mono">{{ venta.sesion_caja.numero|default:venta.sesion_caja_id }}</dd></div>
+            <div><dt>Cajero:</dt><dd>{{ venta.sesion_caja.usuario.get_full_name|default:venta.sesion_caja.usuario.username }}</dd></div>
+            {% endif %}
+        </dl>
+        {% if venta.estado == 'anulada' %}<strong>ANULADA</strong>{% endif %}
+    </section>
+
+    <section class="ticket-pos__caja" aria-labelledby="ticketCliente">
+        <h2 class="ticket-pos__rotulo" id="ticketCliente">INFORMACIÓN DE CLIENTE</h2>
+        <dl class="ticket-pos__cliente">
+            <div><dt>Cliente:</dt><dd>{% if venta.cliente_id and venta.cliente.documento != 'CF-000000' %}{{ venta.cliente.nombre_completo }}{% else %}CLIENTE GENERAL{% endif %}</dd></div>
+            {% if venta.cliente_id and venta.cliente.documento != 'CF-000000' %}
+            {% if venta.cliente.documento %}<div><dt>Documento:</dt><dd class="ticket-pos__mono">{{ venta.cliente.documento }}</dd></div>{% endif %}
+            {% endif %}
+            {% if venta.responsable_display %}<div><dt>Vendedor:</dt><dd>{{ venta.responsable_display }}</dd></div>{% endif %}
+            {% if venta.cliente_id and venta.cliente.documento != 'CF-000000' %}
+            {% if venta.cliente.direccion %}<div><dt>Dirección:</dt><dd>{{ venta.cliente.direccion }}</dd></div>{% endif %}
+            {% if impresion.ticket_telefono_cliente and venta.cliente.celular or impresion.ticket_telefono_cliente and venta.cliente.telefono %}<div><dt>Teléfono:</dt><dd>{{ venta.cliente.celular|default:venta.cliente.telefono }}</dd></div>{% endif %}
+            {% endif %}
+        </dl>
+    </section>
+
+    <section class="ticket-pos__caja ticket-pos__productos" aria-labelledby="ticketProductos">
+    <h2 class="ticket-pos__rotulo" id="ticketProductos">DETALLE PRODUCTOS</h2>
+    <table class="ticket-pos__items">
+        <colgroup>
+            <col class="ticket-pos__col-codigo"><col class="ticket-pos__col-descripcion">
+            <col class="ticket-pos__col-cantidad"><col class="ticket-pos__col-unitario"><col class="ticket-pos__col-total">
+        </colgroup>
+        <thead><tr><th scope="col">{% if formato == '80mm' %}Item{% else %}Cód.{% endif %}</th><th scope="col">Descripción</th><th scope="col">Cant.</th><th scope="col">V. unit.</th><th scope="col">Total</th></tr></thead>
+        {% for item in items %}
+        <tbody>
+            <tr>
+                <td class="ticket-pos__codigo">{{ item.producto.codigo }}</td>
+                <td><strong>{{ item.producto.nombre }}</strong>
+                    {% if ventas_cfg.mostrar_descuento and item.descuento %}<span class="ticket-pos__detalle-item">Dto. {{ moneda }}{{ item.descuento|floatformat:"-2g" }}</span>{% endif %}
+                </td>
+                <td class="ticket-pos__num">{{ item.cantidad|floatformat:"-3" }}{% if item.producto.unidad_medida != 'UND' %} <small>{{ item.producto.unidad_medida }}</small>{% endif %}</td>
+                <td class="ticket-pos__num">{{ item.precio_unitario|floatformat:"-2g" }}</td>
+                <td class="ticket-pos__num">{{ item.subtotal|floatformat:"-2g" }}</td>
+            </tr>
+            {% if item.producto.atributos_variante %}
+            <tr><td colspan="5" class="ticket-pos__detalle-item">{% for atributo, valor in item.producto.atributos_variante.items %}{{ atributo|cut:"personalizada:"|capfirst }} {{ valor }}{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+            {% endif %}
+        </tbody>
+        {% endfor %}
+    </table>
+
+    <section class="ticket-pos__totales" aria-label="Totales de la venta">
+        <dl>
+            <div><dt>Subtotal</dt><dd>{{ moneda }}{{ venta.subtotal|floatformat:"-2g" }}</dd></div>
+            {% if ventas_cfg.mostrar_descuento and venta.descuento_valor %}<div><dt>Descuento</dt><dd>−{{ moneda }}{{ venta.descuento_valor|floatformat:"-2g" }}</dd></div>{% endif %}
+            <div><dt>IVA incluido{% if venta.iva_porcentaje %} {{ venta.iva_porcentaje|floatformat:"-2" }}%{% endif %}</dt><dd>{{ moneda }}{{ venta.iva_valor|floatformat:"-2g" }}</dd></div>
+            <div class="ticket-pos__total"><dt>TOTAL</dt><dd>{{ moneda }}{{ venta.total|floatformat:"-2g" }}</dd></div>
+        </dl>
+    </section>
+    </section>
+
+    <section class="ticket-pos__caja ticket-pos__pagos" aria-labelledby="ticketPagos">
+        <h2 class="ticket-pos__rotulo" id="ticketPagos">FORMA DE PAGO</h2>
+        <dl>
+            {% for pago in pagos_ticket %}
+            <div><dt>Método: {{ pago.metodo_pago.nombre }}{% if pago.metodo_pago.codigo == 'credito' or pago.metodo_pago.codigo == 'plan_separe' %} (financiado){% endif %}</dt><dd>{{ moneda }}{{ pago.valor|floatformat:"-2g" }}</dd></div>
+            {% if pago.efectivo_recibido is not None %}
+            <div class="ticket-pos__desglose"><dt>Efectivo recibido</dt><dd>{{ moneda }}{{ pago.efectivo_recibido|floatformat:"-2g" }}</dd></div>
+            <div class="ticket-pos__desglose"><dt>Cambio entregado</dt><dd>{{ moneda }}{{ pago.cambio_entregado|floatformat:"-2g" }}</dd></div>
+            {% endif %}
+            {% empty %}
+            <div><dt>Método: {{ venta.get_metodo_pago_display }}</dt>{% if total_pagado_ticket is not None and not saldo_pendiente_ticket %}<dd>{{ moneda }}{{ total_pagado_ticket|floatformat:"-2g" }}</dd>{% endif %}</div>
+            {% endfor %}
+            {% if total_pagado_ticket is not None %}<div class="ticket-pos__pago-total"><dt>Total pagado en la venta</dt><dd>{{ moneda }}{{ total_pagado_ticket|floatformat:"-2g" }}</dd></div>{% endif %}
+            {% if saldo_pendiente_ticket %}<div><dt>Saldo pendiente</dt><dd>{{ moneda }}{{ saldo_pendiente_ticket|floatformat:"-2g" }}</dd></div>{% endif %}
+            <div><dt>Pago:</dt><dd>{% if saldo_pendiente_ticket %}{{ venta.get_metodo_pago_display }}{% else %}Contado{% endif %}{% if venta.sesion_caja.caja_id %} • {{ venta.sesion_caja.caja.nombre }}{% endif %}</dd></div>
+        </dl>
+    </section>
+
+    {% if impresion.ticket_observaciones and venta.observaciones %}<p class="ticket-pos__comentarios"><strong>Comentarios:</strong> {{ venta.observaciones|linebreaksbr }}</p>{% endif %}
+    <footer class="ticket-pos__pie">
+        {% if formato == '80mm' %}
+        <div class="ticket-pos__terminos">
+            {% if impresion.mostrar_qr and venta.qr_dian_data_uri %}
+            <img class="ticket-pos__qr" src="{{ venta.qr_dian_data_uri }}" alt="QR de la factura electrónica">
+            {% elif qr_data_uri %}
+            <img class="ticket-pos__qr" src="{{ qr_data_uri }}" alt="QR del comprobante">
+            {% endif %}
+            <div>
+        {% endif %}
+        {% if impresion.condiciones_garantia_venta %}<p><strong>Términos de garantía:</strong> {{ impresion.condiciones_garantia_venta|linebreaksbr }}</p>{% endif %}
+        {% if facturacion.politica_devolucion %}<h3>Cambios y devoluciones</h3><p>{{ facturacion.politica_devolucion|linebreaksbr }}</p>{% endif %}
+        {% if facturacion.nota_legal %}<p>{{ facturacion.nota_legal|linebreaksbr }}</p>{% endif %}
+        {% if facturacion.resolucion_dian %}
+        <p>Resolución DIAN {{ facturacion.resolucion_dian }}{% if facturacion.fecha_resolucion %} del {{ facturacion.fecha_resolucion|date:'d/m/Y' }}{% endif %}{% if facturacion.fecha_vencimiento_resolucion %} · Vigencia hasta {{ facturacion.fecha_vencimiento_resolucion|date:'d/m/Y' }}{% endif %}</p>
+        {% endif %}
+        {% if formato == '80mm' %}
+        {% if empresa.whatsapp or empresa.correo or empresa.sitio_web %}
+        <p><strong>PQR:</strong> {% if empresa.whatsapp %}WhatsApp {{ empresa.whatsapp }} {% endif %}{{ empresa.correo }} {{ empresa.sitio_web }}</p>
+        {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        {% if venta.cufe %}<p class="ticket-pos__cufe">CUFE: {{ venta.cufe }}{% if venta.fecha_autorizacion_dian %} · Autorizada {{ venta.fecha_autorizacion_dian|date:'d/m/Y H:i' }}{% endif %}</p>{% endif %}
+        {% if formato == '58mm' %}
+        {% if impresion.mostrar_qr and venta.qr_dian_data_uri %}
+        <img class="ticket-pos__qr" src="{{ venta.qr_dian_data_uri }}" alt="QR de la factura electrónica">
+        {% elif qr_data_uri %}
+        <img class="ticket-pos__qr" src="{{ qr_data_uri }}" alt="QR del comprobante">
+        {% endif %}
+        {% endif %}
+        {% if barcode_data_uri %}
+        <img class="ticket-pos__barras" src="{{ barcode_data_uri }}" alt="Código de barras de {{ referencia_ticket }}">
+        {% endif %}
+        {% if formato == '58mm' and empresa.sitio_web or formato == '58mm' and empresa.correo or formato == '58mm' and empresa.whatsapp %}
+        <p>Para PQR o soporte contáctenos: {% if empresa.whatsapp %}WhatsApp {{ empresa.whatsapp }}{% if empresa.correo or empresa.sitio_web %} • {% endif %}{% endif %}{% if empresa.correo %}Email: {{ empresa.correo }}{% if empresa.sitio_web %} • {% endif %}{% endif %}{{ empresa.sitio_web }}</p>
+        {% endif %}
+        {% if formato == '80mm' %}
+        <p class="ticket-pos__gracias">{{ facturacion.mensaje_agradecimiento|default:"Gracias por su compra — ¡Vuelve pronto!" }}</p>
+        <p class="ticket-pos__generado">Documento generado por el sistema | {{ venta.fecha|date:'d/m/Y H:i' }}</p>
+        {% else %}
+        <p class="ticket-pos__gracias">--- {{ facturacion.mensaje_agradecimiento|default:"Gracias por su compra" }} ---</p>
+        {% endif %}
+    </footer>
+</article>
+{% endwith %}

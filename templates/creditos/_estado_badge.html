@@ -1,0 +1,2 @@
+{# Insignia del estado de la deuda (Credito.estado_deuda). #}
+<span class="badge {% if c.estado_deuda == 'pendiente' %}bg-warning text-dark{% elif c.estado_deuda == 'parcial' %}bg-info text-dark{% elif c.estado_deuda == 'vencido' %}bg-danger{% elif c.estado_deuda == 'pagado' %}bg-success{% else %}bg-secondary{% endif %}">{{ c.estado_deuda_display }}</span>

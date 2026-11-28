@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-cash-coin me-1"></i> Anticipos de nómina</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'nomina:dashboard' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Nómina</a>
+        <a href="{% url 'ingresos_egresos:gasto_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-plus-lg"></i> Registrar desde Gastos</a>
+    </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Empleado o documento…">
+        </div>
+        <div class="col-md-3">
+            <select name="estado" class="form-select">
+                <option value="">Todos los estados</option>
+                <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+                <option value="descontado" {% if estado == 'descontado' %}selected{% endif %}>Descontado</option>
+                <option value="anulado" {% if estado == 'anulado' %}selected{% endif %}>Anulado</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i></button>
+        </div>
+    </div>
+</form>
+
+<div class="erp-card p-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Empleado</th>
+                    <th>Tipo</th>
+                    <th class="text-end">Valor</th>
+                    <th>Estado</th>
+                    <th>Gasto</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for a in anticipos %}
+                <tr>
+                    <td>{{ a.fecha|date:"d/m/Y" }}</td>
+                    <td><a href="{% url 'nomina:empleado_detail' a.empleado_id %}">{{ a.empleado.nombre_completo }}</a></td>
+                    <td>{{ a.get_tipo_display }}</td>
+                    <td class="text-end">${{ a.valor|floatformat:0 }}</td>
+                    <td>
+                        <span class="badge bg-{% if a.estado == 'pendiente' %}warning text-dark{% elif a.estado == 'descontado' %}success{% else %}secondary{% endif %}">
+                            {{ a.get_estado_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if a.gasto %}
+                        <a href="{% url 'ingresos_egresos:gasto_detail' a.gasto_id %}">{{ a.gasto.numero }}</a>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay anticipos. Regístralos desde el módulo de Gastos eligiendo categoría «Nómina y honorarios».</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

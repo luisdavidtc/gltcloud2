@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Catálogo online - GLT Cloud{% endblock %}
+{% block page_title %}Catálogo online{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input aria-label="Buscar productos" type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, código o marca"></div>
+    <div class="col-md-3">
+        <select name="filtro" class="form-select" aria-label="Visibilidad">
+            <option value="todos" {% if filtro == 'todos' %}selected{% endif %}>Todos</option>
+            <option value="visibles" {% if filtro == 'visibles' %}selected{% endif %}>Visibles en tienda</option>
+            <option value="ocultos" {% if filtro == 'ocultos' %}selected{% endif %}>Ocultos</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="categoria" class="form-select" aria-label="Categoría">
+            <option value="">Todas las categorías</option>
+            {% for opcion in categorias %}
+            <option value="{{ opcion.pk }}" {% if opcion.pk|stringformat:"s" == categoria %}selected{% endif %}>{{ opcion.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
+</form>
+<p class="text-muted small">Los productos y existencias son los del inventario. Aquí solo decides cuáles se muestran en la tienda; también puedes hacerlo desde la creación/edición del producto.</p>
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+        <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio</th><th class="text-end">Stock</th><th>En tienda</th><th></th></tr></thead>
+        <tbody>
+        {% for fila in filas %}
+            <tr>
+                <td>{{ fila.pe.producto.nombre }}<div class="small text-muted">{{ fila.pe.producto.categoria.nombre }}</div></td>
+                <td>{{ fila.pe.producto.codigo }}</td>
+                <td class="text-end">${{ fila.pe.precio_venta|floatformat:0 }}</td>
+                <td class="text-end">{{ fila.pe.stock }}</td>
+                <td>
+                    {% if fila.pe.visible_en_tienda %}
+                        {% if fila.razones %}
+                            <span class="badge text-bg-warning">Marcado, no publicado</span>
+                            <div class="small text-muted">{{ fila.razones|join:', ' }}</div>
+                        {% else %}<span class="badge text-bg-success">Publicado</span>{% endif %}
+                    {% else %}<span class="badge text-bg-secondary">Oculto</span>{% endif %}
+                </td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:producto_fotos' fila.pe.pk %}" title="Fotos del producto"><i class="bi bi-images" aria-hidden="true"></i> {{ fila.fotos }}<span class="visually-hidden"> fotos adicionales de {{ fila.pe.producto.nombre }}</span></a>
+                    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}{% if fila.pe.visible_en_tienda %}
+                    <form method="post" action="{% url 'tienda:destacar_producto' fila.pe.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-sm {% if fila.destacado %}btn-warning{% else %}btn-outline-warning{% endif %}" title="{% if fila.destacado %}Quitar de destacados{% else %}Destacar en el inicio{% endif %}" aria-pressed="{% if fila.destacado %}true{% else %}false{% endif %}">
+                            <i class="bi bi-star{% if fila.destacado %}-fill{% endif %}" aria-hidden="true"></i><span class="visually-hidden">{% if fila.destacado %}Quitar de destacados{% else %}Destacar en el inicio{% endif %}</span>
+                        </button>
+                    </form>
+                    {% endif %}{% endif %}
+                    <form method="post" action="{% url 'tienda:catalogo_visibilidad' fila.pe.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-sm {% if fila.pe.visible_en_tienda %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
+                            {% if fila.pe.visible_en_tienda %}Ocultar{% else %}Publicar{% endif %}
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No hay productos que coincidan.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3 d-flex gap-2">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&amp;filtro={{ filtro }}&amp;categoria={{ categoria }}">Anterior</a>{% endif %}
+    <span class="align-self-center small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}&amp;filtro={{ filtro }}&amp;categoria={{ categoria }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:bodega_list' %}">Bodegas</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Trasladar</li>
+    </ol>
+</nav>
+<div class="erp-card p-3 p-md-4 erp-animate-in" style="max-width: 720px;">
+    {% if bodegas|length < 2 %}
+    <div class="alert alert-info mb-0">Necesitas al menos dos bodegas activas para trasladar existencias. <a href="{% url 'inventory:bodega_create' %}">Crear una bodega</a>.</div>
+    {% else %}
+    <p class="text-muted small">Mueve unidades entre dos bodegas de <strong>{{ request.empresa.nombre_comercial }}</strong>. El stock total de la empresa no cambia; el traslado queda en el historial de movimientos.</p>
+    <form method="post" id="trasladoForm" autocomplete="off">
+        {% csrf_token %}
+        <input type="hidden" name="referencia" value="{{ referencia }}">
+        <input type="hidden" name="producto_id" id="bgProductoId" value="{{ datos.producto_id }}">
+        <div class="mb-3 position-relative">
+            <label class="form-label fw-semibold" for="bgBuscar">Producto</label>
+            <input type="search" id="bgBuscar" class="form-control" placeholder="Busca por nombre, código o código de barras" data-url="{% url 'inventory:ajuste_producto_search' %}">
+            <div id="bgResultados" class="list-group position-absolute w-100 shadow-sm" style="z-index:5;display:none;max-height:260px;overflow:auto"></div>
+            <div id="bgSeleccion" class="small mt-1 text-muted">Ningún producto seleccionado.</div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-5"><label class="form-label fw-semibold" for="bgOrigen">Desde</label>
+                <select name="origen" id="bgOrigen" class="form-select" required>
+                    {% for b in bodegas %}<option value="{{ b.pk }}" {% if datos.origen == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-12 col-md-5"><label class="form-label fw-semibold" for="bgDestino">Hacia</label>
+                <select name="destino" id="bgDestino" class="form-select" required>
+                    <option value="">Elige…</option>
+                    {% for b in bodegas %}<option value="{{ b.pk }}" {% if datos.destino == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-12 col-md-2"><label class="form-label fw-semibold" for="bgCantidad">Cantidad</label>
+                <input type="number" name="cantidad" id="bgCantidad" class="form-control" min="1" step="1" value="{{ datos.cantidad }}" required></div>
+        </div>
+        <div class="alert alert-light border small py-2" id="bgVista" style="display:none"></div>
+        <div class="mb-3"><label class="form-label fw-semibold" for="bgObs">Observaciones</label>
+            <textarea name="observaciones" id="bgObs" rows="2" class="form-control">{{ datos.observaciones }}</textarea></div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary" id="bgGuardar"><i class="bi bi-truck"></i> Registrar traslado</button>
+            <a href="{% url 'inventory:bodega_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/bodegas.js' %}?v=unidades-1"></script>
+{% endblock %}

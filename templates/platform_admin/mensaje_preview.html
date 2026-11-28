@@ -1,0 +1,17 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Vista previa - Superadmin{% endblock %}
+{% block page_title %}Vista previa del mensaje{% endblock %}
+
+{% block content %}
+<div class="card"><div class="card-body">
+    <p class="mb-3">Así lo verán los usuarios al entrar al ERP (en la vista previa la X no registra nada).</p>
+    <a href="{% url 'platform_admin:mensaje_update' mensaje.pk %}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Seguir editando</a>
+    <a href="{% url 'platform_admin:mensaje_list' %}" class="btn btn-outline-primary">Volver a mensajes</a>
+    {% if mensaje.estado != 'publicado' %}
+    <form method="post" action="{% url 'platform_admin:mensaje_publicar' mensaje.pk %}" class="d-inline">{% csrf_token %}
+        <button class="btn btn-success"><i class="bi bi-send"></i> Publicar</button>
+    </form>
+    {% endif %}
+</div></div>
+{% include 'platform_admin/_mensaje_popup.html' with preview_mensaje=mensaje %}
+{% endblock %}

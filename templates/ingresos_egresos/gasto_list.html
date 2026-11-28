@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load core_extras privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-up me-1"></i> Gastos</h5>
+    {% if request|puede:'egresos.crear' %}<a href="{% url 'ingresos_egresos:gasto_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-plus-circle"></i> Nuevo gasto</a>{% endif %}
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Total gastado (filtro)</div><div class="fs-4 fw-bold">$ {{ total|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Gastos confirmados</div><div class="fs-4 fw-bold">{{ cantidad }}</div></div></div>
+    <div class="col-12 col-md-6"><div class="erp-card p-3"><div class="small text-muted mb-1">Principales categorías</div>
+      {% for c in por_categoria %}<span class="badge bg-light text-dark border me-1">{{ c.categoria__nombre }}: $ {{ c.t|importe_cop }}</span>{% empty %}<span class="small text-muted">—</span>{% endfor %}</div></div>
+</div>
+<div class="erp-card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Desde</label><input type="date" name="desde" value="{{ desde }}" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Hasta</label><input type="date" name="hasta" value="{{ hasta }}" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Categoría</label>
+      <select name="categoria" class="form-select"><option value="">Todas</option>{% for c in categorias %}<option value="{{ c.pk }}" {% if categoria == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Método de pago</label>
+      <select name="metodo" class="form-select"><option value="">Todos</option>{% for m in metodos %}<option value="{{ m.pk }}" {% if metodo == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Estado</label>
+      <select name="estado" class="form-select"><option value="">Todos</option>{% for v, e in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Buscar</label><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Descripción, proveedor..."></div>
+    <div class="col-12 text-end"><button class="btn erp-btn-accent btn-sm"><i class="bi bi-funnel"></i> Filtrar</button></div>
+  </form>
+</div>
+<div class="erp-card p-3 p-md-4"><div class="table-responsive"><table class="table erp-cart-table align-middle mb-0">
+  <thead><tr><th>N.º</th><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Proveedor</th><th>Método</th><th class="text-end">Valor</th><th>Estado</th><th></th></tr></thead><tbody>
+  {% for g in gastos %}<tr class="{% if g.estado == 'anulado' %}text-muted{% endif %}">
+    <td class="fw-semibold">{{ g.numero }}</td><td>{{ g.fecha|date:'d/m/Y' }}</td><td>{{ g.categoria.nombre }}</td>
+    <td>{{ g.descripcion }}{% if g.comprobante %} <i class="bi bi-paperclip" title="Con comprobante"></i>{% endif %}</td>
+    <td>{% if g.proveedor %}{{ g.proveedor.nombre_comercial|default:g.proveedor.razon_social }}{% else %}—{% endif %}</td><td>{{ g.metodo_pago.nombre }}</td>
+    <td class="text-end fw-semibold {% if g.estado == 'anulado' %}text-decoration-line-through{% endif %}">$ {{ g.valor|importe_cop }}</td>
+    <td>{% include 'ingresos_egresos/_estado_badge.html' with doc=g %}</td>
+    <td class="text-end"><a href="{% url 'ingresos_egresos:gasto_detail' g.pk %}" class="btn btn-sm btn-outline-primary">Ver</a></td></tr>
+  {% empty %}<tr><td colspan="9" class="text-center text-muted py-5">No hay gastos con esos filtros.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% include 'partials/_pagination.html' with page_obj=gastos %}
+</div>
+{% endblock %}

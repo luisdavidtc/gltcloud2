@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Capturar documentos - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Capturar documentos{% endblock %}
+
+{% block content %}
+<section class="erp-card p-3 p-lg-4" aria-labelledby="tituloCaptura">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h4 mb-1" id="tituloCaptura"><i class="bi bi-file-earmark-plus me-2" aria-hidden="true"></i>Capturar documentos</h1>
+            <p class="text-muted mb-0">Elige el documento para abrir su formulario en la empresa activa.</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{% url 'accounting:dashboard' %}">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Contabilidad
+        </a>
+    </div>
+
+    <form class="row g-2 align-items-end mb-4" method="get" role="search" aria-label="Buscar documentos">
+        <div class="col-12 col-md">
+            <label class="form-label" for="capturaBusqueda">Documento</label>
+            <input class="form-control" type="search" id="capturaBusqueda" name="q"
+                   value="{{ consulta }}" maxlength="100" placeholder="Buscar por sigla o descripción">
+        </div>
+        <div class="col-12 col-md-4 col-xl-3">
+            <label class="form-label" for="capturaGrupo">Área</label>
+            <select class="form-select" id="capturaGrupo" name="grupo">
+                <option value="">Todas las áreas</option>
+                {% for opcion in grupos %}
+                <option value="{{ opcion }}"{% if opcion == grupo %} selected{% endif %}>{{ opcion }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-primary" type="submit">Buscar</button></div>
+        {% if consulta or grupo %}
+        <div class="col-auto"><a class="btn btn-outline-secondary" href="{% url 'accounting:capturar_documentos' %}">Limpiar</a></div>
+        {% endif %}
+    </form>
+
+    <div class="table-responsive border rounded">
+        <table class="table table-striped table-hover align-middle mb-0">
+            <caption class="visually-hidden">Tipos de documento disponibles</caption>
+            <thead class="table-primary">
+                <tr><th scope="col">Sigla</th><th scope="col">Documento</th>
+                    <th scope="col">Área</th><th scope="col" class="text-end">Acción</th></tr>
+            </thead>
+            <tbody>
+                {% for documento, url in filas %}
+                <tr>
+                    <th scope="row"><span class="font-monospace">{{ documento.sigla }}</span></th>
+                    <td><a class="fw-semibold" href="{{ url }}">{{ documento.nombre }}</a></td>
+                    <td>{{ documento.grupo }}</td>
+                    <td class="text-end">
+                        <a class="btn btn-outline-primary btn-sm text-nowrap" href="{{ url }}"
+                           aria-label="{{ documento.accion }} · {{ documento.nombre }}">{{ documento.accion }}</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">
+                    {% if consulta or grupo %}No se encontraron documentos con esos filtros.
+                    {% else %}No hay documentos disponibles para esta empresa y tu rol.{% endif %}
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted mb-0 mt-3">El número y la fecha se gestionan en el formulario de cada documento.</p>
+</section>
+{% endblock %}

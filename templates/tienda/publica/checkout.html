@@ -1,0 +1,85 @@
+{% extends 'tienda/publica/base.html' %}
+{% load static l10n %}
+{% block title %}Finalizar pedido - {{ config.nombre_visible }}{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">Finalizar pedido</h1>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card"><div class="card-body">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {{ form.clave }}{{ form.sitio_web }}
+                {% if not vista_previa_cupon %}{{ form.non_field_errors }}{% endif %}
+                <div class="row g-3">
+                    {% for field in form.visible_fields %}{% if field.name != 'medio_pago' %}
+                    <div class="{% if field.name == 'notas_cliente' %}col-12{% else %}col-md-6{% endif %}">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.name == 'cupon_codigo' %}
+                        <button type="submit" class="btn btn-outline-secondary btn-sm mt-2"
+                                name="accion" value="aplicar_cupon">Aplicar cupón</button>
+                        {% endif %}
+                        {% if not vista_previa_cupon %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}{% endif %}
+                    </div>
+                    {% if field.name == 'notas_cliente' and form.config_domicilios %}
+                    <div class="col-12" data-mapa-entrega
+                         data-centro-lat="{{ form.config_domicilios.latitud|unlocalize }}"
+                         data-centro-lon="{{ form.config_domicilios.longitud|unlocalize }}">
+                        {{ form.latitud_entrega }}{{ form.longitud_entrega }}
+                        <label class="form-label fw-semibold" id="mapaEntregaEtiqueta">Marca el punto de entrega en el mapa</label>
+                        <div id="mapaEntregaLienzo" class="border rounded" style="height:300px;position:relative;z-index:0"
+                             role="application" aria-labelledby="mapaEntregaEtiqueta"></div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <button class="btn btn-outline-secondary btn-sm" type="button" data-ubicacion
+                                    data-latitud="id_latitud_entrega" data-longitud="id_longitud_entrega">Usar mi ubicación</button>
+                            <span class="small" role="status" data-ubicacion-aviso>Toca el mapa o arrastra el marcador hasta la puerta de tu casa.</span>
+                        </div>
+                        {% if not vista_previa_cupon %}{% for error in form.latitud_entrega.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                        {% for error in form.longitud_entrega.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}{% endif %}
+                        {% if form.config_domicilios.condiciones %}<p class="small text-muted mt-2 mb-0">{{ form.config_domicilios.condiciones }}</p>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% endif %}{% endfor %}
+                </div>
+                {% if form.config_domicilios %}
+                <datalist id="barriosDomicilio"></datalist>
+                {{ form.reglas_domicilio|json_script:"reglasDomicilio" }}
+                {% endif %}
+                {% if form.medios_pago|length > 1 or form.medios_pago.0.0 == 'en_linea' %}
+                <fieldset class="mt-4">
+                    <legend class="h6">¿Cómo quieres pagar?</legend>
+                    {% for valor, etiqueta in form.medios_pago %}
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="radio" name="medio_pago" id="mp-{{ valor }}" value="{{ valor }}" {% if form.medio_pago.value == valor or not form.medio_pago.value and forloop.first %}checked{% endif %}>
+                        <label class="form-check-label" for="mp-{{ valor }}">{{ etiqueta }}</label>
+                    </div>
+                    {% endfor %}
+                    <div class="form-text"><i class="bi bi-shield-lock" aria-hidden="true"></i> El pago en línea se hace en la página segura de Wompi; no guardamos datos de tu tarjeta.</div>
+                </fieldset>
+                {% endif %}
+                <button type="submit" class="btn btn-tienda mt-4 w-100">{% if form.medios_pago.0.0 == 'en_linea' %}Continuar al pago{% else %}Confirmar pedido{% endif %}</button>
+            </form>
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3"><div class="card-header bg-white fw-semibold">Resumen</div>
+            <ul class="list-group list-group-flush">
+            {% for l in lineas %}
+                <li class="list-group-item d-flex justify-content-between"><span>{{ l.cantidad }} × {{ l.producto.nombre }}</span><span>${{ l.subtotal|floatformat:0 }}</span></li>
+            {% endfor %}
+                {% if cupon_previo %}
+                <li class="list-group-item d-flex justify-content-between"><span>Cupón {{ cupon_previo.codigo }}</span><span>− ${{ descuento_cupon|floatformat:2 }}</span></li>
+                {% endif %}
+                <li class="list-group-item d-flex justify-content-between fw-bold"><span>Total</span><span>${{ total|floatformat:-2 }}</span></li>
+            </ul>
+        </div>
+        {% if config.instrucciones_entrega %}<div class="card mb-3"><div class="card-body small"><strong>Entrega</strong><br>{{ config.instrucciones_entrega|linebreaksbr }}</div></div>{% endif %}
+        {% if config.instrucciones_pago %}<div class="card"><div class="card-body small"><strong>Pago</strong><br>{{ config.instrucciones_pago|linebreaksbr }}</div></div>{% endif %}
+    </div>
+</div>
+{% if form.config_domicilios %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/domicilios_glt.js' %}?v=fase1-1"></script>
+{% endif %}
+{% endblock %}

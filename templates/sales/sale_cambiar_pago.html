@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Cambio de forma de pago {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Cambio de forma de pago · {{ venta.numero }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+<div class="card"><div class="card-body">
+    <p class="mb-1">Total de la venta: <strong>$ {{ venta.total|floatformat:0 }}</strong> (no cambia)</p>
+    <p class="small text-muted mb-3">Pago actual: {% for p in pagos_actuales %}{{ p.metodo_pago.nombre }} $ {{ p.valor|floatformat:0 }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    <div class="alert alert-info small py-2">Solo es posible mientras la caja de esta venta siga abierta. El efectivo se ajusta en esa caja con un
+        movimiento nuevo; los movimientos anteriores no se editan. El pago anterior y el nuevo quedan en el historial de la venta.</div>
+    <form method="post">{% csrf_token %}
+        {% for i in filas %}
+        <div class="row g-2 mb-2">
+            <div class="col-7"><select name="pago_metodo" class="form-select form-select-sm">
+                <option value="">{% if forloop.first %}Método de pago…{% else %}(opcional) otro método…{% endif %}</option>
+                {% for m in metodos %}<option value="{{ m.pk }}">{{ m.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-5"><input type="number" name="pago_valor" step="0.01" min="0" class="form-control form-control-sm" placeholder="Valor"></div>
+        </div>
+        {% endfor %}
+        <div class="form-text mb-3">Con pago mixto, los valores deben sumar exactamente $ {{ venta.total|floatformat:0 }}.</div>
+        <label class="form-label small fw-semibold">Motivo <span class="text-danger">*</span></label>
+        <textarea name="motivo" class="form-control" rows="2" minlength="5" required>{{ motivo }}</textarea>
+        <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="confirmar" id="confirmarPago" required>
+            <label class="form-check-label small" for="confirmarPago">Confirmo el cambio. Queda registrado con mi usuario, fecha y motivo.</label></div>
+        <div class="d-flex gap-2 mt-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm">Cancelar</a>
+            <button class="btn btn-primary btn-sm">Cambiar forma de pago</button></div>
+    </form>
+</div></div></div></div>
+{% endblock %}

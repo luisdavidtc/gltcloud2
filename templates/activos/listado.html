@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load core_extras %}
+{% block page_title %}Activos fijos{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-outline-secondary" href="{% url 'activos:depreciaciones' %}">Revisar depreciación mensual</a>
+    {% if request.rol_en_empresa == 'admin' %}
+    <a class="btn btn-outline-secondary" href="{% url 'activos:categorias' %}">Configurar categorías</a>
+    <a class="btn btn-outline-secondary" href="{% url 'activos:migracion' %}">Migrar activos</a>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'activos:exportar' 'xlsx' %}?{{ filtros }}">Excel</a>
+    <a class="btn btn-outline-secondary" href="{% url 'activos:exportar' 'pdf' %}?{{ filtros }}">PDF</a>
+</div>
+<form method="get" class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <label class="col-md">Categoría<select name="categoria" class="form-select">
+          <option value="">Todas</option>{% for categoria in categorias %}<option value="{{ categoria.pk }}" {% if request.GET.categoria == categoria.pk|stringformat:"s" %}selected{% endif %}>{{ categoria }}</option>{% endfor %}
+        </select></label>
+        <label class="col-md">Ubicación<input class="form-control" name="ubicacion" value="{{ request.GET.ubicacion }}"></label>
+        <label class="col-md">Responsable<input class="form-control" name="responsable" value="{{ request.GET.responsable }}"></label>
+        <label class="col-md">Adquisición desde<input class="form-control" type="date" name="desde" value="{{ request.GET.desde }}"></label>
+        <label class="col-md">Adquisición hasta<input class="form-control" type="date" name="hasta" value="{{ request.GET.hasta }}"></label>
+        <label class="col-md">Mes de depreciación<input class="form-control" type="month" name="mes" value="{{ mes|date:'Y-m' }}"></label>
+        <label class="col-md">Estado<select name="estado" class="form-select">
+          <option value="">Todos</option>
+          <option value="uso" {% if request.GET.estado == 'uso' %}selected{% endif %}>En uso</option>
+          <option value="total" {% if request.GET.estado == 'total' %}selected{% endif %}>Totalmente depreciados</option>
+          <option value="baja" {% if request.GET.estado == 'baja' %}selected{% endif %}>Dados de baja</option>
+          <option value="vencimiento" {% if request.GET.estado == 'vencimiento' %}selected{% endif %}>Vencen en 90 días</option>
+        </select></label>
+        <div class="col-auto"><button class="btn erp-btn-accent">Filtrar</button></div>
+    </div>
+</form>
+<div class="erp-card table-responsive">
+<table class="table align-middle mb-0">
+<thead><tr><th>Activo</th><th>Categoría</th><th>Adquisición</th><th>Ubicación</th><th>Responsable</th><th>Estado</th><th>Costo</th><th>Depreciación del mes</th><th>Acumulada</th><th>Valor en libros</th><th>Fin vida útil</th></tr></thead>
+<tbody>{% for activo, estado, fin, mensual in filas %}
+<tr>
+    <td><a href="{% url 'activos:detalle' activo.pk %}">{{ activo }}</a></td><td>{{ activo.categoria.nombre }}</td>
+    <td>{{ activo.fecha_adquisicion|date:"d/m/Y" }}</td><td>{{ activo.ubicacion|default:"—" }}</td>
+    <td>{{ activo.responsable|default_if_none:"—" }}</td><td>{{ estado }}</td>
+    <td>$ {{ activo.costo|importe_cop }}</td><td>$ {{ mensual|importe_cop }}</td>
+    <td>$ {{ activo.depreciacion_acumulada|importe_cop }}</td><td>$ {{ activo.valor_libros|importe_cop }}</td>
+    <td>{{ fin|date:"d/m/Y"|default:"—" }}</td>
+</tr>
+{% empty %}<tr><td colspan="11">No hay activos que coincidan con estos filtros.</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endblock %}

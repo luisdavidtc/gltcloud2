@@ -1,0 +1,60 @@
+/* ===========================================================
+   POS — opción "Venta a crédito" dentro del modal de cobro.
+   Solo estilos del bloque #creditoBox; no toca ningún otro
+   componente del POS. Usa los tokens del design-system.
+   =========================================================== */
+.erp-credito-box {
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-md, 0.65rem);
+    background: var(--erp-card-bg, #fff);
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.9rem;
+    transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+
+.erp-credito-box.is-on {
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, 0.08));
+    box-shadow: 0 0 0 3px rgba(15, 185, 177, 0.10);
+}
+
+.erp-credito-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.erp-credito-switch .form-check-input { cursor: pointer; width: 2.4em; height: 1.3em; }
+
+.erp-credito-panel { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--erp-card-border, #E7ECEF); }
+
+.erp-credito-cliente {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.erp-credito-cifras {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.erp-credito-cifras > div {
+    display: flex;
+    flex-direction: column;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    padding: 0.4rem 0.6rem;
+}
+
+.erp-credito-cifras strong { font-size: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .erp-credito-box { transition: none; }
+}

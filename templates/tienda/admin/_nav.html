@@ -1,0 +1,17 @@
+{% load privilegios %}
+<ul class="nav nav-pills mb-4 flex-wrap gap-1">
+    {% if 'tienda_online' in modulos_activos_codigos %}
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'resumen' %}active{% endif %}" href="{% url 'tienda:resumen' %}"><i class="bi bi-speedometer2"></i> Resumen</a></li>
+    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'editor' %}active{% endif %}" href="{% url 'tienda:editor_visual' %}"><i class="bi bi-layout-text-window"></i> Diseñador visual</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'diseno' %}active{% endif %}" href="{% url 'tienda:diseno' %}"><i class="bi bi-palette"></i> Diseño de tienda</a></li>
+    {% endif %}
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'catalogo' %}active{% endif %}" href="{% url 'tienda:catalogo' %}"><i class="bi bi-grid"></i> Catálogo online</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'pedidos' %}active{% endif %}" href="{% url 'tienda:pedidos' %}"><i class="bi bi-bag-check"></i> Pedidos</a></li>
+    {% endif %}
+    {% if 'domicilios_glt' in modulos_activos_codigos and request|puede:'tienda.ajustes' %}<li class="nav-item"><a class="nav-link {% if seccion_tienda == 'domicilios' %}active{% endif %}" href="{% url 'tienda:domicilios_panel' %}"><i class="bi bi-truck"></i> Domicilios GLT</a></li>{% endif %}
+    {% if 'tienda_online' in modulos_activos_codigos %}{% if request.rol_en_empresa == 'admin' or user.is_superuser %}
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'pagos' %}active{% endif %}" href="{% url 'tienda:pagos' %}"><i class="bi bi-credit-card"></i> Pagos en línea</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion_tienda == 'configuracion' %}active{% endif %}" href="{% url 'tienda:configuracion' %}"><i class="bi bi-gear"></i> Configuración</a></li>
+    {% endif %}{% endif %}
+</ul>

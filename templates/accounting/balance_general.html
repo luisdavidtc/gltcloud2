@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
+    <h5 class="mb-0 mt-1"><i class="bi bi-bank me-1"></i> Balance general</h5>
+  </div>
+  {% if cuadrado %}
+  <span class="badge bg-success"><i class="bi bi-check-circle"></i> Cuadrado</span>
+  {% else %}
+  <span class="badge bg-warning text-dark">Diferencia ${{ diferencia|importe_cop }}</span>
+  {% endif %}
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Fecha de corte</label>
+      <input type="date" name="hasta" class="form-control" value="{{ hasta_str }}">
+    </div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100">Generar</button></div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="erp-card p-3"><div class="text-muted small">Total activo</div><div class="fs-5 fw-semibold">${{ total_activo|importe_cop }}</div></div></div>
+  <div class="col-md-4"><div class="erp-card p-3"><div class="text-muted small">Total pasivo</div><div class="fs-5 fw-semibold">${{ total_pasivo|importe_cop }}</div></div></div>
+  <div class="col-md-4"><div class="erp-card p-3"><div class="text-muted small">Patrimonio + resultado</div><div class="fs-5 fw-semibold">${{ total_patrimonio|importe_cop }}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="erp-card p-0 mb-3">
+      <div class="px-3 py-2 border-bottom fw-semibold">Activo</div>
+      <table class="table table-sm mb-0">
+        <tbody>
+        {% for f in activos %}
+          <tr>
+            <td><code>{{ f.codigo }}</code> {{ f.nombre }}</td>
+            <td class="text-end">${{ f.saldo|importe_cop }}</td>
+          </tr>
+        {% empty %}<tr><td class="text-muted text-center py-3">Sin saldos de activo</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr class="fw-semibold"><td>Total activo</td><td class="text-end">${{ total_activo|importe_cop }}</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="erp-card p-0 mb-3">
+      <div class="px-3 py-2 border-bottom fw-semibold">Pasivo</div>
+      <table class="table table-sm mb-0">
+        <tbody>
+        {% for f in pasivos %}
+          <tr>
+            <td><code>{{ f.codigo }}</code> {{ f.nombre }}</td>
+            <td class="text-end">${{ f.saldo|importe_cop }}</td>
+          </tr>
+        {% empty %}<tr><td class="text-muted text-center py-3">Sin saldos de pasivo</td></tr>{% endfor %}
+        </tbody>
+        <tfoot><tr class="fw-semibold"><td>Total pasivo</td><td class="text-end">${{ total_pasivo|importe_cop }}</td></tr></tfoot>
+      </table>
+    </div>
+    <div class="erp-card p-0">
+      <div class="px-3 py-2 border-bottom fw-semibold">Patrimonio</div>
+      <table class="table table-sm mb-0">
+        <tbody>
+        {% for f in patrimonio %}
+          <tr>
+            <td><code>{{ f.codigo }}</code> {{ f.nombre }}</td>
+            <td class="text-end">${{ f.saldo|importe_cop }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="2" class="text-muted small px-3 py-2">Sin cuentas de patrimonio con saldo</td></tr>{% endfor %}
+          <tr>
+            <td>Resultado del ejercicio</td>
+            <td class="text-end {% if utilidad_ejercicio < 0 %}text-danger{% endif %}">${{ utilidad_ejercicio|importe_cop }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="fw-semibold"><td>Total patrimonio</td><td class="text-end">${{ total_patrimonio|importe_cop }}</td></tr>
+          <tr class="fw-semibold table-light"><td>Pasivo + patrimonio</td><td class="text-end">${{ total_pasivo_patrimonio|importe_cop }}</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+<p class="small text-muted mt-3">Calculado solo con asientos <strong>contabilizados</strong> hasta la fecha de corte. El resultado del ejercicio se obtiene de clases 4–7 del PUC.</p>
+{% endblock %}

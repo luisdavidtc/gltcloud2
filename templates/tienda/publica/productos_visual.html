@@ -1,0 +1,6 @@
+<h2>{{ titulo }}</h2>
+<div class="dv-productos">
+    {% for pe in lista %}{% include 'tienda/componentes/tarjeta_producto.html' %}
+    {% empty %}{% if editor_previa %}<p>Los productos disponibles aparecen aquí.</p>{% endif %}{% endfor %}
+</div>
+<a class="btn btn-contorno mt-3" href="{{ url_catalogo }}">Ver catálogo completo</a>

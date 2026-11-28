@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-people-fill me-1"></i> Nómina electrónica</h5>
+    <div class="d-flex gap-2">
+        {% if request|puede:'nomina.empleados' or user.es_admin %}
+        <a href="{% url 'nomina:empleado_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-person-plus"></i> Nuevo empleado</a>
+        {% endif %}
+        <a href="{% url 'nomina:periodo_create' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-calendar-plus"></i> Nuevo período</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="erp-card p-3 h-100">
+            <div class="text-muted small">Empleados activos</div>
+            <div class="fs-3 fw-semibold">{{ empleados_activos }}</div>
+            <a href="{% url 'nomina:empleado_list' %}" class="small">Ver listado →</a>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="erp-card p-3 h-100">
+            <div class="text-muted small">Anticipos pendientes</div>
+            <div class="fs-3 fw-semibold">${{ anticipos_pendientes_total|floatformat:0 }}</div>
+            <div class="small text-muted">{{ anticipos_pendientes_cant }} registro(s)</div>
+            <a href="{% url 'nomina:anticipo_list' %}?estado=pendiente" class="small">Ver anticipos →</a>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="erp-card p-3 h-100">
+            <div class="text-muted small mb-2">Accesos rápidos</div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'nomina:empleado_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-people"></i> Empleados</a>
+                <a href="{% url 'nomina:anticipo_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-cash-coin"></i> Anticipos</a>
+                <a href="{% url 'nomina:novedad_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-journal-plus"></i> Novedades</a>
+                <a href="{% url 'nomina:periodo_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar3"></i> Períodos</a>
+                <a href="{% url 'nomina:reportes' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart"></i> Reportes</a>
+                <a href="{% url 'ingresos_egresos:gasto_create' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up"></i> Registrar gasto / anticipo</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-5">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Períodos abiertos</h6>
+            {% if periodos_abiertos %}
+            <ul class="list-group list-group-flush">
+                {% for p in periodos_abiertos %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <a href="{% url 'nomina:periodo_detail' p.pk %}">{{ p }}</a>
+                    <span class="badge bg-success">{{ p.get_estado_display }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted small mb-0">No hay períodos abiertos. <a href="{% url 'nomina:periodo_create' %}">Crear uno</a>.</p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Últimas liquidaciones</h6>
+            {% if ultimas_liquidaciones %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>Empleado</th><th>Período</th><th class="text-end">Neto</th><th>Estado</th></tr></thead>
+                    <tbody>
+                    {% for l in ultimas_liquidaciones %}
+                    <tr>
+                        <td><a href="{% url 'nomina:liquidacion_detail' l.pk %}">{{ l.empleado.nombre_completo }}</a></td>
+                        <td>{{ l.periodo }}</td>
+                        <td class="text-end">${{ l.neto_pagar|floatformat:0 }}</td>
+                        <td><span class="badge bg-{% if l.estado == 'pagada' %}success{% elif l.estado == 'calculada' %}info{% else %}secondary{% endif %}">{{ l.get_estado_display }}</span></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">Aún no hay liquidaciones.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

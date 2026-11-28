@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block extra_css %}{% include 'creditos/_print_css.html' %}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <h5 class="mb-0"><i class="bi bi-person-lines-fill me-1"></i> {{ cliente.nombre_completo }} <small class="text-muted">· {{ cliente.documento }}</small></h5>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+        <a href="{% url 'creditos:cartera' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Cartera</a>
+    </div>
+</div>
+<div class="erp-card p-3 mb-3">
+    <div class="fw-bold">{{ config.empresa.nombre_comercial }}</div>
+    <div class="small text-muted">Estado de cuenta del cliente al {{ hoy|date:'d/m/Y' }}</div>
+    <div class="row g-3 mt-1">
+        <div class="col-6"><div class="small text-muted">Saldo total por cobrar</div><div class="fs-4 fw-bold text-danger">$ {{ datos.saldo_total|floatformat:0 }}</div></div>
+        <div class="col-6"><div class="small text-muted">Mora causada sin liquidar</div><div class="fs-4 fw-bold">$ {{ datos.mora_total|floatformat:0 }}</div></div>
+    </div>
+</div>
+<div class="erp-card p-3 p-md-4">
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Factura</th><th>Fecha</th><th class="text-end">Valor</th><th class="text-end">Abonado</th><th class="text-end">Saldo</th><th>Próx. vence</th><th>Estado</th><th class="no-print"></th></tr></thead>
+            <tbody>
+            {% for c in datos.creditos %}
+            <tr>
+                <td>{{ c.numero_factura_display }}</td><td>{{ c.fecha_creacion|date:'d/m/Y' }}</td>
+                <td class="text-end">$ {{ c.valor_total|floatformat:0 }}</td>
+                <td class="text-end text-success">$ {{ c.total_abonado|floatformat:0 }}</td>
+                <td class="text-end fw-bold">$ {{ c.saldo_pendiente|floatformat:0 }}</td>
+                <td>{{ c.fecha_vencimiento|date:'d/m/Y'|default:'—' }}</td>
+                <td>{% include 'creditos/_estado_badge.html' %}</td>
+                <td class="text-end no-print"><a href="{% url 'creditos:estado_cuenta' c.pk %}" class="btn btn-sm btn-outline-primary">Detalle</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-4">El cliente no tiene créditos.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

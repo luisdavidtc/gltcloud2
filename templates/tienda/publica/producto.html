@@ -1,0 +1,74 @@
+{% extends 'tienda/publica/base.html' %}
+{% block title %}{{ producto.nombre }} - {{ config.nombre_visible }}{% endblock %}
+{% block content %}
+<nav class="tv-migas" aria-label="Ruta de navegación">
+    <a href="{% url 'tienda_publica:catalogo' slug %}">Inicio</a><span aria-hidden="true">/</span>
+    {% if producto.categoria %}<a href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ producto.categoria_id }}">{{ producto.categoria.nombre }}</a><span aria-hidden="true">/</span>{% endif %}
+    <span aria-current="page">{{ producto.nombre }}</span>
+</nav>
+<div class="tv-ficha">
+    <div class="tv-ficha__galeria">
+        {% include 'tienda/componentes/galeria_producto.html' %}
+        {% if pe.disponibilidad == 'agotado' %}<span class="tv-etiqueta tv-etiqueta--agotado">Agotado</span>
+        {% elif pe.es_nuevo %}<span class="tv-etiqueta tv-etiqueta--nuevo">Nuevo</span>{% endif %}
+    </div>
+    <div class="tv-ficha__info">
+        {% if producto.marca %}<div class="tv-ficha__marca">{{ producto.marca }}{% if producto.modelo %} · {{ producto.modelo }}{% endif %}</div>{% endif %}
+        <h1 class="tv-ficha__titulo">{{ producto.nombre }}</h1>
+        <div class="tv-ficha__precio">${{ pe.precio_venta|floatformat:0 }}</div>
+        <div class="tv-ficha__nota">IVA incluido cuando aplica.</div>
+        <div class="tv-ficha__estado tv-disp--{{ pe.disponibilidad }}">
+            <i class="bi {% if pe.disponibilidad == 'agotado' %}bi-x-circle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i>
+            {% if pe.disponibilidad == 'agotado' %}Sin existencias por ahora{% elif pe.disponibilidad == 'pocas' %}Quedan pocas unidades{% else %}Disponible{% endif %}
+        </div>
+        {% if producto.descripcion %}<p class="tv-ficha__resumen">{{ producto.descripcion|truncatechars:220 }}</p>{% endif %}
+
+        {% if variantes_publicas|length > 1 %}
+        <nav class="mb-3" aria-label="Variantes disponibles">
+            <p class="fw-semibold small mb-2">Variantes disponibles</p>
+            <div class="d-flex flex-wrap gap-2">
+                {% for variante in variantes_publicas %}
+                <a class="btn btn-sm {% if variante.pk == pe.pk %}btn-tienda{% else %}btn-contorno{% endif %}" href="{% url 'tienda_publica:producto' slug variante.producto_id %}"{% if variante.pk == pe.pk %} aria-current="true"{% endif %}>
+                    {% for valor in variante.producto.atributos_variante.values %}{{ valor }}{% if not forloop.last %} · {% endif %}{% empty %}Referencia base{% endfor %}
+                    · ${{ variante.precio_venta|floatformat:0 }}
+                </a>
+                {% endfor %}
+            </div>
+        </nav>
+        {% endif %}
+        {% if pe.disponibilidad != 'agotado' %}
+        <form method="post" action="{% url 'tienda_publica:carrito_agregar' slug producto.pk %}" class="tv-ficha__compra">
+            {% csrf_token %}
+            <label class="tv-ficha__etq" for="cantidad">Cantidad</label>
+            <div class="tv-qty" role="group" aria-label="Cantidad">
+                <button type="button" data-qty="-1" aria-label="Quitar una unidad"><i class="bi bi-dash" aria-hidden="true"></i></button>
+                <input id="cantidad" type="number" name="cantidad" value="1" min="1" max="{{ maximo }}" inputmode="numeric">
+                <button type="button" data-qty="1" aria-label="Agregar una unidad"><i class="bi bi-plus" aria-hidden="true"></i></button>
+            </div>
+            <button type="submit" class="btn btn-tienda btn-lg w-100"><i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar al carrito</button>
+        </form>
+        {% endif %}
+        {% if whatsapp_numero %}
+        {% with msg="Hola, me interesa: "|add:producto.nombre %}
+        <a class="btn btn-contorno btn-lg w-100 mt-2" href="https://wa.me/{{ whatsapp_numero }}?text={{ msg|urlencode }}" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i> Preguntar por WhatsApp</a>
+        {% endwith %}
+        {% endif %}
+
+        <ul class="tv-ficha__garantias">
+            {% for b in beneficios|slice:':3' %}<li><i class="bi {{ b.icono }}" aria-hidden="true"></i> {{ b.titulo }}</li>{% endfor %}
+        </ul>
+        <div class="tv-acordeon">
+            {% if producto.descripcion %}<details open><summary>Descripción</summary><div>{{ producto.descripcion|linebreaksbr }}</div></details>{% endif %}
+            {% if config.instrucciones_entrega %}<details><summary>Entrega y recogida</summary><div>{{ config.instrucciones_entrega|linebreaksbr }}</div></details>{% endif %}
+            {% if config.instrucciones_pago %}<details><summary>Formas de pago</summary><div>{{ config.instrucciones_pago|linebreaksbr }}</div></details>{% endif %}
+        </div>
+    </div>
+</div>
+{% include 'tienda/componentes/bloque_productos.html' with titulo='También te puede gustar' productos=relacionados %}
+<dialog class="tv-lightbox" data-lightbox aria-label="Foto ampliada">
+    <button type="button" class="tv-lightbox__cerrar" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    <button type="button" class="tv-lightbox__nav tv-lightbox__nav--prev" data-lb-dir="-1" aria-label="Foto anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+    <button type="button" class="tv-lightbox__nav tv-lightbox__nav--next" data-lb-dir="1" aria-label="Foto siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    <img src="" alt="">
+</dialog>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% if pasos_pago %}
+<ol class="portal-pasos list-unstyled d-flex flex-wrap gap-2 mb-3">
+    {% for n, t, actual, hecho in pasos_pago %}<li class="portal-paso {% if actual %}actual{% endif %} {% if hecho %}hecho{% endif %}"><span>{{ n }}</span> {{ t }}</li>{% endfor %}
+</ol>
+<div class="alert alert-warning small"><i class="bi bi-cone-striped"></i> <strong>Simulación de pago:</strong> no hay pasarela ni banco conectado, no se cobra nada y ninguna obligación se marca como pagada.</div>
+{% endif %}
+<h1 class="h3 fw-bold">{{ p.titulo }}</h1>
+{% if p.descripcion %}<p class="text-muted">{{ p.descripcion }}</p>{% endif %}
+{% include plantilla_tipo %}

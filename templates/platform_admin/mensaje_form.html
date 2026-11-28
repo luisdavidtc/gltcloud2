@@ -1,0 +1,72 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}{% if mensaje %}Editar{% else %}Nuevo{% endif %} mensaje - Superadmin{% endblock %}
+{% block page_title %}{% if mensaje %}Editar mensaje{% else %}Nuevo mensaje{% endif %}{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="card" style="max-width: 820px;">
+    {% csrf_token %}
+    <div class="card-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ form.titulo.id_for_label }}">Título</label>
+            {{ form.titulo }}{{ form.titulo.errors }}
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ form.contenido.id_for_label }}">Mensaje</label>
+            {{ form.contenido }}{{ form.contenido.errors }}
+            <div class="form-text">Texto simple; los saltos de línea y los enlaces se respetan.</div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.imagen.id_for_label }}">Imagen (JPG, PNG, WEBP o GIF)</label>
+                <input type="file" name="imagen" id="{{ form.imagen.id_for_label }}" accept="image/*" class="form-control">
+                {{ form.imagen.errors }}
+                {% if mensaje and mensaje.imagen_datos %}
+                <div class="mt-2"><img src="{{ mensaje.imagen_data_uri }}" alt="" style="max-height: 80px;" class="rounded border">
+                    <div class="form-check mt-1">{{ form.quitar_imagen }} <label class="form-check-label small" for="{{ form.quitar_imagen.id_for_label }}">Quitar la imagen actual</label></div></div>
+                {% endif %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.video_url.id_for_label }}">Video (enlace)</label>
+                {{ form.video_url }}{{ form.video_url.errors }}
+                <div class="form-text">YouTube, Vimeo o un archivo .mp4/.webm.</div>
+            </div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.boton_texto.id_for_label }}">Texto del botón (opcional)</label>
+                {{ form.boton_texto }}{{ form.boton_texto.errors }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.boton_url.id_for_label }}">Enlace del botón</label>
+                {{ form.boton_url }}{{ form.boton_url.errors }}
+            </div>
+        </div>
+
+        <hr>
+        <div class="mb-3">
+            <div class="form-check mb-2">{{ form.todas_las_empresas }} <label class="form-check-label fw-semibold" for="{{ form.todas_las_empresas.id_for_label }}">Todas las empresas</label></div>
+            <label class="form-label small text-muted" for="{{ form.empresas.id_for_label }}">…o elige una o varias (Ctrl/Cmd + clic)</label>
+            {{ form.empresas }}{{ form.empresas.errors }}
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Roles que lo ven <span class="text-muted fw-normal">(ninguno marcado = todos)</span></label>
+            <div class="d-flex flex-wrap gap-3">
+                {% for r in form.roles_sel %}<div class="form-check">{{ r.tag }} <label class="form-check-label" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}
+            </div>
+        </div>
+        <div class="mb-4" style="max-width: 220px;">
+            <label class="form-label fw-semibold" for="{{ form.dias_vigencia.id_for_label }}">Días de vigencia</label>
+            {{ form.dias_vigencia }}{{ form.dias_vigencia.errors }}
+            <div class="form-text">Cuenta desde que lo publiques.</div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            <button type="submit" name="previsualizar" value="1" class="btn btn-outline-primary"><i class="bi bi-eye"></i> Guardar y ver vista previa</button>
+            <a href="{% url 'platform_admin:mensaje_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

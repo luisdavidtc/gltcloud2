@@ -1,0 +1,39 @@
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">{% if tecnico_editado %}Editar técnico{% else %}Registrar técnico{% endif %}</h2>
+        <form method="post" action="{% url 'accounts:user_list' %}?tab=tecnicos" class="row g-3 align-items-end">
+            {% csrf_token %}
+            {% if tecnico_editado %}<input type="hidden" name="tecnico" value="{{ tecnico_editado.pk }}">{% endif %}
+            {{ tecnico_form.non_field_errors }}
+            {% for campo in tecnico_form %}
+            <div class="col-md-auto">
+                <label class="form-label d-block" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}
+                {{ campo.errors }}
+            </div>
+            {% endfor %}
+            <div class="col-md-auto">
+                <button class="btn btn-primary" type="submit">Guardar técnico</button>
+                {% if tecnico_editado %}<a class="btn btn-secondary" href="{% url 'accounts:user_list' %}?tab=tecnicos">Cancelar</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+<div class="card table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Técnico</th><th>Categoría</th><th>Comisión</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for tecnico in tecnicos %}
+        <tr>
+            <td>{{ tecnico.nombre }}</td>
+            <td>{{ tecnico.categoria }}</td>
+            <td>{{ tecnico.porcentaje }} %</td>
+            <td>{% if tecnico.activo %}Activo{% else %}Inactivo{% endif %}</td>
+            <td><a href="{% url 'accounts:user_list' %}?tab=tecnicos&amp;editar={{ tecnico.pk }}" class="btn btn-sm btn-outline-primary">Editar</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">Aún no hay técnicos registrados.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

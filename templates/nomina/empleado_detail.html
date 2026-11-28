@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-person-badge me-1"></i> {{ empleado.nombre_completo }}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'nomina:empleado_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Listado</a>
+        <a href="{% url 'nomina:empleado_edit' empleado.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
+        <a href="{% url 'nomina:contrato_create' empleado.pk %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-file-earmark-text"></i> Nuevo contrato</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Datos personales</h6>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-4">Documento</dt><dd class="col-sm-8">{{ empleado.tipo_documento }} {{ empleado.documento }}</dd>
+                <dt class="col-sm-4">Estado</dt>
+                <dd class="col-sm-8">
+                    <span class="badge bg-{% if empleado.estado == 'activo' %}success{% elif empleado.estado == 'retirado' %}danger{% else %}secondary{% endif %}">
+                        {{ empleado.get_estado_display }}
+                    </span>
+                </dd>
+                <dt class="col-sm-4">Cargo</dt><dd class="col-sm-8">{{ empleado.cargo|default:"—" }}</dd>
+                <dt class="col-sm-4">Correo</dt><dd class="col-sm-8">{{ empleado.email|default:"—" }}</dd>
+                <dt class="col-sm-4">Teléfono</dt><dd class="col-sm-8">{{ empleado.telefono|default:"—" }}</dd>
+                <dt class="col-sm-4">Ciudad</dt><dd class="col-sm-8">{{ empleado.ciudad|default:"—" }}</dd>
+                <dt class="col-sm-4">Ingreso</dt><dd class="col-sm-8">{{ empleado.fecha_ingreso|date:"d/m/Y"|default:"—" }}</dd>
+                <dt class="col-sm-4">Cuenta</dt><dd class="col-sm-8">{{ empleado.banco }} {{ empleado.cuenta_bancaria|default:"—" }}</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Contrato vigente</h6>
+            {% if contrato %}
+            <dl class="row mb-0 small">
+                <dt class="col-sm-5">Tipo</dt><dd class="col-sm-7">{{ contrato.get_tipo_display }}</dd>
+                <dt class="col-sm-5">Salario base</dt><dd class="col-sm-7">${{ contrato.salario_base|floatformat:0 }}</dd>
+                <dt class="col-sm-5">Aux. transporte</dt><dd class="col-sm-7">${{ contrato.auxilio_transporte|floatformat:0 }}</dd>
+                <dt class="col-sm-5">Inicio</dt><dd class="col-sm-7">{{ contrato.fecha_inicio|date:"d/m/Y" }}</dd>
+                <dt class="col-sm-5">Fin</dt><dd class="col-sm-7">{{ contrato.fecha_fin|date:"d/m/Y"|default:"Indefinido" }}</dd>
+                <dt class="col-sm-5">EPS / Pensión</dt><dd class="col-sm-7">{{ contrato.eps|default:"—" }} / {{ contrato.fondo_pension|default:"—" }}</dd>
+            </dl>
+            {% else %}
+            <p class="text-muted small mb-0">Sin contrato activo. <a href="{% url 'nomina:contrato_create' empleado.pk %}">Crear contrato</a>.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="erp-card p-3">
+            <h6 class="mb-2">Anticipos pendientes</h6>
+            <div class="fs-4 fw-semibold text-danger">${{ historial.total_anticipos_pendientes|floatformat:0 }}</div>
+            {% if historial.anticipos_pendientes %}
+            <ul class="list-unstyled small mt-2 mb-0">
+                {% for a in historial.anticipos_pendientes %}
+                <li class="d-flex justify-content-between border-bottom py-1">
+                    <span>{{ a.fecha|date:"d/m/Y" }} · {{ a.get_tipo_display }}</span>
+                    <span>${{ a.valor|floatformat:0 }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="erp-card p-3">
+            <h6 class="mb-3">Historial de pagos y anticipos</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th class="text-end">Valor</th><th>Estado</th></tr></thead>
+                    <tbody>
+                    {% for a in historial.anticipos %}
+                    <tr>
+                        <td>{{ a.fecha|date:"d/m/Y" }}</td>
+                        <td>{{ a.get_tipo_display }}</td>
+                        <td>{{ a.descripcion|truncatechars:40 }}</td>
+                        <td class="text-end">${{ a.valor|floatformat:0 }}</td>
+                        <td><span class="badge bg-{% if a.estado == 'pendiente' %}warning{% elif a.estado == 'descontado' %}success{% else %}secondary{% endif %}">{{ a.get_estado_display }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-muted text-center">Sin anticipos registrados.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if historial.liquidaciones %}
+            <h6 class="mt-4 mb-2">Liquidaciones</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>Período</th><th class="text-end">Neto</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                    {% for l in historial.liquidaciones %}
+                    <tr>
+                        <td>{{ l.periodo }}</td>
+                        <td class="text-end">${{ l.neto_pagar|floatformat:0 }}</td>
+                        <td><span class="badge bg-{% if l.estado == 'pagada' %}success{% elif l.estado == 'calculada' %}info{% else %}secondary{% endif %}">{{ l.get_estado_display }}</span></td>
+                        <td><a href="{% url 'nomina:liquidacion_detail' l.pk %}" class="btn btn-sm btn-outline-secondary">Ver</a></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

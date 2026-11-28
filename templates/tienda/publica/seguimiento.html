@@ -1,0 +1,13 @@
+{% extends 'tienda/publica/base.html' %}
+{% block title %}Seguimiento de pedido - {{ config.nombre_visible }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-7 col-lg-5">
+    <h1 class="h4 mb-2">Seguimiento de pedido</h1>
+    <p class="text-muted">Pega el código de seguimiento que recibiste al finalizar tu pedido.</p>
+    <form method="get" class="d-flex gap-2">
+        <label class="visually-hidden" for="codigo">Código de seguimiento</label>
+        <input id="codigo" name="codigo" value="{{ codigo }}" class="form-control" placeholder="Código de seguimiento" autocomplete="off" required>
+        <button class="btn btn-tienda" type="submit">Consultar</button>
+    </form>
+</div></div>
+{% endblock %}

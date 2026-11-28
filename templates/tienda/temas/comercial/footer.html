@@ -1,0 +1,20 @@
+<footer class="tv-footer">
+    <div class="container">
+        <div class="tv-footer__cols">
+            <div>
+                <h2 class="tv-footer__t">{{ config.nombre_visible }}</h2>
+                <p>{{ config.texto_pie|default:config.eslogan }}</p>
+            </div>
+            <div><h2 class="tv-footer__t">Contacto</h2>{% include 'tienda/componentes/contacto_pie.html' %}</div>
+            <div>
+                <h2 class="tv-footer__t">Compra</h2>
+                <ul class="tv-footer__lista">
+                    <li><a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Catálogo</a></li>
+                    <li><a href="{% url 'tienda_publica:carrito' slug %}">Mi carrito</a></li>
+                    <li><a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="tv-footer__legal">© {% now 'Y' %} {{ config.nombre_visible }}. Todos los derechos reservados.</div>
+    </div>
+</footer>

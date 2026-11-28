@@ -1,0 +1,7 @@
+<aside class="tv-sidebar d-none d-lg-block" aria-label="Explorar la tienda">
+    <div class="tv-sidebar__title"><i class="bi bi-list" aria-hidden="true"></i> Categorías</div>
+    {% include 'tienda/componentes/menu_categorias.html' with menu_id='escritorio' %}
+</aside>
+<button type="button" class="btn btn-contorno tv-sidebar-trigger d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#tv-offcanvas" aria-controls="tv-offcanvas">
+    <i class="bi bi-list" aria-hidden="true"></i> Categorías{% if es_catalogo %} y orden{% endif %}
+</button>

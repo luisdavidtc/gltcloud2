@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-cash-coin me-1"></i> Pagos y abonos recibidos</h5>
+    <a href="?{{ querystring }}{% if querystring %}&{% endif %}formato=excel" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+</div>
+<div class="erp-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Cliente, documento o factura..."></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Desde</label><input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}" class="form-control"></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Hasta</label><input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}" class="form-control"></div>
+        <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Método</label>
+            <select name="metodo" class="form-select"><option value="">Todos</option>{% for m in metodos %}<option value="{{ m.pk }}" {% if metodo == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><button class="btn erp-btn-accent w-100"><i class="bi bi-funnel"></i> Filtrar</button></div>
+    </form>
+</div>
+<div class="erp-card p-3 p-md-4">
+    <div class="small text-muted mb-2">Total neto de los pagos listados (descuenta reversos): <strong class="text-success">$ {{ total_pagos|floatformat:0 }}</strong></div>
+    <div class="table-responsive">
+        <table class="table erp-cart-table align-middle mb-0">
+            <thead><tr><th>Fecha</th><th>Cliente</th><th>Factura</th><th>Tipo</th><th>Método</th><th class="text-end">Valor</th><th class="text-end">Saldo después</th><th>Registró</th></tr></thead>
+            <tbody>
+            {% for a in pagos %}
+            <tr>
+                <td>{{ a.fecha|date:'d/m/Y H:i' }}</td>
+                <td>{{ a.credito.cliente.nombre_completo }}</td>
+                <td><a href="{% url 'creditos:credito_detail' a.credito.pk %}">{{ a.credito.numero_factura_display }}</a></td>
+                <td>{% if a.valor < 0 %}<span class="badge bg-secondary">Reverso</span>{% elif a.tipo == 'cuota' %}<span class="badge bg-primary">Pago de cuota</span>{% else %}<span class="badge bg-info text-dark">Abono</span>{% endif %}</td>
+                <td>{{ a.metodo_pago.nombre }}</td>
+                <td class="text-end fw-semibold {% if a.valor < 0 %}text-danger{% else %}text-success{% endif %}">$ {{ a.valor|floatformat:0 }}</td>
+                <td class="text-end text-muted">{% if a.saldo_posterior is not None %}$ {{ a.saldo_posterior|floatformat:0 }}{% else %}—{% endif %}</td>
+                <td>{{ a.registrado_por.username|default:'—' }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-5">No hay pagos con esos filtros.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagos.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between mt-3 small">
+        <span>Página {{ pagos.number }} de {{ pagos.paginator.num_pages }}</span>
+        <span>
+            {% if pagos.has_previous %}<a href="?q={{ q|urlencode }}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&metodo={{ metodo }}&page={{ pagos.previous_page_number }}">Anterior</a>{% endif %}
+            {% if pagos.has_next %} <a href="?q={{ q|urlencode }}&desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&metodo={{ metodo }}&page={{ pagos.next_page_number }}">Siguiente</a>{% endif %}
+        </span>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

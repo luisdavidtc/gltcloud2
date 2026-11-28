@@ -1,0 +1,61 @@
+{% load static diseno_visual %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if editor_previa %}<meta name="referrer" content="no-referrer">{% endif %}
+    <title>{% block title %}{{ config.nombre_visible }}{% endblock %}</title>
+    <link href="{% static 'vendor/ui/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/ui/bootstrap-icons.css' %}" rel="stylesheet">
+    <link href="{% static 'tienda/css/base.css' %}" rel="stylesheet">
+    <link href="{% static tema.css %}" rel="stylesheet">
+    <link href="{% static 'tienda/css/escaparate.css' %}" rel="stylesheet">
+    <style>
+        :root {
+            --t-primario: {{ estilo.primario }}; --t-secundario: {{ estilo.secundario }}; --t-acento: {{ estilo.acento }};
+            --t-sobre-primario: {{ estilo.sobre_primario }}; --t-sobre-secundario: {{ estilo.sobre_secundario }};
+            --t-sobre-acento: {{ estilo.sobre_acento }}; --t-precio: {{ estilo.precio }};
+            {% if config.usar_colores_del_tema %}
+            --t-primario: #1753c7; --t-acento: #1753c7; --t-precio: #1753c7; --t-sobre-primario: #fff; --t-sobre-acento: #fff;
+            {% endif %}
+            --t-fuente: {{ estilo.fuente|safe }}; --t-fuente-titulos: {{ estilo.fuente_titulos|safe }};
+        }
+    </style>
+    {% if diseno_visual %}
+    <link href="{% static 'tienda/css/diseno_publico.css' %}" rel="stylesheet">
+    <style>{% css_diseno diseno_visual pagina_visual %}</style>
+    {% endif %}
+    {% if not editor_previa %}<script>document.documentElement.classList.add('js');</script>{% endif %}
+</head>
+<body class="tv tema-{{ tema.codigo }}{% if diseno_visual %} dv-publica{% endif %}{% if modo_previa %} es-previa{% endif %}">
+{% if modo_previa and not editor_previa %}{% include 'tienda/admin/_barra_previa.html' %}{% endif %}
+<a class="tv-skip" href="#contenido">Saltar al contenido</a>
+<div class="tv-sitio" {% if modo_previa and not editor_previa %}inert{% endif %}>
+    {% block encabezado %}{% include tema_dir|add:'/header.html' %}{% endblock %}
+    <main id="contenido" class="tv-main">
+        {% block content_wrap %}
+        <div class="container py-4">
+            {% if not modo_previa %}{% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
+            {% endfor %}{% endif %}
+            {% block content %}{% endblock %}
+        </div>
+        {% endblock %}
+    </main>
+    {% block pie %}{% include tema_dir|add:'/footer.html' %}{% endblock %}
+    {% if not editor_previa %}{% block navegacion_movil %}{% include 'tienda/componentes/nav_movil.html' %}{% endblock %}{% endif %}
+</div>
+{% if not editor_previa %}<script src="{% static 'vendor/ui/bootstrap.bundle.min.js' %}" defer></script>
+<script src="{% static 'tienda/js/tienda.js' %}" defer></script>
+<script>
+    /* Selector de cantidad (+/−) y orden del listado. Sin JS el campo numérico y el botón "Aplicar" siguen funcionando. */
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-qty]'); if (!b) return;
+        var i = b.parentElement.querySelector('input'); if (!i) return;
+        var v = (parseInt(i.value, 10) || 1) + parseInt(b.dataset.qty, 10);
+        i.value = Math.min(parseInt(i.max, 10) || 99, Math.max(parseInt(i.min, 10) || 1, v));
+    });
+    document.addEventListener('change', function (e) { if (e.target.matches('[data-autosubmit]')) e.target.form.submit(); });
+</script>{% endif %}
+</body>
+</html>

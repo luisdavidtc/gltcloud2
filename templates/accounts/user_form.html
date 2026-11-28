@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        {% for field in form %}
+                        <div class="{% if field.name == 'is_active' or field.name == 'es_dueno' %}col-12{% else %}col-md-6{% endif %}">
+                            {% if field.name == 'is_active' or field.name == 'es_dueno' %}
+                                <div class="form-check mt-2">
+                                    {{ field }}
+                                    <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                </div>
+                            {% else %}
+                                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                            {% endif %}
+                            {% if field.help_text %}
+                                <div class="form-text small">{{ field.help_text|safe }}</div>
+                            {% endif %}
+                            {% for error in field.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% if puede_gestionar_accesos %}
+                    <hr class="my-4">
+                    <h6 class="fw-semibold"><i class="bi bi-building"></i> Acceso a otras empresas</h6>
+                    <p class="text-muted small">
+                        Empresas que este usuario podrá elegir como "empresa activa" sin cerrar sesión,
+                        además de su empresa principal. Solo puedes compartir empresas a las que tú mismo
+                        tienes acceso.
+                    </p>
+                    {% if empresas_para_compartir %}
+                    <div class="row g-2">
+                        {% for empresa_disponible in empresas_para_compartir %}
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="empresas_acceso"
+                                       value="{{ empresa_disponible.pk }}" id="empresaAcceso{{ empresa_disponible.pk }}"
+                                       {% if empresa_disponible.pk in accesos_actuales_ids %}checked{% endif %}>
+                                <label class="form-check-label" for="empresaAcceso{{ empresa_disponible.pk }}">
+                                    {{ empresa_disponible.nombre_comercial }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted small fst-italic">No tienes acceso a ninguna otra empresa para compartir.</p>
+                    {% endif %}
+                    {% endif %}
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+                        <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

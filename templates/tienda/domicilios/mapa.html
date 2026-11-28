@@ -1,0 +1,12 @@
+{% if elegir_navegador %}
+<div class="d-flex flex-wrap gap-2 my-2" role="group" aria-label="Navegación para {{ etiqueta|lower }}">
+    <a class="btn btn-sm btn-primary" href="{{ mapa.google }}" target="_blank" rel="noopener noreferrer">Google Maps</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ mapa.waze }}" target="_blank" rel="noopener noreferrer">Waze</a>
+</div>
+{% else %}
+{% if mapa.vista %}
+<iframe class="w-100 border rounded my-2" title="{{ etiqueta }}" src="{{ mapa.vista }}"
+        loading="lazy" height="200" referrerpolicy="no-referrer"></iframe>
+{% endif %}
+{% if mapa.ruta %}<a class="btn btn-sm btn-outline-secondary my-1" href="{{ mapa.ruta }}" target="_blank" rel="noopener noreferrer">{{ etiqueta }} en el mapa</a>{% endif %}
+{% endif %}

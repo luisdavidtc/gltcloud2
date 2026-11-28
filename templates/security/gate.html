@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Acceso protegido - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ modulo.nombre }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ modulo.nombre }}</li>
+    </ol>
+</nav>
+
+<div class="erp-card p-4 p-md-5 erp-animate-in text-center mx-auto" style="max-width: 560px;">
+    <div class="mb-3">
+        <i class="bi bi-shield-lock erp-seguridad-icono"></i>
+    </div>
+    <h4 class="fw-bold mb-2">Acceso protegido</h4>
+    <p class="text-muted mb-4">
+        {{ modulo.nombre }} contiene información sensible. Verifica tu
+        identidad con el código que enviaremos a tu correo autorizado
+        para continuar.
+    </p>
+    <button type="button" class="btn erp-btn-accent px-4" id="btnAbrirModalAcceso" data-bs-toggle="modal" data-bs-target="#modalAccesoProtegido">
+        <i class="bi bi-shield-check"></i> Verificar mi acceso
+    </button>
+    <div class="mt-3">
+        <a href="{% url 'dashboard:index' %}" class="text-muted small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> Cancelar y volver al Dashboard
+        </a>
+    </div>
+</div>
+
+<!-- Modal: Acceso protegido -->
+<div class="modal fade" id="modalAccesoProtegido" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-shield-lock"></i> Acceso protegido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                <div id="alertaSeguridad" class="alert alert-danger d-none" role="alert"></div>
+
+                <!-- Paso 1: explicación + enviar código -->
+                <div id="pasoEnviar">
+                    <p class="mb-1">
+                        <i class="bi bi-info-circle text-primary"></i>
+                        Este módulo contiene información financiera sensible.
+                    </p>
+                    <p class="text-muted small mb-0">
+                        Se enviará un código de verificación de 6 dígitos a
+                        <strong>{{ correo_enmascarado }}</strong>. El código
+                        expira en 5 minutos.
+                    </p>
+                </div>
+
+                <!-- Paso 2: ingresar código (oculto hasta que se envía) -->
+                <div id="pasoValidar" class="d-none">
+                    <p class="mb-3">Ingresa el código que enviamos a tu correo.</p>
+                    <form id="formValidarCodigo" novalidate>
+                        {{ form_codigo.codigo }}
+                    </form>
+                    <p class="text-muted small mt-3 mb-0">
+                        ¿No te llegó? <button type="button" id="btnReenviarCodigo" class="btn btn-link btn-sm p-0 align-baseline">Reenviar código</button>
+                    </p>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="btnEnviarCodigo" class="btn erp-btn-accent">
+                    <i class="bi bi-envelope"></i> Enviar código
+                </button>
+                <button type="button" id="btnValidarCodigo" class="btn erp-btn-accent d-none">
+                    <i class="bi bi-check-lg"></i> Validar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    window.ERP_SECURITY_GATE = {
+        codigoModulo: '{{ modulo.codigo }}',
+        destino: '{{ destino|escapejs }}',
+        urlEnviar: '{% url "security:enviar_codigo" modulo.codigo %}',
+        urlValidar: '{% url "security:validar_codigo" modulo.codigo %}',
+    };
+</script>
+<script src="{% static 'js/security_gate.js' %}"></script>
+{% endblock %}

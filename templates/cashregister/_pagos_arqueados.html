@@ -1,0 +1,15 @@
+{% if arqueo.pagos_registrados %}
+<table class="table table-sm">
+    <thead><tr><th scope="col">Medio de pago</th><th scope="col">Ventas registradas</th><th scope="col">Total recibido</th><th scope="col">Diferencia</th></tr></thead>
+    <tbody>
+        {% for pago in arqueo.pagos_registrados %}
+        <tr>
+            <th scope="row">{{ pago.nombre }}</th>
+            <td>{{ pago.esperado|floatformat:2 }}</td>
+            <td>{{ pago.recibido|floatformat:2 }}</td>
+            <td>{{ pago.diferencia|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}

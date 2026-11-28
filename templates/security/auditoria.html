@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Auditoría - {{ erp_nombre }}{% endblock %}
+{% block page_title %}Auditoría{% endblock %}
+
+{% block content %}
+{% include 'security/_submenu.html' with activo='auditoria' %}
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Resultado</label>
+            <select name="resultado" class="form-select" onchange="this.form.submit()">
+                <option value="">Todos</option>
+                {% for valor, etiqueta in opciones_resultado %}
+                <option value="{{ valor }}" {% if resultado_filtro == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if resultado_filtro %}
+        <div class="col-md-2">
+            <a href="{% url 'security:auditoria' %}" class="btn btn-outline-secondary w-100">
+                <i class="bi bi-x-lg"></i> Limpiar
+            </a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="erp-card p-3 p-md-4 erp-animate-in">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Fecha y hora</th>
+                    <th>Usuario</th>
+                    <th>Módulo</th>
+                    <th>Resultado</th>
+                    <th>IP</th>
+                    <th>Navegador</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td>{{ log.fecha_hora|date:'d/m/Y H:i:s' }}</td>
+                    <td>{{ log.usuario_username|default:'—' }}</td>
+                    <td>{{ log.modulo.nombre|default:log.modulo_codigo }}</td>
+                    <td>
+                        <span class="erp-badge-resultado erp-badge-resultado-{{ log.resultado }}">
+                            {{ log.get_resultado_display }}
+                        </span>
+                    </td>
+                    <td class="text-muted small">{{ log.ip|default:'—' }}</td>
+                    <td class="text-muted small text-truncate d-inline-block" style="max-width:220px;" title="{{ log.navegador }}">
+                        {{ log.navegador|default:'—' }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">No hay eventos que coincidan con el filtro.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if logs.paginator.num_pages > 1 %}
+    <div class="erp-pagination">
+        <span class="erp-pagination-info">
+            Página {{ logs.number }} de {{ logs.paginator.num_pages }} — {{ logs.paginator.count }} eventos
+        </span>
+        <div class="erp-pagination-nav">
+            {% if logs.has_previous %}
+            <a class="erp-page-btn" href="?page={{ logs.previous_page_number }}{% if resultado_filtro %}&resultado={{ resultado_filtro }}{% endif %}"><i class="bi bi-chevron-left"></i></a>
+            {% endif %}
+            {% for numero in logs.paginator.page_range %}
+                {% if numero == logs.number %}
+                <span class="erp-page-btn active">{{ numero }}</span>
+                {% elif numero > logs.number|add:'-3' and numero < logs.number|add:'3' %}
+                <a class="erp-page-btn" href="?page={{ numero }}{% if resultado_filtro %}&resultado={{ resultado_filtro }}{% endif %}">{{ numero }}</a>
+                {% endif %}
+            {% endfor %}
+            {% if logs.has_next %}
+            <a class="erp-page-btn" href="?page={{ logs.next_page_number }}{% if resultado_filtro %}&resultado={{ resultado_filtro }}{% endif %}"><i class="bi bi-chevron-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/security.css' %}" rel="stylesheet">
+{% endblock %}

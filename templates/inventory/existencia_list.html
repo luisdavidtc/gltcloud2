@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'inventory:bodega_list' %}">Bodegas</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Existencias</li>
+    </ol>
+</nav>
+<h5 class="mb-3"><i class="bi bi-boxes me-1"></i> Existencias por bodega · {{ empresa.nombre_comercial }}</h5>
+<form method="get" class="erp-card p-3 mb-3 erp-animate-in">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4"><label class="form-label small mb-1">Producto</label>
+            <input type="search" name="q" value="{{ filtros.q }}" class="form-control form-control-sm" placeholder="Nombre o código"></div>
+        <div class="col-6 col-md-3"><label class="form-label small mb-1">Bodega</label>
+            <select name="bodega" class="form-select form-select-sm"><option value="">Todas</option>
+                {% for b in bodegas %}<option value="{{ b.pk }}" {% if filtros.bodega == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><label class="form-label small mb-1">Mostrar</label>
+            <select name="con_stock" class="form-select form-select-sm">
+                <option value="1" {% if filtros.con_stock != '0' %}selected{% endif %}>Solo con stock</option>
+                <option value="0" {% if filtros.con_stock == '0' %}selected{% endif %}>Todas las asignaciones</option></select></div>
+        <div class="col-12 col-md-2 d-grid"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i></button></div>
+    </div>
+</form>
+<div class="erp-card p-0 erp-animate-in"><div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Producto</th><th>Código</th><th>Bodega</th><th class="text-end">Stock</th><th></th></tr></thead>
+        <tbody>
+        {% for e in pagina %}
+            <tr><td>{{ e.producto.nombre }}</td><td class="small">{{ e.producto.codigo }}</td>
+                <td><a href="{% url 'inventory:bodega_detail' e.bodega_id %}">{{ e.bodega.nombre }}</a>{% if e.bodega.es_principal %} <span class="badge text-bg-primary">Principal</span>{% endif %}</td>
+                <td class="text-end fw-semibold">{{ e.stock }}</td>
+                <td class="text-end"><a class="btn btn-sm btn-link py-0" href="{% url 'inventory:movimiento_list' %}?bodega={{ e.bodega_id }}&producto={{ e.producto_id }}">Historial</a></td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Sin resultados.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3 d-flex justify-content-center gap-2">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    <span class="small align-self-center">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ querystring }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

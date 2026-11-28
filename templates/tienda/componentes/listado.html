@@ -1,0 +1,5 @@
+<div id="buscar-movil" class="tv-listado-cab">
+    <h1 class="tv-listado-titulo">{% if categoria_actual %}{{ categoria_actual.nombre }}{% elif q %}Resultados para «{{ q }}»{% else %}Todo el catálogo{% endif %}</h1>
+    {% include 'tienda/componentes/ordenar.html' with clase='listado' %}
+</div>
+{% include 'tienda/componentes/grilla_catalogo.html' %}

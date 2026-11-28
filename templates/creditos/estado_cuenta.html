@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block extra_css %}{% include 'creditos/_print_css.html' %}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <h5 class="mb-0"><i class="bi bi-file-earmark-text me-1"></i> Estado de cuenta · Factura {{ credito.numero_factura_display }}</h5>
+    <div class="d-flex gap-2">
+        <a href="{% url 'creditos:estado_cuenta_excel' credito.pk %}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a href="{% url 'creditos:estado_cuenta_pdf' credito.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+        <a href="{% url 'creditos:credito_detail' credito.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+    </div>
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="fw-bold fs-5">{{ config.empresa.nombre_comercial }}</div>
+            <div class="small text-muted">{% if config.empresa.nit %}NIT {{ config.empresa.nit }}{% endif %}</div>
+        </div>
+        <div class="text-end small text-muted">Estado de cuenta al {{ hoy|date:'d/m/Y' }}<br>Venta {{ credito.venta.numero }} · Factura {{ credito.numero_factura_display }}</div>
+    </div>
+    <hr>
+    <div class="row g-3">
+        <div class="col-md-6 small">
+            <div class="fw-semibold mb-1">Cliente</div>
+            {{ credito.cliente.nombre_completo }}<br>Documento: {{ credito.cliente.documento }}<br>
+            {% if credito.cliente.telefono %}Tel.: {{ credito.cliente.telefono }}<br>{% endif %}{% if credito.cliente.email %}{{ credito.cliente.email }}{% endif %}
+        </div>
+        <div class="col-md-6">
+            <dl class="row mb-0 small">
+                <dt class="col-7 fw-normal text-muted">Valor de la venta</dt><dd class="col-5 text-end">$ {{ credito.valor_total|floatformat:0 }}</dd>
+                <dt class="col-7 fw-normal text-muted">Abono inicial</dt><dd class="col-5 text-end">$ {{ credito.abono_inicial|floatformat:0 }}</dd>
+                {% if credito.interes_total %}<dt class="col-7 fw-normal text-muted">Intereses y mora</dt><dd class="col-5 text-end">$ {{ credito.interes_total|floatformat:0 }}</dd>{% endif %}
+                <dt class="col-7 fw-normal text-muted">Total abonado</dt><dd class="col-5 text-end text-success">$ {{ credito.total_abonado|floatformat:0 }}</dd>
+                <dt class="col-7 fw-bold border-top pt-1">Saldo pendiente</dt><dd class="col-5 text-end fw-bold border-top pt-1 {% if credito.saldo_pendiente > 0 %}text-danger{% else %}text-success{% endif %}">$ {{ credito.saldo_pendiente|floatformat:0 }}</dd>
+                {% if plan and plan.mora_pendiente %}<dt class="col-7 fw-normal text-muted">Mora causada sin liquidar</dt><dd class="col-5 text-end">$ {{ plan.mora_pendiente|floatformat:0 }}</dd>
+                <dt class="col-7 fw-bold">Total a pagar hoy</dt><dd class="col-5 text-end fw-bold">$ {{ saldo_total_hoy|floatformat:0 }}</dd>{% endif %}
+            </dl>
+        </div>
+    </div>
+</div>
+
+{% if credito.tiene_plan %}
+<div class="erp-card p-3 p-md-4 mb-3">
+    <h6 class="fw-bold mb-3">Plan de cuotas <small class="text-muted fw-normal">· {{ credito.numero_cuotas }} cuotas {{ credito.get_periodicidad_display|lower }}es · interés {{ credito.tasa_interes }}% mensual{% if credito.tasa_mora %} · mora {{ credito.tasa_mora }}% mensual{% endif %}</small></h6>
+    {% include 'creditos/_tabla_cuotas.html' with cuotas=plan.cuotas %}
+</div>
+{% endif %}
+
+<div class="erp-card p-3 p-md-4">
+    <h6 class="fw-bold mb-3">Movimientos</h6>
+    {% include 'creditos/_movimientos_tabla.html' %}
+</div>
+{% endblock %}

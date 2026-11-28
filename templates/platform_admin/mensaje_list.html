@@ -1,0 +1,53 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Mensajes - Superadmin{% endblock %}
+{% block page_title %}Mensajes{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="fw-bold mb-0">Mensajes a clientes</h4>
+    <a href="{% url 'platform_admin:mensaje_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Nuevo mensaje</a>
+</div>
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link {% if not estado_filtro %}active{% endif %}" href="?">Todos</a></li>
+    {% for valor, etiqueta in estados %}
+    <li class="nav-item"><a class="nav-link {% if estado_filtro == valor %}active{% endif %}" href="?estado={{ valor }}">{{ etiqueta }}</a></li>
+    {% endfor %}
+</ul>
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+<table class="table align-middle mb-0">
+    <thead><tr><th>Título</th><th>Destino</th><th>Estado</th><th>Vigencia</th><th class="text-end">Acciones</th></tr></thead>
+    <tbody>
+    {% for f in filas %}{% with m=f.m %}
+        <tr>
+            <td class="fw-semibold">{{ m.titulo }}</td>
+            <td class="small">{{ f.destino }}<div class="text-muted">{{ f.roles }}</div></td>
+            <td>
+                {% if f.vencido %}<span class="badge text-bg-secondary">Vencido</span>
+                {% elif m.estado == 'publicado' %}<span class="badge text-bg-success">Publicado</span>
+                {% elif m.estado == 'pausado' %}<span class="badge text-bg-warning">Pausado</span>
+                {% elif m.estado == 'archivado' %}<span class="badge text-bg-secondary">Archivado</span>
+                {% else %}<span class="badge text-bg-light border">Borrador</span>{% endif %}
+            </td>
+            <td class="small">{{ m.dias_vigencia }} día(s){% if m.fecha_fin %}<div class="text-muted">hasta {{ m.fecha_fin|date:"d/m/Y H:i" }}</div>{% endif %}</td>
+            <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'platform_admin:mensaje_preview' m.pk %}">Vista previa</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'platform_admin:mensaje_update' m.pk %}">Editar</a>
+                {% if m.estado != 'publicado' and m.estado != 'archivado' %}
+                <form method="post" action="{% url 'platform_admin:mensaje_publicar' m.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success">Publicar</button></form>
+                {% endif %}
+                {% if m.estado == 'publicado' %}
+                <form method="post" action="{% url 'platform_admin:mensaje_pausar' m.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-warning">Pausar</button></form>
+                {% endif %}
+                {% if m.estado != 'archivado' %}
+                <form method="post" action="{% url 'platform_admin:mensaje_archivar' m.pk %}" class="d-inline"
+                      onsubmit="return confirm('¿Archivar este mensaje?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Archivar</button></form>
+                {% endif %}
+            </td>
+        </tr>
+    {% endwith %}{% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Aún no hay mensajes.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div></div></div>
+{% endblock %}

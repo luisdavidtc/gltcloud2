@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Diseño de tienda - GLT Cloud{% endblock %}
+{% block page_title %}Diseño de tienda{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <p class="mb-0 text-muted small">Los cambios se aplican al guardar. Abre o cierra la tienda al público en <a href="{% url 'tienda:configuracion' %}">Configuración</a>.
+        {% if not disponible %}<span class="badge text-bg-warning">Tienda cerrada al público</span>{% endif %}</p>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_publica }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver tienda pública</a>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist" aria-label="Secciones del diseño">
+    {% for codigo, nombre, icono in secciones %}
+    <li class="nav-item"><a class="nav-link {% if seccion == codigo %}active{% endif %}" {% if seccion == codigo %}aria-current="page"{% endif %} href="?seccion={{ codigo }}"><i class="bi {{ icono }}" aria-hidden="true"></i> {{ nombre }}</a></li>
+    {% endfor %}
+</ul>
+
+{% if seccion == 'tema' %}
+<form method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="seccion" value="tema">
+    {{ form.non_field_errors }}
+    <fieldset>
+        <legend class="visually-hidden">Elige el tema de tu tienda</legend>
+        <div class="row g-3">
+        {% for t in temas %}
+            <div class="col-md-6 col-xl-3">
+                <div class="card h-100 {% if t.codigo == tema_actual.codigo %}border-primary border-2{% endif %}">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:40px;height:40px;background:{{ t.secundario }};color:#fff"><i class="bi {{ t.icono }}" aria-hidden="true"></i></span>
+                            <h2 class="h6 mb-0">{{ t.nombre }}</h2>
+                            {% if t.codigo == tema_actual.codigo %}<span class="badge text-bg-primary ms-auto">En uso</span>{% endif %}
+                        </div>
+                        <div class="d-flex gap-1 mb-2" aria-hidden="true">
+                            <span style="width:28px;height:14px;background:{{ t.primario }};border-radius:3px;border:1px solid #0002"></span>
+                            <span style="width:28px;height:14px;background:{{ t.secundario }};border-radius:3px"></span>
+                            <span style="width:28px;height:14px;background:{{ t.acento }};border-radius:3px;border:1px solid #0002"></span>
+                        </div>
+                        <p class="small text-muted flex-grow-1">{{ t.descripcion }}</p>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="tema" id="tema-{{ t.codigo }}" value="{{ t.codigo }}" {% if t.codigo == tema_actual.codigo %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold" for="tema-{{ t.codigo }}">Usar este tema</label>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:diseno_previa' t.codigo %}" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i> Vista previa</a>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+        </div>
+        {% for error in form.tema.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+    </fieldset>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar tema</button>
+    </div>
+</form>
+<form method="post" action="{% url 'tienda:diseno_restaurar' %}" class="mt-3" onsubmit="return confirm('¿Restaurar colores, tipografía y bloques a los valores del tema? Tus banners, logo y textos no se borran.');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Restaurar valores predeterminados del tema</button>
+    <span class="small text-muted ms-2">Vuelve a la paleta, tipografía y bloques del tema. No borra banners, logo ni textos.</span>
+</form>
+
+{% elif seccion == 'identidad' or seccion == 'inicio' or seccion == 'contacto' %}
+<div class="card"><div class="card-body p-4">
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}<input type="hidden" name="seccion" value="{{ seccion }}">
+    {{ form.non_field_errors }}
+    <div class="row g-3">
+    {% for field in form %}
+        <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+            {% if field.field.widget.input_type == 'checkbox' %}
+            <div class="form-check form-switch">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+            {% else %}
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% endif %}
+            {% if field.name == 'logo' and config.logo %}<div class="mt-2"><img src="{{ config.logo.url }}" alt="Logo actual" style="max-height:60px"></div>{% endif %}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.name == 'usar_colores_del_tema' %}<div class="form-text">Apágalo para usar los dos colores de abajo en lugar de la paleta del tema.</div>{% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar</button>
+        <a href="{% url 'tienda:resumen' %}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+</div></div>
+{% if seccion == 'inicio' %}
+<div class="card mt-3"><div class="card-body">
+    <h2 class="h6">Productos destacados</h2>
+    {% if destacados %}
+    <ul class="list-group list-group-flush">
+        {% for d in destacados %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ d.producto_empresa.producto.nombre }}</span>
+            <form method="post" action="{% url 'tienda:destacar_producto' d.producto_empresa.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-outline-danger" type="submit">Quitar</button></form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}<p class="text-muted small mb-0">Todavía no destacaste ninguno. Marca la estrella de un producto publicado en <a href="{% url 'tienda:catalogo' %}">Catálogo online</a>.</p>{% endif %}
+</div></div>
+{% endif %}
+
+{% elif seccion == 'banners' %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="mb-0 text-muted small">Sin banners, el tema muestra una portada predeterminada con tu eslogan. Máximos: {{ maximos.principal }} principales, {{ maximos.secundario }} secundarios, {{ maximos.promocional }} promocionales.</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'tienda:banner_nuevo' %}"><i class="bi bi-plus-lg"></i> Nuevo banner</a>
+</div>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>Imagen</th><th>Título</th><th>Posición</th><th>Orden</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for b in banners %}
+        <tr>
+            <td><img src="{{ b.imagen.url }}" alt="" style="height:44px;width:90px;object-fit:cover;border-radius:4px"></td>
+            <td>{{ b.titulo|default:"—" }}</td><td>{{ b.get_posicion_display }}</td><td>{{ b.orden }}</td>
+            <td>{% if b.activo %}<span class="badge text-bg-success">Activo</span>{% else %}<span class="badge text-bg-secondary">Oculto</span>{% endif %}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:banner_editar' b.pk %}">Editar</a>
+                <form method="post" action="{% url 'tienda:banner_eliminar' b.pk %}" class="d-inline" onsubmit="return confirm('¿Eliminar este banner?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button></form>
+            </td>
+        </tr>
+    {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Aún no hay banners.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div>
+
+{% elif seccion == 'categorias' %}
+<div class="card"><div class="card-body p-4">
+<p class="text-muted small">Elige qué categorías aparecen en el inicio y en qué orden (menor número primero). Solo se listan las que tienen productos publicados. Sin selección, se muestran las primeras por nombre.</p>
+<form method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="seccion" value="categorias">
+    {{ form_categorias.non_field_errors }}
+    {% for error in form_categorias.categorias.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th style="width:90px">En el inicio</th><th>Categoría</th><th>Productos</th><th style="width:110px">Orden</th></tr></thead>
+        <tbody>
+        {% for fila in filas_categorias %}
+            <tr>
+                <td><input class="form-check-input" type="checkbox" name="categorias" value="{{ fila.categoria.pk }}" id="cat-{{ fila.categoria.pk }}" {% if fila.elegida %}checked{% endif %} aria-label="Mostrar {{ fila.categoria.nombre }} en el inicio"></td>
+                <td><label for="cat-{{ fila.categoria.pk }}">{{ fila.categoria.nombre }}</label></td>
+                <td>{{ fila.categoria.total }}</td>
+                <td><input type="number" min="0" max="999" class="form-control form-control-sm" name="orden_{{ fila.categoria.pk }}" value="{{ fila.orden }}" aria-label="Orden de {{ fila.categoria.nombre }}"></td>
+            </tr>
+        {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">Publica productos en el catálogo online para poder elegir categorías.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar categorías</button>
+</form>
+</div></div>
+{% endif %}
+{% endblock %}

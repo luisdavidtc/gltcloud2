@@ -1,0 +1,644 @@
+/* ===========================================================
+   pos.css — Rediseño visual de Remisiones (sales:sale_create)
+   Solo capa visual: usa los tokens de design-system.css.
+   No define lógica, solo apariencia de lo que ya arma sale_form.js.
+   =========================================================== */
+
+/* ---------- Barra superior tipo POS ---------- */
+.erp-pos-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    background: var(--erp-brand-900, #0F2F3A);
+    color: #fff;
+    border-radius: var(--erp-radius-xl, 1rem);
+    padding: 0.85rem 1.25rem;
+}
+
+.erp-pos-topbar-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+.erp-pos-topbar-titulo i { color: var(--erp-brand-accent, #0FB9B1); font-size: 1.2rem; }
+
+.erp-pos-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.erp-pos-shortcut {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.6rem;
+    transition: background-color var(--erp-transition-fast, 0.15s ease);
+}
+
+.erp-pos-shortcut:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+.erp-pos-shortcut-primary {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    color: #06211f;
+}
+
+.erp-pos-shortcut-primary:hover { background: #12cfc6; color: #06211f; }
+
+.erp-kbd-light { background: rgba(255, 255, 255, 0.9); color: #0F2F3A; border-color: transparent; }
+
+/* ---------- Etiquetas de sección ---------- */
+.erp-pos-section-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--erp-text-muted-cool, #64748B);
+    margin-bottom: 0.6rem;
+}
+
+.erp-pos-section-label i { color: var(--erp-brand-accent, #0FB9B1); }
+
+/* ---------- Buscador principal ---------- */
+.erp-input-icon {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94A3B8;
+}
+
+.erp-input-icon-end {
+    position: absolute;
+    right: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94A3B8;
+}
+
+.erp-input-search {
+    padding-left: 2.4rem;
+    padding-right: 2.4rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    background: #FBFCFD;
+}
+
+.erp-input-search:focus {
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    box-shadow: 0 0 0 3px var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+}
+
+.erp-dropdown-resultados { z-index: 1000; max-height: 240px; overflow-y: auto; border-radius: 0.6rem; }
+
+/* ---------- Accesos rápidos ---------- */
+.erp-shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 0.6rem;
+}
+
+.erp-shortcut-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.65rem 0.4rem;
+    background: #FBFCFD;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--erp-brand-900, #0F2F3A);
+    transition: transform var(--erp-transition-fast, .15s ease), border-color var(--erp-transition-fast, .15s ease), box-shadow var(--erp-transition-fast, .15s ease);
+}
+
+.erp-shortcut-btn i { font-size: 1.1rem; color: var(--erp-brand-accent, #0FB9B1); }
+
+.erp-shortcut-btn:hover {
+    transform: translateY(-2px);
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    box-shadow: var(--erp-shadow-sm, 0 1px 3px rgba(0,0,0,.08));
+}
+
+/* ---------- Tabs de categoría ---------- */
+.erp-category-tabs {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.75rem;
+    scrollbar-width: thin;
+}
+
+.erp-category-tab {
+    flex: 0 0 auto;
+    padding: 0.45rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    background: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--erp-text-muted-cool, #64748B);
+    white-space: nowrap;
+    transition: background-color var(--erp-transition-fast, .15s ease), color var(--erp-transition-fast, .15s ease);
+}
+
+.erp-category-tab:hover { background: var(--erp-brand-accent-soft, rgba(15,185,177,.12)); }
+
+.erp-category-tab.active {
+    background: var(--erp-brand-900, #0F2F3A);
+    border-color: var(--erp-brand-900, #0F2F3A);
+    color: #fff;
+}
+
+/* ---------- Grid de productos ---------- */
+.erp-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.85rem;
+    min-height: 120px;
+}
+
+.erp-product-grid-vacio { grid-column: 1 / -1; }
+
+.erp-product-card {
+    text-align: left;
+    background: #fff;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-xl, 1rem);
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: transform var(--erp-transition-base, .25s ease), box-shadow var(--erp-transition-base, .25s ease), border-color var(--erp-transition-base, .25s ease);
+    cursor: pointer;
+}
+
+.erp-product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--erp-shadow-card-hover, 0 12px 28px rgba(15,47,58,.14));
+    border-color: var(--erp-brand-accent, #0FB9B1);
+}
+
+.erp-product-card-agotado { opacity: 0.55; cursor: not-allowed; }
+.erp-product-card-agotado:hover { transform: none; box-shadow: none; border-color: var(--erp-card-border, #E7ECEF); }
+
+.erp-product-card-img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    background: var(--erp-app-bg, #F6F8FA);
+    border-radius: 0.6rem;
+    padding: 0.4rem;
+}
+
+.erp-product-card-nombre {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--erp-brand-900, #0F2F3A);
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.1em;
+}
+
+.erp-product-card-codigo { font-size: 0.7rem; color: #94A3B8; }
+
+.erp-product-card-precio {
+    display: inline-block;
+    align-self: flex-start;
+    background: var(--erp-brand-accent, #0FB9B1);
+    color: #06211f;
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+}
+
+.erp-product-card-stock { font-size: 0.7rem; color: #94A3B8; }
+
+/* ---------- Paginación ---------- */
+.erp-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+.erp-pagination-info { font-size: 0.78rem; color: var(--erp-text-muted-cool, #64748B); }
+
+.erp-pagination-nav { display: flex; align-items: center; gap: 0.3rem; }
+
+.erp-page-btn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 0.4rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    background: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--erp-brand-900, #0F2F3A);
+}
+
+.erp-page-btn:hover:not(:disabled) { border-color: var(--erp-brand-accent, #0FB9B1); }
+.erp-page-btn.active { background: var(--erp-brand-900, #0F2F3A); border-color: var(--erp-brand-900, #0F2F3A); color: #fff; }
+.erp-page-btn:disabled { opacity: 0.4; }
+.erp-page-dots { color: #94A3B8; font-size: 0.78rem; padding: 0 0.15rem; }
+
+/* ---------- Cliente ---------- */
+.erp-cliente-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--erp-brand-accent-soft, rgba(15,185,177,.12));
+    border: 1px solid var(--erp-brand-accent, #0FB9B1);
+    border-radius: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    color: var(--erp-brand-900, #0F2F3A);
+}
+
+.erp-btn-accent {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    color: #fff;
+}
+
+.erp-btn-accent:hover { background: #0da89f; border-color: #0da89f; color: #fff; }
+
+/* ---------- Carrito ---------- */
+.erp-cart-table thead th {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #94A3B8;
+    border-bottom: 1px solid var(--erp-card-border, #E7ECEF);
+    padding-bottom: 0.5rem;
+}
+
+.erp-cart-table td { font-size: 0.85rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+
+.erp-cart-item-img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    background: var(--erp-app-bg, #F6F8FA);
+    padding: 3px;
+    flex-shrink: 0;
+}
+
+.erp-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.erp-qty-btn {
+    width: 24px;
+    height: 26px;
+    border: none;
+    background: var(--erp-app-bg, #F6F8FA);
+    color: var(--erp-brand-900, #0F2F3A);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.erp-qty-btn:hover { background: var(--erp-brand-accent-soft, rgba(15,185,177,.12)); }
+
+.erp-qty-input {
+    width: 34px;
+    border: none;
+    text-align: center;
+    font-size: 0.82rem;
+    -moz-appearance: textfield;
+}
+
+.erp-qty-input::-webkit-outer-spin-button,
+.erp-qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.erp-cart-mini-input { font-size: 0.78rem; padding: 0.25rem 0.35rem; }
+
+.erp-btn-quitar {
+    color: var(--erp-danger, #dc2626);
+    background: transparent;
+    border: none;
+}
+
+.erp-btn-quitar:hover { background: rgba(220, 38, 38, 0.08); }
+
+/* ---------- Resumen / confirmar ---------- */
+.erp-total-a-pagar { color: var(--erp-brand-900, #0F2F3A); }
+
+.erp-btn-confirmar {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border: none;
+    color: #06211f;
+    font-weight: 700;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+}
+
+.erp-btn-confirmar:hover { background: #12cfc6; color: #06211f; }
+
+@media (max-width: 767.98px) {
+    .erp-pos-shortcuts { display: none; }
+}
+
+/* ---------- Modales del POS (Nuevo cliente / Confirmar Venta) ----------
+   Mismo Design System del ERP: bordes redondeados, sombra suave y una
+   animación de entrada elegante (encima de la que ya trae Bootstrap). */
+.erp-modal-elegante .modal-content {
+    border: none;
+    border-radius: var(--erp-radius-lg, 1rem);
+    box-shadow: var(--erp-shadow-lg, 0 20px 40px rgba(0, 0, 0, 0.18));
+    overflow: hidden;
+}
+
+.erp-modal-elegante .modal-header {
+    border-bottom: 1px solid var(--erp-card-border, #E7ECEF);
+}
+
+.erp-modal-elegante.fade .modal-dialog {
+    transform: translateY(24px) scale(0.98);
+    transition: transform var(--erp-transition-base, 0.25s ease), opacity var(--erp-transition-base, 0.25s ease);
+    opacity: 0;
+}
+
+.erp-modal-elegante.show .modal-dialog {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+}
+
+/* Tabla de clientes del modal "Nuevo cliente" */
+#modalClienteTabla .btn-seleccionar-cliente {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border: none;
+    color: #06211f;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.5rem;
+}
+
+#modalClienteTabla .btn-seleccionar-cliente:hover { background: #12cfc6; }
+
+/* Grilla de métodos de pago del modal "Confirmar Venta" */
+.erp-metodo-pago-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+}
+
+.erp-metodo-pago-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 2px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-md, 0.75rem);
+    padding: 0.85rem 0.5rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--erp-brand-900, #0F2F3A);
+    transition: border-color var(--erp-transition-fast, 0.15s ease), background-color var(--erp-transition-fast, 0.15s ease), transform var(--erp-transition-fast, 0.15s ease);
+}
+
+.erp-metodo-pago-btn span { font-size: 0.72rem; font-weight: 700; }
+
+.erp-metodo-pago-btn:hover { border-color: var(--erp-brand-accent, #0FB9B1); transform: translateY(-2px); }
+
+.erp-metodo-pago-btn.active {
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+}
+
+.erp-metodo-pago-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Líneas de pago (pago mixto): una tarjeta por cada método agregado
+   en el modal "Confirmar Venta". Ver sale_form.js, sección "Pagos
+   mixtos". */
+.erp-linea-pago {
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-md, 0.75rem);
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.6rem;
+}
+
+.erp-linea-pago-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--erp-brand-900, #0F2F3A);
+    margin-bottom: 0.4rem;
+}
+
+.erp-linea-pago-quitar {
+    border: none;
+    background: transparent;
+    color: var(--erp-text-muted, #6C7A80);
+    font-size: 0.8rem;
+    line-height: 1;
+    padding: 0.1rem 0.3rem;
+}
+
+.erp-linea-pago-quitar:hover { color: var(--erp-danger, #DC3545); }
+
+/* ---------- Modal "Confirmar Venta" / Métodos de pago (rediseño) ----------
+   Solo estilos: la lógica sigue siendo la de sale_form.js, sección
+   "Pagos mixtos" (lineasPago[], hasta 3 métodos combinados). Usa
+   exclusivamente el Design System propio del ERP (--erp-brand-*,
+   --erp-radius-*, --erp-shadow-*): ningún color se copió de ninguna
+   referencia externa. */
+
+.erp-modal-pago-header {
+    background: linear-gradient(135deg, var(--erp-brand-900, #0F2F3A), var(--erp-brand-800, #163F4C));
+    border-bottom: none;
+}
+
+.erp-modal-pago-header .modal-title {
+    color: #FFFFFF;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.erp-modal-pago-header .modal-title i { color: var(--erp-brand-accent, #0FB9B1); }
+
+/* Valor total: la cifra más importante del modal, arriba de todo */
+.erp-pago-total-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+    border: 1px solid var(--erp-brand-accent, #0FB9B1);
+    border-radius: var(--erp-radius-md, 0.75rem);
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.erp-pago-total-hero-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--erp-brand-900, #0F2F3A);
+}
+
+.erp-pago-total-hero-valor {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--erp-brand-900, #0F2F3A);
+}
+
+/* Franja compacta: forma de pago / fecha / cliente / productos */
+.erp-pago-meta-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.9rem;
+}
+
+.erp-pago-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    background: var(--erp-app-bg, #F6F8FA);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    padding: 0.4rem 0.6rem;
+}
+
+.erp-pago-meta-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    color: var(--erp-text-muted, #64748B);
+}
+
+.erp-pago-meta-valor {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--erp-brand-900, #0F2F3A);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Opciones rápidas de monto (dentro de la línea de pago en efectivo) */
+.erp-monto-rapido-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.erp-monto-rapido-btn {
+    background: var(--erp-surface, #FFFFFF);
+    border: 1px solid var(--erp-card-border, #E7ECEF);
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    padding: 0.35rem 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--erp-brand-900, #0F2F3A);
+    transition: border-color var(--erp-transition-fast, 0.15s ease), background-color var(--erp-transition-fast, 0.15s ease);
+}
+
+.erp-monto-rapido-btn:hover {
+    border-color: var(--erp-brand-accent, #0FB9B1);
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+}
+
+.erp-monto-rapido-btn--exacto {
+    grid-column: 1 / -1;
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+    border-color: var(--erp-brand-accent, #0FB9B1);
+}
+
+/* Resumen final: Total / Entregado / Cambio / Faltante */
+.erp-pago-resumen-band {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--erp-card-border, #E7ECEF);
+}
+
+.erp-pago-resumen-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--erp-radius-sm, 0.5rem);
+    background: var(--erp-app-bg, #F6F8FA);
+}
+
+.erp-pago-resumen-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    color: var(--erp-text-muted, #64748B);
+}
+
+.erp-pago-resumen-valor {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--erp-brand-900, #0F2F3A);
+}
+
+.erp-pago-resumen-item--faltante .erp-pago-resumen-valor { color: var(--erp-danger, #DC3545); }
+.erp-pago-resumen-item--faltante.erp-pago-resumen-item--ok .erp-pago-resumen-valor { color: var(--erp-success, #16a34a); }
+.erp-pago-resumen-item--cambio .erp-pago-resumen-valor { color: var(--erp-info, #0284c7); }
+
+.erp-modal-pago-footer { border-top: 1px solid var(--erp-card-border, #E7ECEF); }
+
+.erp-btn-facturar {
+    background: var(--erp-brand-accent, #0FB9B1);
+    border: none;
+    font-weight: 700;
+    box-shadow: var(--erp-shadow-sm, 0 1px 3px rgba(0,0,0,.08));
+}
+
+.erp-btn-facturar:hover { background: var(--erp-brand-accent-600, #0DA89F); }
+
+@media (max-width: 420px) {
+    .erp-pago-meta-row { grid-template-columns: 1fr; }
+    .erp-pago-resumen-band { grid-template-columns: 1fr 1fr; }
+}

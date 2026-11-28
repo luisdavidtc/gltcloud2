@@ -1,0 +1,25 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ p.titulo }} — {{ inst.nombre }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="Ruta"><ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'portal:inicio' %}">Inicio</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ p.titulo }}</li>
+    </ol></nav>
+    {% if p.area == 'cuenta' %}
+    <div class="alert alert-warning small"><i class="bi bi-cone-striped"></i> Área ciudadana de ejemplo: no hay sesión real. Muestra datos ficticios de <strong>{{ ciudadano.nombre }}</strong>.</div>
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <div class="list-group portal-menu-cuenta">
+                {% for et, url, ic, activo in menu_cuenta %}<a href="{{ url }}" class="list-group-item list-group-item-action {% if activo %}active{% endif %}"><i class="bi {{ ic }}"></i> {{ et }}</a>{% endfor %}
+            </div>
+        </div>
+        <div class="col-lg-9">{% include 'portal/_cuerpo.html' %}</div>
+    </div>
+    {% elif p.area == 'acceso' %}
+    <div class="row justify-content-center"><div class="col-lg-7">{% include 'portal/_cuerpo.html' %}</div></div>
+    {% else %}
+    {% include 'portal/_cuerpo.html' %}
+    {% endif %}
+</div>
+{% endblock %}

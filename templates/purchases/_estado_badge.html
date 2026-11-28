@@ -1,0 +1,7 @@
+{# Insignia de estado (órdenes y recepciones). Uso: include con estado=... etiqueta=... #}
+<span class="erp-badge-soon" style="
+    {% if estado == 'aprobada' or estado == 'recibida' or estado == 'confirmada' %}background: var(--erp-brand-accent-soft); color: #0da89f;
+    {% elif estado == 'cancelada' or estado == 'anulada' %}background: rgba(220,38,38,.1); color: var(--erp-danger);
+    {% elif estado == 'pendiente' or estado == 'parcial' %}background: rgba(245,158,11,.15); color: #b45309;
+    {% else %}background: #EEF2F5; color: #64748B;{% endif %}
+">{{ etiqueta }}</span>

@@ -1,0 +1,30 @@
+<div class="modal fade" id="ordenCreada" tabindex="-1" aria-labelledby="ordenCreadaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content repair-success">
+            <div class="modal-header border-0">
+                <p class="mb-0 text-muted">Orden {{ orden.numero_orden }}</p>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div class="repair-success-icon"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+                <h2 id="ordenCreadaTitulo">¡Proceso realizado con éxito!</h2>
+                <a href="{{ url_publica }}" target="_blank" rel="noopener" class="repair-success-qr">
+                    {% if qr_data_uri %}<img src="{{ qr_data_uri }}" alt="Código QR de seguimiento" width="230" height="230">
+                    {% else %}Abrir consulta pública{% endif %}
+                </a>
+                <p class="text-muted">Escanea para ver el estado del servicio</p>
+                <div class="repair-success-actions">
+                    <a class="btn btn-outline-primary" href="{% url 'repairs:order_print' orden.pk %}?formato=ticket&amp;imprimir=1" target="_blank" rel="noopener"><i class="bi bi-printer"></i> IMP. TICKET</a>
+                    <a class="btn btn-outline-primary" href="{% url 'repairs:order_print' orden.pk %}?formato=carta&amp;imprimir=1" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text"></i> IMP. CARTA</a>
+                    {% if aviso_whatsapp %}
+                    <a class="btn btn-outline-success" href="{{ aviso_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> NOTIFICAR</a>
+                    {% else %}
+                    <button class="btn btn-outline-secondary" type="button" disabled title="El cliente necesita un número de teléfono"><i class="bi bi-whatsapp"></i> NOTIFICAR</button>
+                    {% endif %}
+                    <a class="btn btn-outline-primary" href="{% url 'repairs:order_list' %}?agenda=1"><i class="bi bi-calendar3"></i> VER AGENDA</a>
+                    <a class="btn btn-primary repair-success-next" href="{% url 'repairs:order_create' %}">CONTINUAR <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

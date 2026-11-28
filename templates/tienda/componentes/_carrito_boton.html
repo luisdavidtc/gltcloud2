@@ -1,0 +1,5 @@
+<a class="tv-carrito" href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} unidades">
+    <i class="bi bi-cart3" aria-hidden="true"></i>
+    <span class="tv-carrito__texto">Carrito</span>
+    {% if carrito_unidades %}<span class="tv-carrito__n">{{ carrito_unidades }}</span>{% endif %}
+</a>

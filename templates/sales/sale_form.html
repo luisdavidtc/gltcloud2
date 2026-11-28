@@ -1,0 +1,950 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}
+<span class="pos-encabezado-caja">
+    <span>{{ titulo }}</span>
+    {% if not sin_caja_abierta and sesion_caja_activa and 'caja' in modulos_activos_codigos %}
+    <span class="dropdown">
+        <button type="button" id="posResumenCaja" class="btn btn-outline-secondary btn-sm pos-selector-caja"
+                data-bs-toggle="dropdown" aria-expanded="false" aria-controls="posTotalesCaja"
+                data-resumen-url="{% url 'cashregister:resumen_pos' sesion_caja_activa.pk %}"
+                data-sesion="{{ sesion_caja_activa.numero }}"
+                aria-label="{{ sesion_caja_activa.caja.nombre|default:'Caja sin asignar' }}"
+                title="{{ sesion_caja_activa.caja.nombre|default:'Caja sin asignar' }}">
+            <img src="{% static 'img/pos-caja-registradora.png' %}" width="24" height="24" alt="">
+        </button>
+        <span id="posTotalesCaja" class="dropdown-menu shadow-sm px-3 py-2" role="status">
+            <span class="pos-caja-total"><span>Efectivo:</span><strong data-total="efectivo">—</strong></span>
+            <span class="pos-caja-total"><span>Transferencia:</span><strong data-total="transferencias">—</strong></span>
+            <span class="visually-hidden" data-error></span>
+        </span>
+    </span>
+    {% endif %}
+    {% if not sin_caja_abierta %}
+    <button type="button" class="btn pos-total-boton" id="posTotalBoton">
+        <i class="bi bi-cash-stack" aria-hidden="true"></i>
+        <span class="visually-hidden">Cobrar</span>
+        <strong id="posTotalImporte">$ 0</strong>
+    </button>
+    {% endif %}
+</span>
+{% endblock %}
+
+{% block content %}
+<div class="pos-intro"><div><span class="pos-eyebrow">PUNTO DE VENTA</span><h1>Crea una nueva venta</h1></div></div>
+<div class="pos-layout tw-grid tw-grid-cols-1 tw-gap-4 md:tw-grid-cols-pos">
+<section class="pos-workspace tw-min-w-0" aria-label="Creación de venta">
+
+{% if sin_caja_abierta %}
+<div class="card erp-animate-in">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-cash-coin text-warning" style="font-size: 3rem;"></i>
+        <h4 class="mt-3 mb-2">CAJA CERRADA</h4>
+        <p class="text-muted mb-4">Abre una caja correspondiente al día actual para poder registrar ventas. Puedes consultar el historial mientras tanto.</p>
+        <button type="button" class="btn btn-primary" data-caja-trigger data-recargar-al-exito="true"
+                data-resumen-pos-al-abrir
+                data-estado-url="{% url 'cashregister:cash_status' %}"
+                data-abrir-url="{% url 'cashregister:cash_open' %}">
+            <i class="bi bi-unlock"></i> Seleccionar y abrir caja
+        </button>
+    </div>
+</div>
+{% else %}
+{% url 'cotizaciones:pos_guardar' as pos_guardar_url %}
+{% url 'cotizaciones:pos_cliente' 0 as pos_cliente_url %}
+<form method="post" id="ventaForm"
+      {% if request.empresa.pk %}data-responsable-memoria="glt:pos:responsable:{{ request.empresa.pk }}:{{ user.pk }}"{% endif %}
+      {% if not form.is_bound %}data-restaurar-responsable{% endif %}
+      data-cotizacion-guardar-url="{{ pos_guardar_url }}"
+      data-cotizacion-cliente-url="{{ pos_cliente_url }}"
+      data-clientes-url="{% url 'sales:client_search' %}"
+      data-clientes-modal-url="{% url 'clients:client_modal_list' %}"
+      data-productos-url="{% url 'sales:product_search' %}"
+      data-cupon-url="{% url 'sales:validar_cupon_pos' %}"
+      data-imagen-generica-url="{% static 'img/producto-generico.png' %}"
+      {% if cliente_mostrador %}
+      data-cliente-mostrador-id="{{ cliente_mostrador.id }}"
+      data-cliente-mostrador-nombre="{{ cliente_mostrador.nombre_completo }}"
+      data-cliente-mostrador-documento="{{ cliente_mostrador.documento }}"
+      data-cliente-mostrador-cupo="{{ cliente_mostrador.cupo_disponible }}"
+      data-cliente-mostrador-limite="{{ cliente_mostrador.limite_credito }}"
+      {% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="origen" value="pos">
+    <input type="hidden" name="sesion_caja_pos" value="{{ sesion_caja_activa.pk|default:'' }}">
+
+    <!-- ============ Barra superior estilo POS ============ -->
+    <div class="erp-pos-topbar erp-animate-in">
+        <div class="erp-pos-topbar-titulo">
+            <i class="bi bi-receipt"></i>
+            <span>Venta actual</span>
+        </div>
+        <div class="pos-topbar-selectores">
+        <div class="pos-cliente-barra">
+                <div class="d-flex gap-2 align-items-center">
+                    <div class="position-relative flex-grow-1">
+                        <label class="visually-hidden" for="clienteBuscar">Buscar cliente</label>
+                        <input type="text" id="clienteBuscar" class="btn pos-document-toggle"
+                               placeholder="Buscar cliente (F3)">
+                        <div id="clienteResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados"
+                             style="display: none;"></div>
+                <div id="clienteSeleccionado" class="btn pos-document-toggle d-none">
+                    <i class="bi bi-person-check-fill"></i>
+                    <span id="clienteNombre"></span>
+                    <button type="button" class="btn-close ms-auto" id="clienteLimpiar" aria-label="Quitar"></button>
+                </div>
+                    </div>
+                    <button type="button" class="btn pos-document-toggle flex-shrink-0" title="Nuevo cliente" aria-label="Nuevo cliente"
+                            data-bs-toggle="modal" data-bs-target="#modalNuevoCliente">
+                        <i class="bi bi-plus-lg"></i>
+                    </button>
+                </div>
+                <select name="cliente" id="id_cliente" class="form-select d-none" required>
+                    <option value="">--- Selecciona un cliente ---</option>
+                    {% for c in form.cliente.field.queryset %}
+                    <option value="{{ c.id }}" {% if cliente_mostrador and c.id == cliente_mostrador.id %}selected{% endif %}>{{ c.nombre_completo }} ({{ c.documento }})</option>
+                    {% endfor %}
+                </select>
+                {% for error in form.cliente.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+        </div>
+        <button type="button" class="btn pos-document-toggle flex-shrink-0" id="posModoOffline" aria-pressed="false">
+            <i class="bi bi-wifi-off" aria-hidden="true"></i> Modo offline
+        </button>
+        <div class="dropdown pos-document-selector">
+            <button type="button" class="btn dropdown-toggle pos-document-toggle" id="posDocumentoSelector"
+                    data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <span id="posDocumentoNombre">POS</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="posDocumentoSelector">
+                <li><button type="button" class="dropdown-item" data-pos-documento="pos">POS</button></li>
+                <li><button type="button" class="dropdown-item" data-pos-documento="factura_electronica" {% if 'facturacion' not in modulos_activos_codigos %}disabled aria-disabled="true"{% endif %}>
+                    Facturación Electrónica <span class="pos-document-status {% if 'facturacion' in modulos_activos_codigos %}is-on{% endif %}" aria-hidden="true"></span>
+                    <span class="visually-hidden">{% if 'facturacion' in modulos_activos_codigos %}Módulo activo{% else %}Módulo inactivo{% endif %}</span>
+                </button></li>
+                <li><button type="button" class="dropdown-item" data-pos-documento="cotizacion">Cotización</button></li>
+                <li><button type="button" class="dropdown-item" data-pos-documento="orden_venta">Orden de Venta</button></li>
+            </ul>
+        </div>
+        <div class="pos-responsable-selector">
+            <label class="visually-hidden" for="{{ form.responsable.id_for_label }}">Responsable comercial</label>
+            {{ form.responsable }}
+        </div>
+        </div>
+    </div>
+    {% for error in form.responsable.errors %}
+    <div class="small text-danger mb-2" role="alert">{{ error }}</div>
+    {% endfor %}
+    <input type="hidden" id="posDocumentoTipo" name="tipo_documento" value="pos" disabled>
+
+    <div class="pos-venta-paneles mt-3">
+        <!-- =================== Columna izquierda: catálogo =================== -->
+        <div class="pos-catalogo">
+            <div class="erp-card erp-animate-in p-3">
+                <!-- Buscador principal -->
+                <div class="position-relative mb-3">
+                    <i class="bi bi-search erp-input-icon"></i>
+                    <input type="text" id="productoBuscar" class="form-control erp-input-search" autofocus
+                           placeholder="Buscar productos por nombre, código o barra...">
+                    <i class="bi bi-upc-scan erp-input-icon-end" title="Lector de código de barras"></i>
+                    <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados"
+                         style="display: none;"></div>
+                </div>
+
+                <!-- Pestañas de categoría -->
+                <div class="erp-category-tabs" id="categoriaTabs">
+                    <button type="button" class="erp-category-tab active" data-categoria="">Todos</button>
+                    {% for cat in categorias %}
+                    <button type="button" class="erp-category-tab" data-categoria="{{ cat.id }}">{{ cat.nombre }}</button>
+                    {% endfor %}
+                </div>
+
+                <!-- Grid de productos -->
+                <div id="productoGrid" class="erp-product-grid">
+                    <div class="erp-product-grid-vacio text-muted small py-4 text-center">Cargando productos…</div>
+                </div>
+
+                <!-- Paginación -->
+                <div id="productoPaginacion" class="erp-pagination"></div>
+            </div>
+        </div>
+
+        <!-- =================== Columna derecha: cliente + carrito =================== -->
+        <section class="pos-facturacion" aria-labelledby="posFacturaTitulo">
+            <h2 class="h5 mb-3" id="posFacturaTitulo">Detalle de la venta</h2>
+            <!-- Productos agregados (carrito) -->
+            <div class="erp-card erp-animate-in p-3 mb-3">
+                <div class="erp-pos-section-label"><i class="bi bi-cart-check-fill"></i> Productos</div>
+                <div class="pos-carrito">
+                    <table class="table erp-cart-table align-middle mb-0" id="itemsTabla">
+                        <thead class="visually-hidden">
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width: 96px;">Cant.</th>
+                                <th style="width: 78px;">Precio</th>
+                                <th style="width: 62px;">Dto.</th>
+                                <th class="text-end" style="width: 82px;">Total</th>
+                                <th style="width: 30px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsBody">
+                            <tr id="filaVacia"><td colspan="6" class="text-center text-muted py-4">
+                                <i class="bi bi-cart-x d-block mb-1" style="font-size: 1.4rem;"></i>
+                                Aún no se han agregado productos.
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Resumen -->
+            <div class="erp-card erp-animate-in p-3 sticky-top" style="top: 1rem;">
+                <div class="erp-pos-section-label"><i class="bi bi-calculator-fill"></i> Resumen de compra</div>
+                <div class="pos-cupon mb-3">
+                    <label class="form-label small fw-semibold" for="posCuponEntrada">Cupón de descuento</label>
+                    <div class="input-group input-group-sm">
+                        <input id="posCuponEntrada" class="form-control" maxlength="40"
+                               placeholder="Escribe o escanea el código" autocomplete="off">
+                        <button type="button" class="btn btn-outline-primary" id="posCuponAplicar">Aplicar</button>
+                        <button type="button" class="btn btn-outline-secondary" id="posCuponQR" hidden>Leer QR</button>
+                    </div>
+                    <input type="file" id="posCuponImagen" accept="image/*" capture="environment" hidden>
+                    <input type="hidden" id="posCuponCodigo" name="cupon_codigo">
+                    <p class="small mt-1 mb-0" id="posCuponMensaje" aria-live="polite"></p>
+                    <button class="btn btn-link btn-sm p-0" type="button" id="posCuponQuitar" hidden>Quitar cupón</button>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1">Descuento (%)</label>
+                        {{ form.descuento_porcentaje }}
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Observaciones</label>
+                    {{ form.observaciones }}
+                </div>
+                <!-- Los pagos (1 a 3 métodos) se definen dentro del modal
+                     "Confirmar Venta"; el JS agrega acá los inputs ocultos
+                     pago_metodo[]/pago_valor[] antes de enviar el formulario. -->
+                <div id="pagosHiddenInputs"></div>
+                <hr class="my-2">
+                <dl class="row mb-0 small">
+                    <dt class="col-7 fw-normal text-muted">Subtotal sin IVA</dt>
+                    <dd class="col-5 text-end" id="resumenSubtotal">$ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">Descuento sin IVA</dt>
+                    <dd class="col-5 text-end" id="resumenDescuento">- $ 0</dd>
+                    <dt class="col-7 fw-normal text-muted">IVA</dt>
+                    <dd class="col-5 text-end" id="resumenIva">$ 0</dd>
+                    <dt class="col-7 fw-bold border-top pt-2">Total</dt>
+                    <dd class="col-5 text-end fw-bold fs-4 border-top pt-2 erp-total-a-pagar" id="resumenTotal">$ 0</dd>
+                </dl>
+{% if pagos_glt_demo %}
+
+                <button type="button" class="btn btn-outline-primary w-100 mt-3" id="pagosGLTDemoAbrir"
+
+                        data-bs-toggle="modal" data-bs-target="#pagosGLTDemoModal"
+
+                        data-demo-url="{% url 'pagos_glt_demo_qr' %}">
+
+                    <i class="bi bi-qr-code me-1" aria-hidden="true"></i> Pagos GLT · Demostración
+
+                </button>
+
+                {% endif %}
+                <div id="posDocumentoPanel" class="mt-3">
+                    <div id="posValidezWrap" class="mb-2">
+                        <label for="posFechaValidez" class="form-label small fw-semibold">Válida hasta</label>
+                        <input type="date" id="posFechaValidez" name="fecha_validez" class="form-control">
+                    </div>
+                    <button type="button" class="btn erp-btn-confirmar w-100" id="posGuardarDocumento">Seleccionar método de pago</button>
+                    <div id="posCompartirPanel" class="pos-document-actions mt-2">
+                        <button type="button" class="btn btn-outline-primary" data-pos-action="correo"><i class="bi bi-envelope"></i> Enviar por Correo</button>
+                        <button type="button" class="btn btn-outline-success" data-pos-action="whatsapp"><i class="bi bi-whatsapp"></i> Enviar por WhatsApp</button>
+                        <button type="button" class="btn btn-outline-secondary" data-pos-action="pdf"><i class="bi bi-file-earmark-pdf"></i> PDF / Imprimir</button>
+                    </div>
+                    <p id="posDocumentoMensaje" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+                </div>
+                <!-- El control legado se conserva oculto para compatibilidad de scripts. -->
+                <div hidden>
+                <button type="button" class="btn erp-btn-confirmar w-100 mt-3" id="btnGuardar"
+                        data-bs-toggle="modal" data-bs-target="#modalConfirmarVenta">
+                    <i class="bi bi-cart-check-fill"></i>
+                    <span class="d-block">Cobrar</span>
+                    <small class="d-block fw-normal opacity-75">Confirmar pago y registrar venta (F9)</small>
+                </button>
+                </div>
+                <a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary w-100 mt-2">Cancelar</a>
+            </div>
+        </section>
+    </div>
+</form>
+
+{% if pagos_glt_demo %}
+
+<div class="modal fade erp-modal-elegante" id="pagosGLTDemoModal" tabindex="-1" aria-labelledby="pagosGLTDemoTitulo" aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <h2 class="modal-title fs-5" id="pagosGLTDemoTitulo">Pagos GLT · Demostración</h2>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+
+            </div>
+
+            <div class="modal-body text-center">
+
+                <p class="small text-muted">QR de prueba. Escanearlo muestra texto y no inicia una transferencia.</p>
+
+                <p class="fs-2 fw-bold mb-2" data-demo-total></p>
+
+                <img class="img-fluid mx-auto my-2" width="220" height="220" data-demo-qr alt="QR de demostración de Pagos GLT" hidden>
+
+                <p class="small text-muted text-break mb-2" data-demo-referencia></p>
+
+                <p class="fw-semibold mb-0" role="status" data-demo-estado></p>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button" class="btn btn-outline-secondary" data-demo-resultado="Pago vencido (simulación)" disabled>Simular vencimiento</button>
+
+                <button type="button" class="btn btn-success" data-demo-resultado="Pago confirmado (simulación)" disabled>Simular confirmación</button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
+<!-- ============ Modal: Nuevo cliente ============ -->
+<div class="modal fade erp-modal-elegante" id="modalNuevoCliente" tabindex="-1" data-bs-backdrop="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus-fill text-primary"></i> Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Buscador + lista de clientes existentes -->
+                <div class="position-relative mb-2">
+                    <i class="bi bi-search erp-input-icon"></i>
+                    <input type="text" id="modalClienteBuscar" class="form-control erp-input-search"
+                           placeholder="Buscar por nombre, documento o teléfono...">
+                </div>
+                <div class="table-responsive mb-3" style="max-height: 220px; overflow-y: auto;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Documento</th><th>Nombre</th><th>Tipo</th>
+                                <th>Teléfono</th><th>Ciudad</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalClienteTabla">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Escribe para buscar…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <hr>
+                <h6 class="fw-semibold mb-3"><i class="bi bi-person-vcard"></i> Crear cliente nuevo</h6>
+                <form id="formNuevoCliente" novalidate
+                      data-crear-url="{% url 'clients:client_create_ajax' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Tipo de persona</label>
+                        <div class="d-flex gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaNatural" value="natural" checked>
+                                <label class="form-check-label" for="tipoPersonaNatural">Persona Natural</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="tipo_persona" id="tipoPersonaJuridica" value="juridica">
+                                <label class="form-check-label" for="tipoPersonaJuridica">Persona Jurídica</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tipo de identificación</label>
+                            <select name="tipo_identificacion" class="form-select">
+                                <option value="cedula_ciudadania" selected>Cédula de Ciudadanía</option>
+                                <option value="nit">NIT</option>
+                                <option value="cedula_extranjeria">Cédula de Extranjería</option>
+                                <option value="tarjeta_identidad">Tarjeta de Identidad</option>
+                                <option value="registro_civil">Registro Civil</option>
+                                <option value="pasaporte">Pasaporte</option>
+                                <option value="ppt">Permiso por Protección Temporal (PPT)</option>
+                                <option value="doc_extranjero">Documento de Identificación Extranjero</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Documento <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2 align-items-start">
+                                <div class="flex-grow-1">
+                                    <input type="text" name="documento" class="form-control" required>
+                                </div>
+                                <div id="modalWrapDigitoVerificacion" class="d-none" style="width: 80px;">
+                                    <label class="form-label small fw-semibold mb-1" for="modalDigitoVerificacion">DV</label>
+                                    <input type="text" name="digito_verificacion" id="modalDigitoVerificacion" class="form-control" maxlength="1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6" id="modalNombreLabelWrap">
+                            <label class="form-label small fw-semibold mb-1" id="modalNombreLabel">Nombre <span class="text-danger">*</span></label>
+                            <input type="text" name="nombre" class="form-control" required>
+                        </div>
+                        <div class="col-md-6" id="modalApellidoWrap">
+                            <label class="form-label small fw-semibold mb-1">Apellido</label>
+                            <input type="text" name="apellido" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Correo</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Celular</label>
+                            <input type="text" name="celular" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Ciudad</label>
+                            <input type="text" name="ciudad" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Dirección</label>
+                            <input type="text" name="direccion" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <div id="modalClienteErrores" class="text-danger small mt-2"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn erp-btn-accent">
+                            <i class="bi bi-save"></i> Guardar y seleccionar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ Modal: Confirmar Venta ============ -->
+<div class="modal fade erp-modal-elegante erp-modal-pago" id="modalConfirmarVenta"{% if venta_exitosa %} data-venta-exitosa aria-labelledby="posVentaExitosaTitulo"{% endif %} tabindex="-1" data-bs-backdrop="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            {% if venta_exitosa %}
+            <section class="modal-body text-center" id="posVentaExitosa" data-bs-theme="light">
+                <button type="button" class="btn-close pos-venta-exito-cerrar" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                <div class="pos-venta-exito-icono" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+                <h2 id="posVentaExitosaTitulo" class="fw-bold mt-3">Venta exitosa</h2>
+                <p class="pos-venta-exito-total">{{ venta_exitosa.numero }} · $ {{ venta_exitosa.total|floatformat:"-2g" }}</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    {% if request|puede:'ventas.ver' %}
+                    <a class="btn btn-outline-secondary" href="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=carta" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir carta</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=ticket" target="_blank" rel="noopener"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Imprimir ticket</a>
+                    {% if imprimir_pos %}
+                    <iframe title="Impresión del ticket" src="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=ticket&amp;imprimir=1" class="position-fixed border-0" style="left:-10000px; width:320px; height:1px;" tabindex="-1" aria-hidden="true"></iframe>
+                    {% endif %}
+                    {% endif %}
+                    {% if request|puede:'ventas.documentos' %}
+                    {% if whatsapp_automatico %}
+                    <form method="post" action="{% url 'sales:sale_whatsapp' venta_exitosa.pk %}" data-aviso-venta>
+                        {% csrf_token %}<input type="hidden" name="canal" value="whatsapp">
+                        <button class="btn btn-outline-success">Notificar por WhatsApp</button>
+                    </form>
+                    {% elif whatsapp_manual %}
+                    <details data-compartir-factura>
+                        <summary class="btn btn-outline-success">Notificar por WhatsApp</summary>
+                        <button type="button" class="btn btn-sm btn-success mt-2 d-none" data-compartir-pdf
+                                data-nombre="Factura-{{ venta_exitosa.numero }}.pdf" data-texto="{{ agradecimiento_whatsapp }}">
+                            Compartir PDF y mensaje
+                        </button>
+                        <p class="small mt-2 mb-1">Si compartes desde el chat, descarga y adjunta el PDF. El agradecimiento ya viene escrito.</p>
+                        <a class="btn btn-sm btn-outline-secondary" data-factura-pdf href="{% url 'sales:sale_pdf' venta_exitosa.pk %}">Descargar PDF</a>
+                        <a class="btn btn-sm btn-success" href="{{ whatsapp_manual }}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                    </details>
+                    {% else %}
+                    <span class="small w-100 mt-1">WhatsApp requiere un celular válido del cliente.</span>
+                    {% endif %}
+                    <details>
+                        <summary class="btn btn-outline-secondary"><i class="bi bi-envelope me-1" aria-hidden="true"></i>Notificar por correo electrónico</summary>
+                        <form method="post" class="mt-2" action="{% url 'sales:sale_email' venta_exitosa.pk %}" data-aviso-venta>
+                            {% csrf_token %}
+                            <label class="form-label">Correo del destinatario<input type="email" name="correo" value="{{ venta_exitosa.cliente.email }}" required class="form-control"></label>
+                            <button class="btn btn-primary btn-sm">Enviar</button>
+                        </form>
+                        <p class="small mt-2 mb-1">También puedes descargar el PDF y adjuntarlo en tu aplicación de correo.</p>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:sale_pdf' venta_exitosa.pk %}">Descargar PDF</a>
+                    </details>
+                    {% endif %}
+                </div>
+                <button type="button" class="btn btn-success pos-venta-exito-continuar mt-4" data-bs-dismiss="modal">Cerrar y continuar</button>
+            </section>
+            {% endif %}
+            <div class="modal-header erp-modal-pago-header" data-pago-formulario>
+                <h5 class="modal-title"><i class="bi bi-credit-card-fill"></i> Métodos de pago</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" data-pago-formulario>
+
+                <!-- Valor total: destacado, primero que todo -->
+                <div class="erp-pago-total-hero">
+                    <span class="erp-pago-total-hero-label">Valor total</span>
+                    <span class="erp-pago-total-hero-valor" id="confTotal">$ 0</span>
+                </div>
+                <div id="avisoVentaBajoCosto" class="pos-aviso-costo mt-3 mb-3" role="alert" hidden>
+                    <strong>Venta bloqueada</strong>
+                    <p class="mb-0 mt-1" id="detalleVentaBajoCosto"></p>
+                </div>
+
+                <!-- Datos de la venta: compactos, en una sola franja -->
+                <div class="erp-pago-meta-row">
+                    <div class="erp-pago-meta-item">
+                        <span class="erp-pago-meta-label">Forma de pago</span>
+                        <span class="erp-pago-meta-valor" id="confFormaPago">Contado</span>
+                    </div>
+                    <div class="erp-pago-meta-item">
+                        <span class="erp-pago-meta-label">Fecha de emisión</span>
+                        <span class="erp-pago-meta-valor" id="confFechaEmision">—</span>
+                    </div>
+                    <div class="erp-pago-meta-item">
+                        <span class="erp-pago-meta-label">Cliente</span>
+                        <span class="erp-pago-meta-valor" id="confCliente">—</span>
+                    </div>
+                    <div class="erp-pago-meta-item">
+                        <span class="erp-pago-meta-label">Productos</span>
+                        <span class="erp-pago-meta-valor" id="confCantidad">0</span>
+                    </div>
+                </div>
+                <div class="d-none" id="confObservaciones"><!-- se conserva oculto: ya no se muestra en esta franja, ver observaciones en el formulario --></div>
+
+                {# Venta a crédito: solo si la empresa tiene activo el módulo Créditos. #}
+                {% if 'creditos' in modulos_activos_codigos %}
+                <div class="erp-credito-box" id="creditoBox">
+                    <label class="erp-credito-switch" for="ventaCreditoSwitch">
+                        <span class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="ventaCreditoSwitch">
+                        </span>
+                        <span>
+                            <strong><i class="bi bi-credit-card-2-front"></i> Venta a crédito</strong>
+                            <small class="d-block text-muted">El saldo queda como cuenta por cobrar del cliente</small>
+                        </span>
+                    </label>
+                    <div class="erp-credito-panel d-none" id="creditoPanel">
+                        <div class="erp-credito-cliente">
+                            <div class="min-w-0">
+                                <span class="erp-pago-meta-label">Cliente del crédito</span>
+                                <strong class="d-block text-truncate" id="creditoClienteNombre">—</strong>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" id="btnCreditoCliente">
+                                <i class="bi bi-person-plus"></i> Cambiar / registrar
+                            </button>
+                        </div>
+                        <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-none" id="creditoAvisoCliente">
+                            <i class="bi bi-exclamation-triangle"></i> Una venta a crédito necesita un cliente real (no Cliente Mostrador). Selecciónalo o regístralo.
+                        </div>
+                        <div class="small text-muted mt-2 d-none" id="creditoCupo">Cupo de crédito disponible: <strong id="creditoCupoValor"></strong></div>
+                        <div class="erp-credito-cifras">
+                            <div><span class="erp-pago-meta-label">Abono inicial</span><strong id="creditoAbono">$ 0</strong></div>
+                            <div><span class="erp-pago-meta-label">Saldo a crédito</span><strong id="creditoSaldo" class="text-danger">$ 0</strong></div>
+                        </div>
+                        <div class="mt-2">
+                            <label class="form-label small mb-1" for="creditoVence">Fecha de vencimiento <span class="text-muted">(opcional)</span></label>
+                            <input type="date" id="creditoVence" class="form-control form-control-sm">
+                        </div>
+                        <details class="mt-2" id="creditoCuotasBox">
+                            <summary class="small fw-semibold" style="cursor:pointer">Financiar en cuotas <span class="text-muted fw-normal">(opcional)</span></summary>
+                            <div class="row g-2 mt-1">
+                                <div class="col-6">
+                                    <label class="form-label small mb-1" for="creditoCuotas">N.º de cuotas</label>
+                                    <input type="number" id="creditoCuotas" class="form-control form-control-sm" min="1" max="120" step="1" placeholder="Ej. 6">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small mb-1" for="creditoPeriodicidad">Periodicidad</label>
+                                    <select id="creditoPeriodicidad" class="form-select form-select-sm">
+                                        <option value="mensual">Mensual</option>
+                                        <option value="quincenal">Quincenal</option>
+                                        <option value="semanal">Semanal</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small mb-1" for="creditoPrimera">Primera cuota <span class="text-muted">(vacío = un periodo después de hoy)</span></label>
+                                    <input type="date" id="creditoPrimera" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small mb-1" for="creditoInteres">Interés %/mes</label>
+                                    <input type="number" id="creditoInteres" class="form-control form-control-sm" min="0" max="100" step="0.001" value="0">
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small mb-1" for="creditoMoraTasa">Mora %/mes</label>
+                                    <input type="number" id="creditoMoraTasa" class="form-control form-control-sm" min="0" max="100" step="0.001" value="0">
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small mb-1" for="creditoGracia">Gracia (días)</label>
+                                    <input type="number" id="creditoGracia" class="form-control form-control-sm" min="0" max="60" step="1" value="0">
+                                </div>
+                            </div>
+                            <div class="small text-muted mt-1">Con cuotas, el vencimiento único de arriba se ignora; el plan se arma sobre el saldo a crédito.</div>
+                        </details>
+                        <div class="small text-muted mt-2">Elige abajo cómo paga el abono inicial (puedes dejarlo en cero). El abono en efectivo entra a la caja abierta.</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Método de pago -->
+                <div class="d-flex justify-content-between align-items-center mb-2 mt-1">
+                    <label class="form-label small fw-semibold mb-0" id="pagoEtiquetaMetodos" for="metodoPagoSelector">Método de pago</label>
+                    <span class="small text-muted" id="pagoAyudaMetodos">Selecciona uno o combina hasta 3</span>
+                </div>
+                <select class="form-select mb-2" id="metodoPagoSelector"
+                        aria-describedby="pagoAyudaMetodos"{% if not metodos_pago %} disabled{% endif %}>
+                    <option value="">Seleccionar método de pago</option>
+                    {% for metodo in metodos_pago %}
+                    <option value="{{ metodo.pk }}" data-metodo-id="{{ metodo.pk }}"
+                            data-metodo-nombre="{{ metodo.nombre }}"
+                            data-metodo-codigo="{{ metodo.codigo }}">{{ metodo.nombre }}</option>
+                    {% endfor %}
+                </select>
+                {% if not metodos_pago %}
+                <div class="text-danger small mb-2">
+                    {% if sesion_caja_activa.caja_id %}
+                    Esta caja no tiene métodos de pago activos habilitados.
+                    {% if request.rol_en_empresa == 'admin' %}
+                    <a href="{% url 'cashregister:configuracion_editar' sesion_caja_activa.caja_id %}">Ver configuración de la caja</a>.
+                    {% endif %}
+                    {% else %}
+                    No hay métodos de pago activos.
+                    <a href="{% url 'company:config' %}?tab=metodos_pago">Configuración → Métodos de pago</a>.
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Líneas de pago agregadas: una por cada método elegido
+                     arriba (hasta 3). Se renderizan por JS (ver
+                     sale_form.js, sección "Pagos mixtos"). -->
+                <div id="lineasPago"></div>
+
+                <!-- Resumen: Total / Entregado / Faltante / Cambio -->
+                <div class="erp-pago-resumen-band">
+                    <div class="erp-pago-resumen-item">
+                        <span class="erp-pago-resumen-label">Total</span>
+                        <span class="erp-pago-resumen-valor" id="resumenPagoTotal">$ 0</span>
+                    </div>
+                    <div class="erp-pago-resumen-item">
+                        <span class="erp-pago-resumen-label">Entregado</span>
+                        <span class="erp-pago-resumen-valor" id="resumenEntregado">$ 0</span>
+                    </div>
+                    <div class="erp-pago-resumen-item erp-pago-resumen-item--cambio d-none" id="resumenCambioWrap">
+                        <span class="erp-pago-resumen-label">Cambio</span>
+                        <span class="erp-pago-resumen-valor" id="resumenCambio">$ 0</span>
+                    </div>
+                    <div class="erp-pago-resumen-item erp-pago-resumen-item--faltante">
+                        <span class="erp-pago-resumen-label" id="resumenFaltanteLabel">Faltante</span>
+                        <span class="erp-pago-resumen-valor" id="pagoFaltante">$ 0</span>
+                    </div>
+                </div>
+
+                <div class="text-danger small mt-2 d-none" id="avisoSinMetodo">Selecciona al menos un método de pago.</div>
+                <div class="text-danger small mt-1 d-none" id="avisoPagoIncompleto">La suma de los métodos de pago debe cubrir exactamente el total de la venta.</div>
+            </div>
+            <div class="modal-footer erp-modal-pago-footer" data-pago-formulario>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg"></i> Cerrar
+                </button>
+                <button type="button" class="btn btn-success btn-lg erp-btn-facturar" id="btnFinalizarVenta">
+                    <i class="bi bi-check2-circle"></i> Facturar <span class="erp-kbd erp-kbd-light ms-1">F9</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plantilla de fila de ítem -->
+<template id="filaItemTemplate">
+    <tr class="item-fila">
+        <td>
+            <div class="d-flex align-items-center gap-2">
+                <img class="rounded erp-cart-item-img" src="{% static 'img/producto-generico.png' %}" alt="">
+                <div style="min-width: 0;">
+                    <div class="fw-semibold nombre-prod text-truncate" style="max-width: 120px;"></div>
+                    <small class="text-muted codigo-prod"></small>
+                    <input type="hidden" name="producto_id" class="prod-id">
+                    <input type="hidden" name="precio_compra_item" class="precio-compra">
+                </div>
+            </div>
+        </td>
+        <td>
+            <div class="erp-qty-stepper">
+                <button type="button" class="erp-qty-btn qty-dec">−</button>
+                <input type="number" name="cantidad" class="erp-qty-input cantidad" value="1" min="1">
+                <button type="button" class="erp-qty-btn qty-inc">+</button>
+            </div>
+        </td>
+        <td>
+            <select name="tipo_precio" class="form-select form-select-sm precio-tipo" aria-label="Precio unitario"></select>
+            <input type="number" name="precio_unitario" class="form-control form-control-sm precio mt-1"
+                   aria-label="Precio personalizado" step="0.01" min="0" max="9999999999.99" readonly hidden>
+        </td>
+        <td>
+            <label class="small text-muted d-block">Dto.
+                <input type="number" name="descuento_item" class="form-control form-control-sm descuento" value="0" step="0.01" min="0">
+            </label>
+        </td>
+        <td class="text-end fw-semibold subtotal-celda">$ 0</td>
+        <td><button type="button" class="btn btn-sm erp-btn-quitar quitar"><i class="bi bi-trash"></i></button></td>
+    </tr>
+</template>
+{% endif %}
+</section>
+
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+#modalConfirmarVenta { --bs-modal-width: 820px; }
+#modalConfirmarVenta[data-venta-exitosa] [data-pago-formulario] { display: none; }
+.pos-venta-exito-fondo {
+    position: fixed; inset: 0; z-index: 1059;
+    background: rgba(0, 0, 0, .6);
+    -webkit-backdrop-filter: blur(12px) saturate(.35);
+    backdrop-filter: blur(12px) saturate(.35);
+}
+@supports not ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+    .pos-venta-exito-fondo { background: rgba(0, 0, 0, .97); }
+}
+#modalConfirmarVenta[data-venta-exitosa] {
+    --bs-modal-margin: 0px;
+    --bs-modal-width: 460px;
+    padding: 16px !important;
+    z-index: 1060;
+}
+#modalConfirmarVenta[data-venta-exitosa] .modal-dialog {
+    width: 100%; max-width: 460px; height: 100%; margin: 0 auto;
+    transform: none; transition: none;
+}
+#modalConfirmarVenta[data-venta-exitosa] .modal-content {
+    background: #fff; color: #111827; border: 0; border-radius: 20px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .45);
+}
+#posVentaExitosa { padding: 40px; }
+.pos-venta-exito-cerrar { position: absolute; top: 16px; right: 16px; }
+#posVentaExitosaTitulo { font-size: 28px; color: #111827; }
+.pos-venta-exito-total { font-size: 18px; color: #6b7280; margin-bottom: 1.25rem; }
+.pos-venta-exito-icono {
+    display: grid; place-items: center; width: 72px; height: 72px; margin: .25rem auto 1.5rem;
+    border-radius: 50%; color: #fff; background: #16a34a; font-size: 2.5rem;
+    box-shadow: 0 0 0 8px #dcfce7;
+}
+.pos-venta-exito-continuar {
+    --bs-btn-bg: #15803d; --bs-btn-border-color: #15803d;
+    --bs-btn-hover-bg: #166534; --bs-btn-hover-border-color: #166534;
+    width: 100%; max-width: 16rem; font-weight: 600;
+}
+@media (max-width: 390px) { #posVentaExitosa { padding-inline: 24px; } }
+@media (prefers-reduced-motion: no-preference) {
+    #modalConfirmarVenta[data-venta-exitosa].show .modal-content { animation: pos-exito-entrada 200ms ease-out both; }
+}
+@keyframes pos-exito-entrada {
+    from { transform: scale(.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+#modalConfirmarVenta .modal-content { border-radius: .55rem; }
+#modalNuevoCliente .modal-content { border-radius: 1rem; overflow: hidden; }
+#avisoVentaBajoCosto {
+    padding: .75rem 1rem;
+    border: 1px solid var(--erp-brand-accent, #0fb9b1);
+    border-left-width: .3rem;
+    border-radius: .55rem;
+    background: var(--erp-brand-accent-soft, rgba(15, 185, 177, .12));
+    color: var(--bs-body-color, #0f2f3a);
+}
+#avisoVentaBajoCosto[hidden] { display: none; }
+</style>
+<style>
+#ventaForm .pos-carrito #itemsTabla { display: block; min-width: 0; }
+#ventaForm #itemsBody { display: grid; gap: .65rem; }
+#ventaForm #itemsBody .item-fila {
+    display: grid;
+    grid-template-columns: minmax(75px, .95fr) minmax(115px, 1.4fr) minmax(55px, .75fr);
+    gap: .35rem .65rem;
+    align-items: center;
+    padding: .65rem;
+    border: 1px solid var(--erp-card-border, #e7ecef);
+    border-radius: .9rem;
+    background: var(--bs-body-bg, #fff);
+}
+#ventaForm #itemsBody .item-fila td { padding: 0; border: 0; background: transparent; }
+#ventaForm #itemsBody .item-fila td:first-child { grid-column: 1 / 3; grid-row: 1; }
+#ventaForm #itemsBody .item-fila td:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
+#ventaForm #itemsBody .item-fila td:nth-child(2) { grid-column: 1; grid-row: 2; }
+#ventaForm #itemsBody .item-fila td:nth-child(3) { grid-column: 2; grid-row: 2; }
+#ventaForm #itemsBody .item-fila td:nth-child(4) { grid-column: 3; grid-row: 2; }
+#ventaForm #itemsBody .subtotal-celda { grid-column: 1 / -1; }
+#ventaForm #itemsBody .subtotal-celda::before { content: 'Total '; color: var(--bs-secondary-color); font-weight: normal; }
+#ventaForm #itemsBody .erp-cart-item-img {
+    width: 70px; height: 62px; object-fit: contain; flex: 0 0 auto;
+    background: var(--bs-tertiary-bg, #f1f3f5);
+}
+#ventaForm #itemsBody .nombre-prod { max-width: none !important; white-space: normal; overflow-wrap: anywhere; }
+#ventaForm #itemsBody .precio-tipo { min-width: 0; }
+#ventaForm [hidden] { display: none !important; }
+#ventaForm #posDocumentoTipo:not([disabled]) ~ .pos-venta-paneles .pos-cupon { display: none; }
+@media (max-width: 380px) {
+    #ventaForm #itemsBody .item-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .85fr); }
+    #ventaForm #itemsBody .erp-cart-item-img { width: 55px; }
+}
+</style>
+
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos_layout.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos_documentos.css' %}" rel="stylesheet">
+<style>
+.pos-encabezado-caja { display: inline-flex; align-items: center; gap: .65rem; }
+.pos-selector-caja { display: inline-grid; place-items: center; width: 38px; height: 36px; padding: 0; background: #fff; }
+.pos-selector-caja img { object-fit: cover; border-radius: 2px; }
+.pos-caja-total { display: flex; justify-content: space-between; gap: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#posTotalBoton {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .3rem .75rem .3rem .35rem; border-radius: .65rem;
+    background: #fff; color: #0f2f3a;
+    font-size: clamp(1.35rem, 2.5vw, 2.15rem);
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+#posTotalBoton:hover, #posTotalBoton:focus-visible { background: #dcf7f2; }
+#posTotalBoton i {
+    padding: .15em .35em; border-radius: .4rem;
+    background: #007b63; color: #fff; font-size: .85em;
+}
+body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
+@media (max-width: 576px) {
+    body:not(:has(#posDocumentoTipo:not([disabled]))) .erp-navbar:has(#posTotalBoton) {
+        padding-bottom: 3.75rem;
+    }
+    #posTotalBoton { top: auto; bottom: .35rem; transform: translateX(-50%); }
+}
+.pos-cliente-barra { width: 17rem; min-width: 0; }
+.pos-cliente-barra .flex-grow-1 { min-width: 0; }
+.pos-cliente-barra #clienteBuscar, .pos-cliente-barra #clienteSeleccionado { width: 100%; text-align: left; }
+.pos-cliente-barra #clienteBuscar::placeholder { color: inherit; opacity: 1; }
+.pos-cliente-barra #clienteSeleccionado { display: flex; align-items: center; gap: .45rem; }
+.pos-cliente-barra #clienteNombre { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pos-cliente-barra #clienteLimpiar { flex-shrink: 0; padding: 0; filter: brightness(0) invert(1); }
+.pos-cliente-barra .btn.pos-document-toggle:hover { transform: none; }
+.pos-topbar-selectores {
+    display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end;
+    gap: .5rem; min-width: 0; max-width: 100%; margin-left: auto;
+}
+.pos-topbar-selectores .pos-document-selector { flex: 0 0 auto; margin-left: 0; }
+.pos-responsable-selector { position: relative; min-width: 0; width: 15rem; color: #fff; }
+.pos-responsable-selector::after {
+    content: ''; position: absolute; top: 50%; right: .75rem; transform: translateY(-50%);
+    border: .28em solid transparent; border-top-color: currentColor; border-bottom: 0;
+    pointer-events: none;
+}
+.pos-responsable-selector .pos-document-toggle {
+    appearance: none; width: 100%; padding-right: 1.75rem; text-align: left;
+    text-overflow: ellipsis; cursor: pointer;
+}
+.pos-responsable-selector .pos-document-toggle option { color: var(--bs-body-color); background: var(--bs-body-bg); }
+</style>
+<link href="{% static 'css/pos_credito.css' %}" rel="stylesheet">
+<style>
+.pos-layout { grid-template-columns: minmax(0, 1fr); }
+.pos-venta-paneles { display: grid; gap: 1rem; align-items: start; }
+.pos-catalogo, .pos-facturacion { min-width: 0; }
+.pos-facturacion {
+    padding: 1rem;
+    border: 1px solid var(--erp-card-border, #e7ecef);
+    border-radius: 1rem;
+    background: var(--bs-tertiary-bg, #f5f6f7);
+}
+.pos-workspace #productoGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr));
+    gap: .75rem;
+    max-height: none;
+    overflow: visible;
+}
+@media (min-width: 1050px) {
+    .pos-venta-paneles { grid-template-columns: minmax(0, 3fr) minmax(355px, 2fr); }
+}
+#productoGrid .erp-product-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    gap: .35rem;
+    padding: .5rem;
+    overflow: hidden;
+    text-align: left;
+    cursor: default;
+}
+#productoGrid .erp-product-card:hover { transform: none; }
+#productoGrid .erp-product-card-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    margin: 0;
+    border-radius: .5rem;
+    background: var(--bs-tertiary-bg, #f1f3f5);
+}
+#productoGrid .erp-product-card-stock {
+    position: absolute;
+    top: .5rem;
+    left: .5rem;
+    padding: .25rem .5rem;
+    border-radius: .5rem 0 .55rem 0;
+    background: #08b8b3;
+    color: #102b31;
+    font-weight: 800;
+}
+#productoGrid .erp-product-card-nombre { overflow-wrap: anywhere; }
+#productoGrid .erp-product-card-codigo { color: var(--bs-secondary-color, #596579); }
+#productoGrid .erp-product-card-precio { margin-top: auto; padding-top: .25rem; }
+#productoGrid .pos-producto-anadir { border-radius: 999px; }
+.pos-facturacion .table-responsive { border-radius: .5rem; }
+.pos-facturacion .erp-cart-item-img { object-fit: contain; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/cotizacion_toast.js' %}"></script>
+<script src="{% static 'js/pos_documentos.js' %}?v=pos-catalogo-1"></script>
+{% if not sin_caja_abierta %}
+{% if sesion_caja_activa and 'caja' in modulos_activos_codigos %}
+<script src="{% static 'js/pos_resumen_caja.js' %}"></script>
+{% endif %}
+<script src="{% static 'js/pos_offline.js' %}"></script>
+<script src="{% static 'js/clients_modal.js' %}"></script>
+<script src="{% static 'js/cantidades.js' %}?v=1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=total-encabezado-pos"></script>
+{% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
+{% if pagos_glt_demo %}
+
+<script src="{% static 'js/pagos_glt_demo.js' %}"></script>
+
+{% endif %}
+{% endif %}
+{% endblock %}

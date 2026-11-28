@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Proveedores y Compras - Reportes{% endblock %}
+{% block page_title %}Proveedores y Compras{% endblock %}
+
+{% block content %}
+{% url 'reports:proveedores_excel' as url_excel %}
+{% url 'reports:proveedores_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Proveedores y Compras</h4>
+        <p class="text-muted mb-0">Proveedores registrados y compras realizadas.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="alert alert-warning d-flex gap-2 align-items-start py-2">
+    <i class="bi bi-exclamation-triangle mt-1"></i>
+    <div class="small">El módulo de <strong>Compras</strong> aún no está implementado en este ERP (previsto para una fase posterior). Este reporte lista los proveedores registrados; en cuanto exista el módulo de Compras, sus totales aparecerán aquí automáticamente, sin cambios en este reporte.</div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-4">
+                <label class="form-label small mb-1">Buscar</label>
+                <input type="text" name="q" value="{{ filtros.busqueda }}" class="form-control form-control-sm" placeholder="Razón social, NIT, contacto...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for valor, etiqueta in estados %}
+                    <option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Ciudad</label>
+                <input type="text" name="ciudad" value="{{ filtros.ciudad }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i> Filtrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    {% include 'reports/_th_orden.html' with campo='razon_social' etiqueta='Razón social' filtros=filtros %}
+                    <th>NIT</th>
+                    {% include 'reports/_th_orden.html' with campo='ciudad' etiqueta='Ciudad' filtros=filtros %}
+                    <th>Contacto</th>
+                    {% include 'reports/_th_orden.html' with campo='estado' etiqueta='Estado' filtros=filtros %}
+                    <th class="text-end">Compras registradas</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in proveedores %}
+                <tr>
+                    <td>{{ p.razon_social }}</td>
+                    <td>{{ p.nit }}</td>
+                    <td>{{ p.ciudad|default:'—' }}</td>
+                    <td>{{ p.persona_contacto|default:'—' }}</td>
+                    <td>
+                        {% if p.estado == 'activo' %}
+                        <span class="badge bg-success-subtle text-success">{{ p.get_estado_display }}</span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">{{ p.get_estado_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-muted">0</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay proveedores para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

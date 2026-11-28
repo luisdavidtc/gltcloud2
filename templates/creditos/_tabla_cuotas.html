@@ -1,0 +1,21 @@
+{# Tabla de amortización del plan guardado. Uso: include con `cuotas` (lista de CuotaCredito). #}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>N.º</th><th>Vence</th><th class="text-end">Capital</th><th class="text-end">Interés</th><th class="text-end">Mora</th><th class="text-end">Total cuota</th><th class="text-end">Pagado</th><th class="text-end">Saldo</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for c in cuotas %}
+        <tr>
+            <td>{{ c.numero }}</td>
+            <td>{{ c.fecha_vencimiento|date:'d/m/Y' }}{% if c.dias_atraso %}<br><small class="text-danger">{{ c.dias_atraso }} día(s) de atraso</small>{% endif %}</td>
+            <td class="text-end">$ {{ c.capital|floatformat:0 }}</td>
+            <td class="text-end">$ {{ c.interes|floatformat:0 }}</td>
+            <td class="text-end">{% if c.mora_cobrada %}$ {{ c.mora_cobrada|floatformat:0 }}{% else %}—{% endif %}</td>
+            <td class="text-end fw-semibold">$ {{ c.total_cuota|floatformat:0 }}</td>
+            <td class="text-end text-success">$ {{ c.valor_pagado|floatformat:0 }}</td>
+            <td class="text-end fw-bold">$ {{ c.saldo|floatformat:0 }}</td>
+            <td>{% include 'creditos/_estado_cuota_badge.html' %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

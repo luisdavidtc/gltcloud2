@@ -1,0 +1,41 @@
+{% load static %}
+<section class="border-top mt-4 pt-3" id="productoVariantes" aria-labelledby="tituloVariantes">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <div>
+            <h2 class="h6 fw-bold" id="tituloVariantes">Variantes</h2>
+            <p class="small text-muted">Cada combinación tiene su propio SKU y sus propias existencias.</p>
+        </div>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#configVariantes" aria-controls="configVariantes">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar variantes
+        </button>
+    </div>
+    <div class="collapse{% if variantes_ui.filas %} show{% endif %}" id="configVariantes">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5"><label class="form-label" for="varCaracteristica">Característica</label>
+                <select class="form-select form-select-sm" id="varCaracteristica"></select>
+            </div>
+            <div class="col-md-5"><label class="form-label" for="varValores">Opciones</label>
+                <input class="form-control form-control-sm" id="varValores" list="varSugerencias" placeholder="Negro, blanco, azul" maxlength="400">
+                <datalist id="varSugerencias"></datalist>
+            </div>
+            <div class="col-md-2"><button type="button" class="btn btn-outline-secondary btn-sm w-100" id="varUsar">Usar</button></div>
+        </div>
+        <ul id="varOpciones" class="list-group list-group-flush my-2"></ul>
+        <div class="d-flex gap-2 flex-wrap mb-2">
+            <button type="button" class="btn btn-primary btn-sm" id="varGenerar">Generar combinaciones</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="varManual">Agregar combinación manual</button>
+        </div>
+        <p class="small mb-2" id="varEstado" role="status"></p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle small">
+                <thead><tr><th>Características</th><th>SKU</th><th>Código de barras</th><th>Precio</th><th>Costo</th><th>Existencias</th><th>Estado</th><th></th></tr></thead>
+                <tbody id="varFilas"></tbody>
+            </table>
+        </div>
+    </div>
+    <input type="hidden" name="variantes_json" id="varJson" disabled>
+    <span hidden id="varEditar" data-url="{% url 'inventory:product_update' 0 %}" data-tienda="{% if 'tienda_online' in modulos_activos_codigos %}1{% else %}0{% endif %}"></span>
+    {{ variantes_ui|json_script:"var-inicial" }}
+    <script src="{% static 'js/product_variants.js' %}" defer></script>
+</section>
+

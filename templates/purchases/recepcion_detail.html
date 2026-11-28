@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:recepcion_list' %}">Recepción de mercancía</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ recepcion.numero }}</li>
+    </ol>
+</nav>
+
+<div class="erp-pos-topbar erp-animate-in mb-3">
+    <div class="erp-pos-topbar-titulo">
+        <i class="bi bi-box-seam"></i><span>{{ recepcion.numero }}</span>
+        <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">{{ recepcion.get_estado_display }}</span>
+    </div>
+    <div class="erp-pos-shortcuts">
+        <a href="{% url 'purchases:recepcion_list' %}" class="erp-pos-shortcut"><i class="bi bi-clock-history"></i> Historial</a>
+        <a href="{% url 'purchases:recepcion_print' recepcion.pk %}" target="_blank" class="erp-pos-shortcut"><i class="bi bi-printer"></i> Comprobante</a>
+        {% if recepcion.estado == 'borrador' and request|puede:'compras.recepciones_crear' %}
+        <a href="{% url 'purchases:recepcion_edit' recepcion.pk %}" class="erp-pos-shortcut"><i class="bi bi-pencil"></i> Editar</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3 erp-animate-in">
+    {% if recepcion.estado == 'borrador' %}
+        {% if request|puede:'compras.recepciones_confirmar' %}
+        <form method="post" action="{% url 'purchases:recepcion_confirmar' recepcion.pk %}"
+              onsubmit="return confirm('¿Confirmar la recepción? El inventario y el Kardex se actualizarán.');">{% csrf_token %}
+            <button class="btn erp-btn-accent"><i class="bi bi-check-circle"></i> Confirmar recepción</button>
+        </form>
+        {% endif %}
+        {% if request|puede:'compras.recepciones_crear' %}
+        <form method="post" action="{% url 'purchases:recepcion_anular' recepcion.pk %}"
+              onsubmit="return confirm('¿Anular el borrador {{ recepcion.numero }}?');">{% csrf_token %}
+            <button class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i> Anular borrador</button>
+        </form>
+        {% endif %}
+    {% endif %}
+    {% if recepcion.puede_facturarse and request|puede:'compras.facturar' %}
+    <a href="{% url 'purchases:recepcion_facturar' recepcion.pk %}" class="btn erp-btn-accent"><i class="bi bi-receipt"></i> Generar factura de compra</a>
+    {% endif %}
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="text-muted small">
+        <i class="bi bi-truck"></i> {{ recepcion.proveedor }}
+        &middot; Orden <a href="{% url 'purchases:orden_detail' orden.pk %}">{{ orden.numero }}</a>
+        &middot; <i class="bi bi-calendar3"></i> {{ recepcion.fecha_recepcion|date:'d/m/Y' }}
+        {% if recepcion.numero_factura_proveedor %}&middot; Factura/remisión: {{ recepcion.numero_factura_proveedor }}{% endif %}
+        {% if recepcion.bodega %}&middot; <i class="bi bi-building"></i> {{ recepcion.bodega.nombre }}{% endif %}
+        &middot; Registrada por {{ recepcion.creado_por.get_full_name|default:recepcion.creado_por.username|default:'—' }}
+        {% if recepcion.confirmado_por %}&middot; Confirmada por {{ recepcion.confirmado_por.get_full_name|default:recepcion.confirmado_por.username }} ({{ recepcion.fecha_confirmacion|date:'d/m/Y H:i' }}){% endif %}
+        {% if recepcion.compra %}&middot; Factura de compra: <a href="{% url 'purchases:purchase_detail' recepcion.compra.pk %}">{{ recepcion.compra.numero }}</a>{% endif %}
+    </div>
+    {% if recepcion.estado == 'borrador' %}
+    <div class="small mt-2 text-muted"><i class="bi bi-info-circle"></i> Es un borrador: todavía no afecta el inventario.</div>
+    {% endif %}
+</div>
+
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Mercancía</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Producto</th><th class="text-end">Recibido</th><th class="text-end">Dañado</th><th class="text-end">Devuelto</th>
+                    <th class="text-end">Faltante</th><th class="text-end">A inventario</th><th class="text-end">Costo unit.</th><th>Observación</th></tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                <tr>
+                    <td>{{ it.producto.nombre }} <small class="text-muted">({{ it.producto.codigo }})</small></td>
+                    <td class="text-end">{{ it.cantidad_recibida }}</td>
+                    <td class="text-end">{{ it.cantidad_danada }}</td>
+                    <td class="text-end">{{ it.cantidad_devuelta }}</td>
+                    <td class="text-end">{{ it.cantidad_faltante }}</td>
+                    <td class="text-end fw-bold">{{ it.cantidad_aceptada }}</td>
+                    <td class="text-end">$ {{ it.costo_unitario|floatformat:0 }}</td>
+                    <td class="small text-muted">{{ it.observacion }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-semibold">
+                    <td>Totales</td>
+                    <td class="text-end">{{ recepcion.total_recibido }}</td><td class="text-end">{{ recepcion.total_danado }}</td>
+                    <td class="text-end">{{ recepcion.total_devuelto }}</td><td class="text-end">{{ recepcion.total_faltante }}</td>
+                    <td class="text-end">{{ recepcion.total_aceptado }}</td><td class="text-end">$ {{ recepcion.valor_aceptado|floatformat:0 }}</td><td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+{% if recepcion.observaciones %}
+<div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+    <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+    <p class="mb-0 small">{{ recepcion.observaciones }}</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}

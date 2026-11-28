@@ -1,0 +1,46 @@
+{% load privilegios %}
+{% comment %}
+Menú lateral de Gestión Municipal (FASE 1: estructura demostrativa).
+Se incluye desde templates/base.html. Se muestra solo si:
+  - la vista previa está activa (settings.MUNICIPAL_VISTA_PREVIA) o la empresa
+    tiene el módulo `gestion_municipal`, Y
+  - el rol tiene el privilegio `municipal.ver`.
+Los ítems salen de municipal/catalogo.py (variable `municipal_menu`).
+{% endcomment %}
+{% if 'gestion_municipal' in modulos_activos_codigos %}{% if request|puede:'municipal.ver' %}
+<a href="#submenuMunicipal" data-bs-toggle="collapse" role="button"
+   aria-expanded="{% if seccion_activa == 'municipal' %}true{% else %}false{% endif %}"
+   aria-controls="submenuMunicipal"
+   class="nav-link {% if seccion_activa == 'municipal' %}erp-submenu-parent-active{% endif %}">
+    <i class="bi bi-bank2"></i> <span class="erp-nav-text">Gestión Municipal</span>
+    <span class="erp-badge-soon">Demo</span>
+    <i class="bi bi-chevron-down erp-submenu-caret"></i>
+</a>
+<div class="collapse erp-submenu mun-submenu {% if seccion_activa == 'municipal' %}show{% endif %}" id="submenuMunicipal">
+    <nav class="nav flex-column" aria-label="Gestión Municipal">
+        {% for m in municipal_menu %}
+        <a href="#munSub-{{ m.slug }}" data-bs-toggle="collapse" role="button"
+           aria-expanded="{% if seccion_activa == 'municipal' and mun_modulo_slug == m.slug %}true{% else %}false{% endif %}"
+           aria-controls="munSub-{{ m.slug }}"
+           class="nav-link {% if seccion_activa == 'municipal' and mun_modulo_slug == m.slug %}erp-submenu-parent-active{% endif %}">
+            <i class="bi {{ m.icono }}"></i> <span class="erp-nav-text">{{ m.titulo }}</span>
+            <i class="bi bi-chevron-down erp-submenu-caret"></i>
+        </a>
+        <div class="collapse erp-submenu mun-submenu-2 {% if seccion_activa == 'municipal' and mun_modulo_slug == m.slug %}show{% endif %}" id="munSub-{{ m.slug }}">
+            <nav class="nav flex-column" aria-label="{{ m.titulo }}">
+                <a href="{% url 'municipal:modulo' m.slug %}" data-exact="true"
+                   class="nav-link {% if seccion_activa == 'municipal' and mun_modulo_slug == m.slug and not mun_seccion_slug %}active{% endif %}">
+                    <span class="erp-nav-text">Vista general</span>
+                </a>
+                {% for s in m.secciones %}
+                <a href="{% url 'municipal:seccion' m.slug s.slug %}"
+                   class="nav-link {% if seccion_activa == 'municipal' and mun_modulo_slug == m.slug and mun_seccion_slug == s.slug %}active{% endif %}">
+                    <span class="erp-nav-text">{{ s.titulo }}</span>
+                </a>
+                {% endfor %}
+            </nav>
+        </div>
+        {% endfor %}
+    </nav>
+</div>
+{% endif %}{% endif %}

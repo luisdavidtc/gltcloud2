@@ -1,0 +1,2 @@
+{# Insignia del estado de una cuota (CuotaCredito.estado). Uso: include con c=cuota #}
+<span class="badge {% if c.estado == 'pendiente' %}bg-warning text-dark{% elif c.estado == 'por_vencer' %}bg-info text-dark{% elif c.estado == 'vencida' %}bg-danger{% elif c.estado == 'pagada' %}bg-success{% else %}bg-secondary{% endif %}">{{ c.estado_display }}</span>

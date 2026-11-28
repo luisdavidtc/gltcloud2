@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% load static %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
+    <h5 class="mb-0 mt-1"><i class="bi bi-clipboard-data me-1"></i> Balance de prueba</h5>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    {% if cuadrado_movimientos and cuadrado_saldos %}
+    <span class="badge bg-success"><i class="bi bi-check-circle"></i> Cuadrado</span>
+    {% else %}
+    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle"></i> Descuadrado</span>
+    {% endif %}
+    <span class="badge bg-light text-dark border">{{ cantidad_cuentas }} cuentas</span>
+  </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Desde</label>
+      <input type="date" name="desde" class="form-control" value="{{ desde }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Hasta (corte)</label>
+      <input type="date" name="hasta" class="form-control" value="{{ hasta }}">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Generar</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="text-muted small">Total débitos</div><div class="fw-semibold">${{ total_debito|importe_cop }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="text-muted small">Total créditos</div><div class="fw-semibold">${{ total_credito|importe_cop }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="text-muted small">Suma saldos débitos</div><div class="fw-semibold">${{ total_saldo_debito|importe_cop }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="text-muted small">Suma saldos créditos</div><div class="fw-semibold">${{ total_saldo_credito|importe_cop }}</div></div></div>
+</div>
+
+<div class="erp-card p-0">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Cuenta</th>
+          <th class="text-end">Mov. débito</th>
+          <th class="text-end">Mov. crédito</th>
+          <th class="text-end">Saldo débitos</th>
+          <th class="text-end">Saldo créditos</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for f in filas %}
+        <tr>
+          <td>
+            <a href="{% url 'accounting:libro_mayor_cuenta' f.cuenta_id %}?desde={{ desde }}&hasta={{ hasta }}" class="text-decoration-none">
+              <code>{{ f.codigo }}</code>
+            </a>
+          </td>
+          <td>{{ f.nombre }}</td>
+          <td class="text-end">{% if f.debito %}${{ f.debito|importe_cop }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if f.credito %}${{ f.credito|importe_cop }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if f.saldo_debito %}${{ f.saldo_debito|importe_cop }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if f.saldo_credito %}${{ f.saldo_credito|importe_cop }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Sin movimientos contabilizados en el rango seleccionado.</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if filas %}
+      <tfoot>
+        <tr class="fw-semibold">
+          <td colspan="2" class="text-end">Totales</td>
+          <td class="text-end">${{ total_debito|importe_cop }}</td>
+          <td class="text-end">${{ total_credito|importe_cop }}</td>
+          <td class="text-end">${{ total_saldo_debito|importe_cop }}</td>
+          <td class="text-end">${{ total_saldo_credito|importe_cop }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+<p class="small text-muted mt-2 mb-0">
+  Solo incluye asientos en estado <strong>Contabilizado</strong>.
+  Los saldos respetan la naturaleza de cada cuenta (débito/crédito) según el PUC.
+</p>
+{% endblock %}

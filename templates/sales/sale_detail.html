@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}Venta {{ venta.numero }} - GLT Cloud{% endblock %}
+{% block page_title %}Detalle de venta {{ venta.numero }}{% endblock %}
+
+{% block content %}
+{% if venta.orden_servicio %}
+<div class="alert alert-info py-2 mb-3">
+    <i class="bi bi-tools"></i> Venta generada automáticamente desde la orden de servicio
+    <a href="{% url 'repairs:order_detail' venta.orden_servicio.pk %}">{{ venta.orden_servicio.numero_orden }}</a>.
+</div>
+{% endif %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver</a>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if request|puede:'ventas.documentos' %}
+        <div class="dropdown">
+            <button class="btn btn-sm btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-gear-fill"></i> Acciones
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                <li><h6 class="dropdown-header text-uppercase small">Imprimir</h6></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=80mm" target="_blank"><i class="bi bi-receipt"></i> Ticket</a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=carta" target="_blank"><i class="bi bi-printer"></i> Carta</a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_pdf' venta.pk %}"><i class="bi bi-file-earmark-pdf text-danger"></i> PDF</a></li>
+                <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalCorreoVenta"><i class="bi bi-envelope"></i> Correo PDF</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header text-uppercase small">Comunicación</h6></li>
+                <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalWhatsappVenta"><i class="bi bi-whatsapp text-success"></i> Compartir por WhatsApp</button></li>
+                {% if venta.estado == 'completada' and request|puede:'ventas.garantias' %}
+                <li><a class="dropdown-item" href="{% url 'sales:garantia_nueva' venta.pk %}"><i class="bi bi-shield-check"></i> Garantía</a></li>
+                {% endif %}
+                {% if venta.estado == 'completada' %}
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header text-uppercase small">Notas</h6></li>
+                <li><a class="dropdown-item" href="{% url 'sales:nota_credito_nueva' venta.pk %}"><i class="bi bi-dash-circle text-success"></i> Nota crédito</a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:nota_debito_nueva' venta.pk %}"><i class="bi bi-plus-circle text-warning"></i> Nota débito</a></li>
+                {% endif %}
+
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header text-uppercase small">Gestión</h6></li>
+                {% if venta.estado == 'completada' and request|puede:'ventas.cambiar_pago' %}
+                <li><a class="dropdown-item" href="{% url 'sales:sale_cambiar_pago' venta.pk %}"><i class="bi bi-arrow-left-right"></i> Cambio forma pago</a></li>
+                {% endif %}
+                <li><a class="dropdown-item" href="{% url 'sales:sale_historial' venta.pk %}"><i class="bi bi-clock-history"></i> Ver cambios</a></li>
+            </ul>
+        </div>
+        {% endif %}
+        {% if venta.estado != 'anulada' %}
+        <a href="{% url 'sales:sale_void' venta.pk %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x-circle"></i> Anular venta
+        </a>
+        {% endif %}
+        <div class="btn-group">
+            <a href="{% url 'sales:sale_print' venta.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-printer"></i> Imprimir
+            </a>
+            <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle dropdown-toggle-split"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="visually-hidden">Elegir formato de impresión</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=carta" target="_blank">
+                    <i class="bi bi-file-earmark-text"></i> Factura tamaño carta
+                </a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=80mm" target="_blank">
+                    <i class="bi bi-receipt"></i> Ticket 80mm
+                </a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=58mm" target="_blank">
+                    <i class="bi bi-receipt"></i> Ticket 58mm
+                </a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-semibold"><i class="bi bi-cart3"></i> Productos vendidos</span>
+                    <div class="small text-muted">
+                        Factura:
+                        {% if venta.numero_factura %}
+                            <span class="fw-semibold text-dark">{{ facturacion.prefijo_facturacion }}{% if facturacion.prefijo_facturacion %}-{% endif %}{{ venta.numero_factura }}</span>
+                        {% else %}
+                            <span class="fst-italic">Sin asignar</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if venta.estado == 'completada' %}
+                    <span class="badge bg-success">Completada</span>
+                {% elif venta.estado == 'pendiente' %}
+                    <span class="badge bg-warning text-dark">Pendiente</span>
+                {% else %}
+                    <span class="badge bg-danger">Anulada</span>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Precio unit.</th>
+                                <th class="text-end">Descuento</th>
+                                <th class="text-end">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if agrupar_servicio_tecnico %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ venta.orden_servicio.concepto_display }}</div>
+                                    <small class="text-muted">Servicio técnico · orden {{ venta.orden_servicio.numero_orden }}</small>
+                                </td>
+                                <td class="text-end">1</td>
+                                <td class="text-end">$ {{ venta.subtotal|floatformat:0 }}</td>
+                                <td class="text-end">$ 0</td>
+                                <td class="text-end">$ {{ venta.subtotal|floatformat:0 }}</td>
+                            </tr>
+                            {% else %}
+                            {% for item in items %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ item.producto.nombre }}</div>
+                                    <small class="text-muted">{{ item.producto.codigo }}</small>
+                                </td>
+                                <td class="text-end">{{ item.cantidad|floatformat:"-3" }} {{ item.producto.unidad_medida }}</td>
+                                <td class="text-end">$ {{ item.precio_unitario|floatformat:0 }}</td>
+                                <td class="text-end">$ {{ item.descuento|floatformat:0 }}</td>
+                                <td class="text-end">$ {{ item.subtotal|floatformat:0 }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% if venta.credito %}
+        <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <i class="bi bi-credit-card-2-front"></i> <strong>Venta a crédito</strong>
+                · Abonado $ {{ venta.credito.total_abonado|floatformat:0 }}
+                · Saldo pendiente <strong>$ {{ venta.credito.saldo_pendiente|floatformat:0 }}</strong>
+                · {{ venta.credito.estado_deuda_display }}
+            </div>
+            {% if 'creditos' in modulos_activos_codigos %}
+            <a href="{% url 'creditos:credito_detail' venta.credito.pk %}" class="btn btn-sm btn-outline-primary">Ver crédito / abonar</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% if venta.observaciones %}
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-chat-left-text"></i> Observaciones</div>
+            <div class="card-body"><p class="mb-0">{{ venta.observaciones }}</p></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-person"></i> Cliente</div>
+            <div class="card-body">
+                <p class="mb-1 fw-semibold">{{ venta.cliente.nombre_completo }}</p>
+                <p class="mb-1 small text-muted">Documento: {{ venta.cliente.documento }}</p>
+                <p class="mb-0 small text-muted">Teléfono: {{ venta.cliente.telefono|default:"—" }}</p>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-receipt"></i> Resumen</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-7 fw-normal text-muted">Fecha</dt>
+                    <dd class="col-5 text-end">{{ venta.fecha|date:"d/m/Y H:i" }}</dd>
+                    {% if venta.responsable_id %}
+                    <dt class="col-7 fw-normal text-muted">Responsable comercial</dt>
+                    <dd class="col-5 text-end">{{ venta.responsable_display }}</dd>
+                    {% endif %}
+                    <dt class="col-7 fw-normal text-muted">Registrado por</dt>
+                    <dd class="col-5 text-end">{{ venta.vendedor.get_full_name|default:venta.vendedor.username|default:"—" }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Método de pago</dt>
+                    <dd class="col-5 text-end">{{ venta.forma_pago_display }}</dd>
+                    {% if venta.es_pago_mixto %}
+                    <dd class="col-12 text-end small text-muted mb-2">
+                        {% for pago in venta.pagos.all %}
+                        <div>{{ pago.metodo_pago.nombre }}: $ {{ pago.valor|floatformat:0 }}</div>
+                        {% endfor %}
+                    </dd>
+                    {% endif %}
+                    <dt class="col-7 fw-normal text-muted">Subtotal</dt>
+                    <dd class="col-5 text-end">$ {{ venta.subtotal|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-normal text-muted">Descuento ({{ venta.descuento_porcentaje|floatformat:0 }}%)</dt>
+                    <dd class="col-5 text-end">- $ {{ venta.descuento_valor|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-normal text-muted">IVA incluido ({{ venta.iva_porcentaje|floatformat:0 }}%)</dt>
+                    <dd class="col-5 text-end">$ {{ venta.iva_valor|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-bold border-top pt-2">Total</dt>
+                    <dd class="col-5 text-end fw-bold fs-5 border-top pt-2">$ {{ venta.total|floatformat:0 }}</dd>
+                    <dt class="col-7 fw-normal text-success">Ganancia</dt>
+                    <dd class="col-5 text-end text-success">$ {{ venta.ganancia|floatformat:0 }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if request|puede:'ventas.documentos' %}
+{% if notas %}
+<div class="card mt-3"><div class="card-header bg-white fw-semibold"><i class="bi bi-file-earmark-text"></i> Notas crédito / débito</div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody>
+    {% for n in notas %}<tr><td class="small text-nowrap">{{ n.fecha|date:"d/m/Y H:i" }}</td>
+        <td><a href="{% url 'sales:nota_detail' venta.pk n.pk %}">{{ n.numero }}</a> <span class="small text-muted">{{ n.get_motivo_display }}</span></td>
+        <td class="text-end {% if n.tipo == 'credito' %}text-success{% else %}text-warning{% endif %}">{% if n.tipo == 'credito' %}−{% else %}+{% endif %}$ {{ n.valor|floatformat:0 }}</td></tr>
+    {% endfor %}</tbody></table></div></div>
+{% endif %}
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold"><i class="bi bi-send"></i> Envíos del comprobante</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <tbody>
+            {% for e in envios %}
+                <tr>
+                    <td class="small text-nowrap">{{ e.creado|date:"d/m/Y H:i" }}</td>
+                    <td class="small">{{ e.get_canal_display }} → {{ e.destinatario }}{% if e.usuario %} <span class="text-muted">· {{ e.usuario }}</span>{% endif %}</td>
+                    <td>{% if e.estado == 'enviado' %}<span class="badge text-bg-success">Enviado</span>
+                        {% elif e.estado == 'compartido' %}<span class="badge text-bg-info">Compartido</span>
+                        {% else %}<span class="badge text-bg-danger" title="{{ e.error }}">Fallido</span>{% endif %}
+                        {% if e.intentos > 1 %}<span class="small text-muted">({{ e.intentos }} intentos)</span>{% endif %}</td>
+                    <td class="text-end">{% if e.estado == 'fallido' %}
+                        <form method="post" action="{% url 'sales:envio_reintentar' venta.pk e.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary py-0">Reintentar</button></form>{% endif %}</td>
+                </tr>
+            {% empty %}<tr><td class="text-muted small p-3">Aún no se ha enviado este comprobante.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCorreoVenta" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><form method="post" action="{% url 'sales:sale_email' venta.pk %}" class="modal-content">{% csrf_token %}
+    <div class="modal-header"><h6 class="modal-title">Enviar factura PDF por correo</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><label class="form-label small">Correo del destinatario</label>
+        <input type="email" name="correo" class="form-control" value="{{ venta.cliente.email }}" placeholder="cliente@correo.com" required></div>
+    <div class="modal-footer"><button class="btn btn-primary btn-sm">Enviar</button></div></form></div></div>
+
+<div class="modal fade" id="modalWhatsappVenta" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><form method="post" action="{% url 'sales:sale_whatsapp' venta.pk %}" class="modal-content">{% csrf_token %}
+    <div class="modal-header"><h6 class="modal-title">Enviar factura por WhatsApp y correo</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body">
+        <p>Se enviará el PDF a los datos registrados del cliente.</p>
+        <dl class="mb-0">
+            <dt>WhatsApp</dt><dd>{{ venta.cliente.celular|default:venta.cliente.telefono|default:"Sin número registrado" }}</dd>
+            <dt>Correo electrónico</dt><dd>{{ venta.cliente.email|default:"Sin correo registrado" }}</dd>
+        </dl>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-success btn-sm">Enviar factura</button></div></form></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+<div class="tv-hero-defecto{% if portada.producto.imagen %} tv-hero-defecto--foto{% endif %}">
+    <div class="tv-hero-defecto__texto">
+        <h1>{{ config.eslogan|default:config.nombre_visible }}</h1>
+        {% if config.descripcion %}<p>{{ config.descripcion|truncatechars:150 }}</p>{% endif %}
+        <div class="tv-hero-defecto__botones">
+            <a class="btn btn-tienda" href="{{ portada.url_producto|default:url_catalogo }}">Comprar ahora <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+    </div>
+    {% if portada.producto.imagen %}
+    <a class="tv-hero-media" href="{{ portada.url_producto }}">
+        <img src="{{ portada.producto.imagen.url }}" alt="{{ portada.producto.nombre }}" fetchpriority="high">
+    </a>
+    {% endif %}
+</div>

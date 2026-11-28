@@ -1,0 +1,7 @@
+{# Insertar junto al enlace POS conservando los demás enlaces. #}
+{% if 'cotizaciones' in modulos_activos_codigos %}
+{% if perms.cotizaciones.view_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}
+<a href="{% url 'cotizaciones:listado' %}" class="nav-link {% if seccion_activa == 'cotizaciones' %}active{% endif %}">
+  <i class="bi bi-file-earmark-text"></i><span class="erp-nav-text">Cotizaciones</span>
+</a>
+{% endif %}{% endif %}

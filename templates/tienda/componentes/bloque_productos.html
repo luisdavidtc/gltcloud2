@@ -1,0 +1,12 @@
+{# Variables: titulo, productos, ver_mas (url opcional), clase #}
+{% if productos %}
+<section class="tv-bloque {{ clase }}" aria-labelledby="bl-{{ titulo|slugify }}">
+    <div class="tv-bloque__cab">
+        <h2 id="bl-{{ titulo|slugify }}" class="tv-bloque__titulo">{{ titulo }}</h2>
+        {% if ver_mas %}<a class="tv-bloque__vermas" href="{{ ver_mas }}">Ver todo</a>{% endif %}
+    </div>
+    <div class="tv-grid">
+        {% for pe in productos %}<div class="tv-grid__item">{% include 'tienda/componentes/tarjeta_producto.html' %}</div>{% endfor %}
+    </div>
+</section>
+{% endif %}

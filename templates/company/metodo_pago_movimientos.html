@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ metodo.nombre }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'company:config' %}?tab=metodos_pago">Configuración · Métodos de pago</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ metodo.nombre }}</li>
+    </ol>
+</nav>
+
+{% if es_caja_mayor and cierres_pendientes %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <span><i class="bi bi-exclamation-triangle"></i> Hay <strong>{{ cierres_pendientes|length }}</strong> cierre(s) de caja con efectivo que todavía no se ha trasladado a CAJA MAYOR.</span>
+    <form method="post" action="{% url 'company:metodo_pago_sincronizar_cierres' metodo.pk %}" class="m-0">{% csrf_token %}
+        <button class="btn btn-sm btn-warning" onclick="this.disabled=true;this.form.submit();"><i class="bi bi-arrow-repeat"></i> Trasladar cierres pendientes</button>
+    </form>
+</div>
+{% endif %}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        <div class="erp-card p-3 h-100">
+            <div class="small text-muted">Saldo actual</div>
+            <div class="fs-3 fw-semibold {% if saldo_actual < 0 %}text-danger{% endif %}">$ {{ saldo_actual|importe_cop }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="erp-card p-3 h-100">
+            <div class="small text-muted">Ingresos del período</div>
+            <div class="fs-5 text-success">$ {{ ingresos|importe_cop }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="erp-card p-3 h-100">
+            <div class="small text-muted">Egresos del período</div>
+            <div class="fs-5 text-danger">$ {{ egresos|importe_cop }}</div>
+        </div>
+    </div>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Desde</label>
+            <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Hasta</label>
+            <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-md-auto d-flex gap-2">
+            <button class="btn btn-sm btn-primary">Filtrar</button>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'company:metodo_pago_movimientos' metodo.pk %}">Limpiar</a>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#nuevoMovimiento">
+                <i class="bi bi-plus-lg"></i> Registrar movimiento
+            </button>
+        </div>
+    </div>
+    {% if filtros.desde %}<div class="small text-muted mt-2">Saldo al iniciar el período: $ {{ saldo_inicial|importe_cop }}</div>{% endif %}
+</form>
+
+<form method="post" action="{% url 'company:metodo_pago_movimiento_crear' metodo.pk %}" class="erp-card p-3 mb-3 collapse" id="nuevoMovimiento">
+    {% csrf_token %}
+    <p class="small text-muted mb-2">Úsalo para cargar el saldo inicial, un retiro o una consignación. Los cierres de caja y las compras se registran solos.</p>
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Tipo</label>
+            <select name="tipo" class="form-select form-select-sm" required>
+                <option value="ingreso">Ingreso</option>
+                <option value="egreso">Egreso</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Valor</label>
+            <div class="input-group input-group-sm"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" name="valor" min="1" step="any" class="form-control form-control-sm" required><span class="input-group-text">COP</span></div>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Fecha</label>
+            <input type="date" name="fecha" value="{{ hoy }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small mb-1">Concepto</label>
+            <input type="text" name="concepto" maxlength="200" class="form-control form-control-sm text-uppercase" placeholder="Ej.: Saldo inicial" required>
+        </div>
+        <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100">Guardar</button></div>
+    </div>
+</form>
+
+<div class="erp-card p-0">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Fecha</th><th>Concepto</th><th class="text-end">Ingreso</th><th class="text-end">Egreso</th><th class="text-end">Saldo</th></tr>
+            </thead>
+            <tbody>
+            {% for f in filas %}
+                <tr>
+                    <td class="small text-nowrap">{{ f.mov.fecha|date:"d/m/Y" }}</td>
+                    <td>{{ f.mov.concepto }} <span class="badge text-bg-light border">{{ f.mov.get_origen_display }}</span>
+                        {% if f.sesion %}<div class="small text-muted"><a href="{% url 'cashregister:session_detail' f.sesion.pk %}">Caja {{ f.sesion.numero }}</a> · {{ f.sesion.usuario.get_full_name|default:f.sesion.usuario.username }}</div>{% endif %}
+                        {% if f.mov.usuario %}<div class="small text-muted">Registrado por {{ f.mov.usuario.get_full_name|default:f.mov.usuario.username }}</div>{% endif %}</td>
+                    <td class="text-end text-success">{% if f.mov.tipo == 'ingreso' %}$ {{ f.mov.valor|importe_cop }}{% endif %}</td>
+                    <td class="text-end text-danger">{% if f.mov.tipo == 'egreso' %}$ {{ f.mov.valor|importe_cop }}{% endif %}</td>
+                    <td class="text-end fw-semibold {% if f.saldo < 0 %}text-danger{% endif %}">$ {{ f.saldo|importe_cop }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">Todavía no hay movimientos en este período.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

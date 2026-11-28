@@ -1,0 +1,30 @@
+{# Carrusel con los banners principales. Un solo banner = imagen fija. #}
+{% if banners.principal %}
+<div id="{{ carrusel_id|default:'tv-principal' }}" class="carousel slide carousel-fade tv-principal" aria-label="Promociones">
+    {% if banners.principal|length > 1 %}
+    <div class="carousel-indicators">
+        {% for b in banners.principal %}<button type="button" data-bs-target="#{{ carrusel_id|default:'tv-principal' }}" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Banner {{ forloop.counter }}"></button>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="carousel-inner">
+        {% for b in banners.principal %}
+        <div class="carousel-item {% if forloop.first %}active{% endif %}">
+            {% if b.enlace and not b.texto_boton %}<a href="{{ b.enlace }}" class="tv-banner__link" aria-label="{{ b.titulo|default:'Ver promoción' }}">{% endif %}
+            <img src="{{ b.imagen.url }}" alt="{{ b.titulo }}" class="tv-banner__img" {% if not forloop.first %}loading="lazy"{% endif %}>
+            {% if b.enlace and not b.texto_boton %}</a>{% endif %}
+            {% if b.titulo or b.subtitulo or b.texto_boton %}
+            <div class="tv-banner__texto">
+                {% if b.titulo %}<h2>{{ b.titulo }}</h2>{% endif %}
+                {% if b.subtitulo %}<p>{{ b.subtitulo }}</p>{% endif %}
+                {% if b.texto_boton and b.enlace %}<a class="btn btn-tienda btn-lg" href="{{ b.enlace }}">{{ b.texto_boton }}</a>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% if banners.principal|length > 1 %}
+    <button class="carousel-control-prev" type="button" data-bs-target="#{{ carrusel_id|default:'tv-principal' }}" data-bs-slide="prev"><span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Anterior</span></button>
+    <button class="carousel-control-next" type="button" data-bs-target="#{{ carrusel_id|default:'tv-principal' }}" data-bs-slide="next"><span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Siguiente</span></button>
+    {% endif %}
+</div>
+{% else %}{% include 'tienda/componentes/hero_predeterminado.html' %}{% endif %}

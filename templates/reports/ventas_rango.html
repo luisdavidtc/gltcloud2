@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load reports_extras %}
+{% block title %}Ventas por Rango - Reportes{% endblock %}
+{% block page_title %}Ventas por Rango de Fechas{% endblock %}
+
+{% block content %}
+{% url 'reports:ventas_rango_excel' as url_excel %}
+{% url 'reports:ventas_rango_pdf' as url_pdf %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1">Ventas por Rango de Fechas</h4>
+        <p class="text-muted mb-0">Mismos indicadores que Ventas del día, para el período seleccionado.</p>
+    </div>
+    {% include 'reports/_export_buttons.html' with qs=request.GET.urlencode %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            {% include 'reports/_selector_empresa.html' %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Desde</label>
+                <input type="date" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Hasta</label>
+                <input type="date" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Vendedor</label>
+                <select name="usuario" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for u in usuarios %}
+                    <option value="{{ u.id }}" {% if filtros.usuario_id == u.id|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Método de pago</label>
+                <select name="metodo_pago" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for metodo in metodos_pago %}
+                    <option value="{{ metodo.pk }}" {% if filtros.metodo_pago == metodo.pk|stringformat:"s" %}selected{% endif %}>{{ metodo.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Cliente/vendedor/factura</label>
+                <input type="text" name="q" value="{{ filtros.busqueda }}" class="form-control form-control-sm" placeholder="Buscar...">
+            </div>
+            <div class="col-12 col-md-1">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">$ {{ resumen.total_ventas|floatformat:0 }}</p><p class="kpi-label">Total vendido</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.cantidad_facturas }}</p><p class="kpi-label">Facturas</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">{{ resumen.productos_vendidos }}</p><p class="kpi-label">Productos vendidos</p>
+    </div></div></div>
+    <div class="col-6 col-md-3"><div class="card kpi-card h-100"><div class="card-body">
+        <p class="kpi-value">$ {{ resumen.utilidad|floatformat:0 }}</p><p class="kpi-label">Utilidad</p>
+    </div></div></div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">Desglose por método de pago</div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead class="table-light"><tr>{% for m in resumen.desglose_metodo_pago %}<th>{{ m.etiqueta }}</th>{% endfor %}</tr></thead>
+            <tbody><tr>{% for m in resumen.desglose_metodo_pago %}<td>$ {{ m.total|floatformat:0 }} <span class="text-muted small">({{ m.cantidad }})</span></td>{% endfor %}</tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">IVA desglosado</div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tarifa</th>
+                    <th class="text-end">Base gravable</th>
+                    <th class="text-end">IVA</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Ítems</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for iva in resumen.desglose_iva %}
+                <tr>
+                    <td>{{ iva.etiqueta }}</td>
+                    <td class="text-end">$ {{ iva.base|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ iva.iva|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ iva.total|floatformat:0 }}</td>
+                    <td class="text-end text-muted">{{ iva.cantidad }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">Sin ventas en este período.</td></tr>
+                {% endfor %}
+            </tbody>
+            {% if resumen.desglose_iva %}
+            <tfoot>
+                <tr class="fw-semibold table-light">
+                    <td>Total</td>
+                    <td class="text-end">$ {{ resumen.base_gravable_total|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ resumen.iva_total|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ resumen.total_ventas|floatformat:0 }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header bg-white fw-semibold">Ventas ({{ resumen.cantidad_facturas }})</div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    {% include 'reports/_th_orden.html' with campo='factura' etiqueta='Factura' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='fecha' etiqueta='Fecha' filtros=filtros %}
+                    {% include 'reports/_th_orden.html' with campo='cliente' etiqueta='Cliente' filtros=filtros %}
+                    <th>Vendedor</th>
+                    <th>Pago</th>
+                    <th>Estado</th>
+                    {% include 'reports/_th_orden.html' with campo='total' etiqueta='Total' filtros=filtros extra_class='text-end' %}
+                    {% include 'reports/_th_orden.html' with campo='ganancia' etiqueta='Ganancia' filtros=filtros extra_class='text-end' %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in ventas %}
+                <tr>
+                    <td>{{ v.numero_factura|default:v.numero }}</td>
+                    <td>{{ v.fecha|date:'d/m/Y H:i' }}</td>
+                    <td>{{ v.cliente.nombre_completo }}</td>
+                    <td>{{ v.vendedor.get_full_name|default:v.vendedor.username }}</td>
+                    <td>{{ v.forma_pago_display }}</td>
+                    <td><span class="badge bg-success-subtle text-success">{{ v.get_estado_display }}</span></td>
+                    <td class="text-end">$ {{ v.total|floatformat:0 }}</td>
+                    <td class="text-end">$ {{ v.ganancia|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No hay ventas para los filtros seleccionados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

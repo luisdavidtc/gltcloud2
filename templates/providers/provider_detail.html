@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block title %}{{ proveedor }} - GLT Cloud{% endblock %}
+{% block page_title %}Proveedor: {{ proveedor }}{% endblock %}
+
+{% block content %}
+{% if resumen_compras %}
+<section class="card mb-3"><div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold mb-0">Compras y pagos al proveedor</h2>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'purchases:gestion' %}?proveedor={{ proveedor.pk }}&amp;historial=1">Ver historial de compras</a>
+    </div>
+    <div class="row g-2">
+        <div class="col-6 col-md-3"><small class="text-muted">Compras confirmadas</small><div class="fw-semibold">$ {{ resumen_compras.total|floatformat:'2g' }}</div></div>
+        <div class="col-6 col-md-3"><small class="text-muted">Pagos aplicados</small><div class="fw-semibold">$ {{ resumen_compras.pagado|floatformat:'2g' }}</div></div>
+        <div class="col-6 col-md-3"><small class="text-muted">Saldo pendiente</small><div class="fw-semibold">$ {{ resumen_compras.saldo|floatformat:'2g' }}</div></div>
+        <div class="col-6 col-md-3"><small class="text-muted">Facturas pendientes</small><div class="fw-semibold">{{ resumen_compras.pendientes }}</div></div>
+    </div>
+</div></section>
+{% endif %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-truck"></i> Datos del proveedor</span>
+                {% if proveedor.estado == 'activo' %}
+                <span class="badge bg-success">Activo</span>
+                {% else %}
+                <span class="badge bg-secondary">Inactivo</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 fw-normal text-muted">Razón social</dt>
+                    <dd class="col-sm-8">{{ proveedor.razon_social }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Nombre comercial</dt>
+                    <dd class="col-sm-8">{{ proveedor.nombre_comercial|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">NIT / RUT</dt>
+                    <dd class="col-sm-8">{{ proveedor.nit }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Documento</dt>
+                    <dd class="col-sm-8">{{ proveedor.documento|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Persona de contacto</dt>
+                    <dd class="col-sm-8">{{ proveedor.persona_contacto|default:"—" }}{% if proveedor.cargo_contacto %} ({{ proveedor.cargo_contacto }}){% endif %}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Teléfono</dt>
+                    <dd class="col-sm-8">{{ proveedor.telefono|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Celular</dt>
+                    <dd class="col-sm-8">
+                        {{ proveedor.celular|default:"—" }}
+                        {% if enlace_whatsapp %}
+                        <a href="{{ enlace_whatsapp }}" target="_blank" class="btn btn-sm btn-outline-success ms-2">
+                            <i class="bi bi-whatsapp"></i> WhatsApp
+                        </a>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Correo</dt>
+                    <dd class="col-sm-8">{{ proveedor.correo|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Dirección</dt>
+                    <dd class="col-sm-8">{{ proveedor.direccion|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Ciudad / Departamento</dt>
+                    <dd class="col-sm-8">{{ proveedor.ciudad|default:"—" }}{% if proveedor.departamento %}, {{ proveedor.departamento }}{% endif %}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">País</dt>
+                    <dd class="col-sm-8">{{ proveedor.pais|default:"—" }}</dd>
+
+                    <dt class="col-sm-4 fw-normal text-muted">Página web</dt>
+                    <dd class="col-sm-8">
+                        {% if proveedor.pagina_web %}<a href="{{ proveedor.pagina_web }}" target="_blank">{{ proveedor.pagina_web }}</a>{% else %}—{% endif %}
+                    </dd>
+
+                    {% if proveedor.observaciones %}
+                    <dt class="col-sm-4 fw-normal text-muted">Observaciones</dt>
+                    <dd class="col-sm-8" style="white-space: pre-line;">{{ proveedor.observaciones }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <!-- Historial de cambios -->
+        <div class="card">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history"></i> Historial de cambios</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Usuario</th>
+                                <th>Acción</th>
+                                <th>IP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for h in historial %}
+                            <tr>
+                                <td>{{ h.history_date|date:"d/m/Y H:i" }}</td>
+                                <td>{{ h.history_user|default:"—" }}</td>
+                                <td>
+                                    {% if h.history_type == '+' %}<span class="badge bg-success">Creado</span>
+                                    {% elif h.history_type == '~' %}<span class="badge bg-primary">Modificado</span>
+                                    {% else %}<span class="badge bg-danger">Eliminado</span>{% endif %}
+                                </td>
+                                <td>{{ h.ip_address|default:"—" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Sin cambios registrados todavía.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Acciones</div>
+            <div class="card-body d-grid gap-2">
+                {% if user.es_admin or user.role == 'vendedor' %}
+                <a href="{% url 'providers:provider_update' proveedor.pk %}" class="btn btn-outline-primary">
+                    <i class="bi bi-pencil"></i> Editar
+                </a>
+                <form method="post" action="{% url 'providers:provider_toggle_estado' proveedor.pk %}">
+                    {% csrf_token %}
+                    {% if proveedor.estado == 'activo' %}
+                    <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-pause-circle"></i> Marcar como Inactivo</button>
+                    {% else %}
+                    <button type="submit" class="btn btn-outline-success w-100"><i class="bi bi-play-circle"></i> Marcar como Activo</button>
+                    {% endif %}
+                </form>
+                <a href="{% url 'providers:provider_delete' proveedor.pk %}" class="btn btn-outline-danger">
+                    <i class="bi bi-trash"></i> Eliminar
+                </a>
+                {% endif %}
+                <a href="{% url 'providers:provider_list' %}" class="btn btn-light">
+                    <i class="bi bi-arrow-left"></i> Volver al listado
+                </a>
+            </div>
+        </div>
+        <p class="text-muted small mt-2">
+            Creado por {{ proveedor.creado_por|default:"—" }} el {{ proveedor.fecha_creacion|date:"d/m/Y H:i" }}.<br>
+            Última modificación por {{ proveedor.modificado_por|default:"—" }} el {{ proveedor.fecha_actualizacion|date:"d/m/Y H:i" }}.
+        </p>
+    </div>
+</div>
+{% endblock %}

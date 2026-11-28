@@ -1,0 +1,12 @@
+{% load reports_extras %}
+{% with actual=filtros.orden %}
+<th class="{{ extra_class }}">
+    {% if actual == campo %}
+    <a class="text-dark text-decoration-none" href="?{% query_replace orden=campo|negativo %}">{{ etiqueta }} <i class="bi bi-sort-down-alt"></i></a>
+    {% elif actual == campo|negativo %}
+    <a class="text-dark text-decoration-none" href="?{% query_replace orden=campo %}">{{ etiqueta }} <i class="bi bi-sort-up-alt"></i></a>
+    {% else %}
+    <a class="text-dark text-decoration-none" href="?{% query_replace orden=campo %}">{{ etiqueta }}</a>
+    {% endif %}
+</th>
+{% endwith %}

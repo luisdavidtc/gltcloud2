@@ -1,0 +1,20 @@
+{% extends 'tienda/publica/base.html' %}
+{% block title %}{% if categoria_actual %}{{ categoria_actual.nombre }} - {% elif q %}Búsqueda: {{ q }} - {% endif %}{{ config.nombre_visible }}{% endblock %}
+{% block content_wrap %}
+{% if messages and not modo_previa %}
+<div class="container pt-3">
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+{% with es_catalogo=True %}
+<div class="container tv-shop-layout">
+    {% include 'tienda/componentes/sidebar.html' %}
+    <div class="tv-shop-content">
+        {% include tema_dir|add:'/catalogo.html' %}
+    </div>
+</div>
+{% endwith %}
+{% endblock %}
+{% block navegacion_movil %}{% include 'tienda/componentes/nav_movil.html' with es_catalogo=True %}{% endblock %}

@@ -1,0 +1,91 @@
+"""Pruebas del borrador, publicación y alcance controlado del diseñador."""
+
+import json
+from unittest.mock import patch
+
+from django.urls import reverse
+
+from . import disenador
+from inventory.models import ProductoEmpresa
+
+from .models import DisenoTienda, SuscripcionNovedades, TiendaConfig
+from .tests import TiendaBase
+
+
+class DisenadorTests(TiendaBase):
+    def setUp(self):
+        super().setUp()
+        self.entrar(self.admin_a, self.a)
+        self.acciones = reverse('tienda:editor_acciones')
+        self.publica = reverse('tienda_publica:catalogo', args=[self.a.slug])
+        self.documento = disenador.plantilla('general')
+        self.inicio = self.documento['paginas'][0]
+        self.inicio['bloques'][1]['props']['titulo'] = 'Portada de prueba'
+
+    def post(self, **datos):
+        return self.client.post(self.acciones, json.dumps(datos), content_type='application/json')
+
+    def test_publicacion_y_restauracion_independientes_del_borrador(self):
+        self.assertContains(self.client.get(reverse('tienda:editor_visual')), 'Diseñar con IA')
+        previa = self.post(accion='previa', documento=self.documento, pagina='inicio')
+        self.assertContains(previa, 'Portada de prueba')
+        self.assertContains(previa, self.pa_visible.producto.nombre)
+        self.assertNotContains(previa, self.pb_visible.producto.nombre)
+        self.assertNotContains(previa, self.pa_oculto.producto.nombre)
+        self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=0).status_code, 200)
+        self.assertNotContains(self.client.get(self.publica), 'Portada de prueba')
+        self.assertEqual(self.post(accion='publicar', documento=self.documento, revision=1).status_code, 400)
+        self.assertEqual(self.post(accion='publicar', documento=self.documento, revision=1, confirmar=True).status_code, 200)
+        self.assertContains(self.client.get(self.publica), 'Portada de prueba')
+        ProductoEmpresa.objects.filter(pk=self.pa_visible.pk).update(precio_venta=42424)
+        self.assertContains(self.client.get(self.publica), '42424')
+        ProductoEmpresa.objects.filter(pk=self.pa_visible.pk).update(stock=0)
+        self.assertNotContains(self.client.get(self.publica), self.pa_visible.producto.nombre)
+        self.inicio['bloques'][1]['props']['titulo'] = 'Otro borrador'
+        self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=1).status_code, 409)
+        self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=2).status_code, 200)
+        self.assertNotContains(self.client.get(self.publica), 'Otro borrador')
+        self.assertEqual(self.post(accion='restaurar', version=1, revision=3).status_code, 200)
+        self.assertEqual(DisenoTienda.objects.get(tienda__empresa=self.a).borrador['paginas'][0]['bloques'][1]['props']['titulo'],
+                         'Portada de prueba')
+        self.entrar(self.admin_b, self.b)
+        self.assertEqual(self.post(accion='restaurar', version=1, revision=0).status_code, 400)
+
+    def test_valida_enlaces_y_propiedades_de_apariencia(self):
+        self.inicio['bloques'][1]['props'] = {'enlace': 'javascript:void(0)'}
+        self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=0).status_code, 400)
+        self.inicio['bloques'][1]['props'] = {'color_texto': '#000000', 'texto': '<b>Ejemplo</b>', 'boton': 'Comprar'}
+        previa = self.post(accion='previa', documento=self.documento, pagina='inicio')
+        self.assertContains(previa, '&lt;b&gt;Ejemplo&lt;/b&gt;')
+        self.assertNotContains(previa, '<b>Ejemplo</b>')
+
+    def test_ia_devuelve_propuesta_en_el_alcance_sin_guardar(self):
+        datos = dict(accion='ia', documento=self.documento, pagina='inicio', alcance='bloque',
+                     dispositivo='movil', seleccion=self.inicio['bloques'][1]['id'], instruccion='Centra el banner')
+        with patch.dict('os.environ', {'OPENAI_API_KEY': 'prueba'}):
+            with patch('tienda.views_editor.consultar_ia', return_value={
+                'mensaje': 'Centré el banner.', 'cambios': {'alineacion': 'centro'},
+            }):
+                respuesta = self.post(**datos)
+            with patch('tienda.views_editor.consultar_ia', return_value={'mensaje': 'Inválido', 'cambios': {'precio': 0}}):
+                self.assertEqual(self.post(**datos).status_code, 400)
+        self.assertEqual(respuesta.status_code, 200)
+        candidato = respuesta.json()['documento']
+        self.assertEqual(candidato['paginas'][0]['bloques'][1]['responsive']['movil'], {'alineacion': 'centro'})
+        self.assertEqual(candidato['estilo'], self.documento['estilo'])
+        self.assertFalse(DisenoTienda.objects.exists())
+
+    def test_pagina_y_suscripcion_publicadas(self):
+        TiendaConfig.objects.filter(empresa=self.a).update(publicada=False)
+        self.assertEqual(self.client.get(self.publica).status_code, 404)
+        self.documento['paginas'].append({'slug': 'novedades', 'nombre': 'Novedades', 'bloques': [
+            {'id': 'suscripcion', 'tipo': 'suscripcion', 'props': {}, 'responsive': {}},
+        ]})
+        self.assertEqual(self.post(accion='publicar', documento=self.documento, revision=0, confirmar=True).status_code, 200)
+        pagina = reverse('tienda_publica:pagina_visual', args=[self.a.slug, 'novedades'])
+        self.assertContains(self.client.get(pagina), 'Suscribirme')
+        endpoint = reverse('tienda_publica:suscribir_novedades', args=[self.a.slug])
+        datos = {'pagina': 'novedades', 'email': 'cliente@example.test', 'consentimiento': 'on'}
+        self.client.post(endpoint, datos)
+        self.client.post(endpoint, datos)
+        self.assertEqual(SuscripcionNovedades.objects.filter(tienda__empresa=self.a).count(), 1)

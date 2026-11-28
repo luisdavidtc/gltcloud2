@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Eliminar proveedor - GLT Cloud{% endblock %}
+{% block page_title %}Eliminar proveedor{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger">
+            <div class="card-body p-4 text-center">
+                <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3rem;"></i>
+                <h5 class="mt-3">¿Eliminar al proveedor <strong>{{ proveedor }}</strong>?</h5>
+                {% if proveedor.puede_eliminarse %}
+                <p class="text-muted">Esta acción no se puede deshacer.</p>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <a href="{% url 'providers:provider_detail' proveedor.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Eliminar</button>
+                </form>
+                {% else %}
+                <p class="text-danger">
+                    No se puede eliminar: este proveedor tiene compras asociadas.
+                </p>
+                <a href="{% url 'providers:provider_detail' proveedor.pk %}" class="btn btn-outline-secondary">Volver</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

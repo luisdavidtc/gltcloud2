@@ -1,0 +1,26 @@
+{% comment %}
+Parcial reutilizable: selector "Empresa" de los reportes (Fase M, ver
+tenants/PLAN_CATALOGO_MAESTRO_MULTIEMPRESA.md, sección 3). Se incluye
+DENTRO del <form method="get"> de cada reporte, para que el valor
+elegido quede en la querystring junto con el resto de filtros (y así
+también lo respeten los botones de Excel/PDF/Ticket, que reusan
+`request.GET.urlencode`).
+
+Solo se muestra si el usuario tiene acceso a más de una empresa — si
+solo tiene la suya, no tiene sentido mostrarle un selector de una sola
+opción.
+{% endcomment %}
+{% if user.empresas_accesibles.count > 1 %}
+<div class="col-6 col-md-3">
+    <label class="form-label small mb-1">Empresa</label>
+    <select name="empresa" class="form-select form-select-sm">
+        <option value="" {% if not request.GET.empresa %}selected{% endif %}>Empresa activa ({{ request.empresa.nombre_comercial }})</option>
+        <option value="todas" {% if request.GET.empresa == 'todas' %}selected{% endif %}>Todas</option>
+        {% for empresa_disponible in user.empresas_accesibles %}
+        <option value="{{ empresa_disponible.pk }}" {% if request.GET.empresa == empresa_disponible.pk|stringformat:"s" %}selected{% endif %}>
+            {{ empresa_disponible.nombre_comercial }}
+        </option>
+        {% endfor %}
+    </select>
+</div>
+{% endif %}

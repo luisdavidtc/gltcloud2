@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load importes %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
+    <h5 class="mb-0 mt-1"><i class="bi bi-cash-stack me-1"></i> Cuentas por cobrar</h5>
+  </div>
+  <span class="badge bg-light text-dark border">{{ cantidad }} cliente(s) · ${{ total_cartera|importe_cop }}</span>
+</div>
+
+<form method="get" class="erp-card p-3 mb-3">
+  <div class="row g-2">
+    <div class="col-md-6"><input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Cliente o documento…"></div>
+    <div class="col-md-2"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i></button></div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="erp-card p-3"><div class="text-muted small">Cartera operativa (crédito clientes)</div><div class="fs-5 fw-semibold text-primary">${{ total_cartera|importe_cop }}</div></div></div>
+  <div class="col-md-6"><div class="erp-card p-3"><div class="text-muted small">Saldo contable (cuentas 13xx)</div><div class="fs-5 fw-semibold">${{ total_contable|importe_cop }}</div></div></div>
+</div>
+
+<div class="erp-card p-0 mb-3">
+  <div class="px-3 py-2 border-bottom fw-semibold small">Cartera por cliente</div>
+  <table class="table table-hover mb-0 align-middle">
+    <thead><tr><th>Cliente</th><th>Documento</th><th class="text-end">Límite</th><th class="text-end">Saldo</th><th class="text-end">Disponible</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <td>{{ f.nombre }}</td>
+        <td><code>{{ f.documento }}</code></td>
+        <td class="text-end">${{ f.limite|importe_cop }}</td>
+        <td class="text-end fw-semibold">${{ f.saldo|importe_cop }}</td>
+        <td class="text-end">{% if f.disponible < 0 %}<span class="text-danger">{% endif %}${{ f.disponible|importe_cop }}{% if f.disponible < 0 %}</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="text-center text-muted py-4">No hay saldos de crédito utilizados.</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if filas %}<tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total cartera</td><td class="text-end">${{ total_cartera|importe_cop }}</td><td></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+
+{% if cuentas_contables %}
+<div class="erp-card p-0">
+  <div class="px-3 py-2 border-bottom fw-semibold small">Cuentas contables de deudores (referencia)</div>
+  <table class="table table-sm mb-0">
+    <tbody>
+    {% for c in cuentas_contables %}
+      <tr>
+        <td><a href="{% url 'accounting:libro_mayor_cuenta' c.cuenta_id %}"><code>{{ c.codigo }}</code></a> {{ c.nombre }}</td>
+        <td class="text-end">${{ c.saldo|importe_cop }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

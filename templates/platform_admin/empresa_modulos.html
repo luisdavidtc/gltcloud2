@@ -1,0 +1,51 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Módulos de {{ empresa.nombre_comercial }} - Superadmin{% endblock %}
+{% block page_title %}Módulos de {{ empresa.nombre_comercial }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-toggles text-primary"></i> Activar / desactivar módulos
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Estos módulos son independientes del plan contratado: el plan define
+                    qué trae por defecto, pero desde aquí puedes activar o desactivar
+                    cualquiera puntualmente para esta empresa. El catálogo completo de
+                    módulos (agregar uno nuevo, ícono, orden) se administra desde
+                    <a href="/admin/platform_admin/modulo/" target="_blank">Administración de Django</a>.
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-2">
+                        {% for modulo in catalogo %}
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-3 border rounded d-flex align-items-center">
+                                <input class="form-check-input me-2" type="checkbox" role="switch"
+                                       name="modulos" value="{{ modulo.id }}" id="modulo-{{ modulo.id }}"
+                                       {% if modulo.id in activos_ids %}checked{% endif %}>
+                                <label class="form-check-label flex-fill" for="modulo-{{ modulo.id }}">
+                                    <i class="bi {{ modulo.icono|default:'bi-app' }}"></i> {{ modulo.nombre }}
+                                    {% if modulo.descripcion %}<div class="small text-muted">{{ modulo.descripcion }}</div>{% endif %}
+                                </label>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted">
+                            Todavía no hay módulos en el catálogo. Ejecuta
+                            <code>python manage.py seed_modulos</code> para crear el catálogo base.
+                        </p>
+                        {% endfor %}
+                    </div>
+                    <div class="d-flex gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar cambios</button>
+                        <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

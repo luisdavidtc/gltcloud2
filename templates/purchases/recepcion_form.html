@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% load static  privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:recepcion_list' %}">Recepción de mercancía</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'purchases:orden_detail' orden.pk %}">{{ orden.numero }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% if recepcion %}{{ recepcion.numero }}{% else %}Nueva recepción{% endif %}</li>
+    </ol>
+</nav>
+
+<form method="post" id="recepcionForm">
+    {% csrf_token %}
+    <div class="erp-pos-topbar erp-animate-in mb-3">
+        <div class="erp-pos-topbar-titulo">
+            <i class="bi bi-box-seam"></i>
+            <span>{% if recepcion %}Editar {{ recepcion.numero }}{% else %}Recibir mercancía{% endif %} · {{ orden.numero }}</span>
+            <span class="erp-badge-soon" style="background: rgba(255,255,255,.12); color: #fff;">Borrador</span>
+        </div>
+        <div class="erp-pos-shortcuts">
+            <a href="{% url 'purchases:orden_detail' orden.pk %}" class="erp-pos-shortcut"><i class="bi bi-arrow-left"></i> Orden</a>
+            <button type="submit" name="accion" value="borrador" class="erp-pos-shortcut">Guardar borrador</button>
+            <button type="submit" name="accion" value="confirmar" class="erp-pos-shortcut erp-pos-shortcut-primary"
+                    onclick="return confirm('¿Confirmar la recepción? El inventario y el Kardex se actualizarán y no se podrá deshacer desde aquí.');">
+                <i class="bi bi-check-circle-fill"></i> Confirmar recepción
+            </button>
+        </div>
+    </div>
+
+    <div class="erp-card p-3 p-md-4 mb-3 erp-animate-in">
+        <div class="erp-pos-section-label"><i class="bi bi-truck"></i> Datos de la recepción · {{ orden.proveedor }}</div>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Fecha de recepción</label>
+                {{ form.fecha_recepcion }}
+                {% for e in form.fecha_recepcion.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">N.º factura / remisión del proveedor</label>
+                {{ form.numero_factura_proveedor }}
+            </div>
+            {% if form.fields.bodega.queryset.count > 1 %}
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Bodega de destino</label>
+                {{ form.bodega }}
+            </div>
+            {% endif %}
+            <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Observaciones</label>
+                {{ form.observaciones }}
+            </div>
+        </div>
+    </div>
+
+    <div class="erp-card p-3 p-md-4 erp-animate-in">
+        <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Mercancía recibida</div>
+        <p class="small text-muted">
+            Al confirmar entra al inventario solo lo <strong>aceptado</strong> (recibido − dañado − devuelto), sin superar lo
+            pendiente de la orden. Lo dañado, devuelto o faltante queda registrado en el comprobante.
+        </p>
+        <div class="table-responsive">
+            <table class="table erp-cart-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th class="text-end">Ordenado</th>
+                        <th class="text-end">Pendiente</th>
+                        <th style="width: 90px;">Recibido</th>
+                        <th style="width: 80px;">Dañado</th>
+                        <th style="width: 80px;">Devuelto</th>
+                        <th style="width: 80px;">Faltante</th>
+                        <th style="width: 100px;">Costo unit.</th>
+                        <th style="width: 100px;">Precio venta</th>
+                        <th class="text-end">A inventario</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in filas %}
+                    <tr class="fila-recepcion" data-pendiente="{{ f.item.pendiente|stringformat:'s' }}">
+                        <td>
+                            <span class="recepcion-producto-nombre">{{ f.item.producto.nombre }}</span><br><small class="text-muted recepcion-producto-info">{{ f.item.producto.codigo }} · {% if f.item.producto.inventariable %}Stock actual: {{ f.stock }}{% else %}Servicio{% endif %}</small>
+                            {% if request|puede:'inventario.editar' %}
+                            <a class="small d-block editar-recepcion-producto" data-producto="{{ f.item.producto_id }}" href="{% url 'inventory:product_update' f.item.producto_id %}" target="_blank" rel="noopener"><i class="bi bi-pencil" aria-hidden="true"></i> Editar producto</a>
+                            {% endif %}
+                            <input type="hidden" name="item_id" value="{{ f.item.pk }}">
+                            <input type="text" name="observacion" class="form-control form-control-sm mt-1" maxlength="200"
+                                   placeholder="Observación (opcional)" value="{{ f.previa.observacion|default:'' }}">
+                        </td>
+                        <td class="text-end">{{ f.item.cantidad }}</td>
+                        <td class="text-end fw-semibold">{{ f.item.pendiente }}</td>
+                        <td><input step="{% if f.item.producto.unidad_medida == 'UND' %}1{% else %}0.001{% endif %}" type="number" name="recibida" min="0" class="form-control form-control-sm c-rec" value="{{ f.previa.cantidad_recibida|default:0|stringformat:'s' }}"></td>
+                        <td><input step="{% if f.item.producto.unidad_medida == 'UND' %}1{% else %}0.001{% endif %}" type="number" name="danada" min="0" class="form-control form-control-sm c-dan" value="{{ f.previa.cantidad_danada|default:0|stringformat:'s' }}"></td>
+                        <td><input step="{% if f.item.producto.unidad_medida == 'UND' %}1{% else %}0.001{% endif %}" type="number" name="devuelta" min="0" class="form-control form-control-sm c-dev" value="{{ f.previa.cantidad_devuelta|default:0|stringformat:'s' }}"></td>
+                        <td><input step="{% if f.item.producto.unidad_medida == 'UND' %}1{% else %}0.001{% endif %}" type="number" name="faltante" min="0" class="form-control form-control-sm" value="{{ f.previa.cantidad_faltante|default:0|stringformat:'s' }}"></td>
+                        <td><input type="number" name="costo" min="0" step="0.01" class="form-control form-control-sm"
+                                   value="{% if f.previa %}{{ f.previa.costo_unitario|stringformat:'s' }}{% else %}{{ f.item.costo_unitario|stringformat:'s' }}{% endif %}"></td>
+                        <td><input type="number" name="precio_venta" min="0" step="0.01" class="form-control form-control-sm"
+                                   placeholder="Sin cambio" value="{% if f.previa.precio_venta %}{{ f.previa.precio_venta|stringformat:'s' }}{% endif %}"></td>
+                        <td class="text-end fw-bold c-ace">0</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-3 d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="recibirTodo"><i class="bi bi-check2-all"></i> Recibir todo lo pendiente</button>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const filas = document.querySelectorAll('.fila-recepcion');
+    const busqueda = "{% url 'purchases:product_search' %}";
+    let enlacePendiente;
+    document.querySelectorAll('.editar-recepcion-producto').forEach(enlace => {
+        enlace.addEventListener('click', () => { enlacePendiente = enlace; });
+    });
+    window.addEventListener('focus', async () => {
+        if (!enlacePendiente) return;
+        const enlace = enlacePendiente;
+        enlacePendiente = null;
+        try {
+            const respuesta = await fetch(busqueda + '?ids=' + encodeURIComponent(enlace.dataset.producto));
+            if (!respuesta.ok) return;
+            const {resultados: [producto]} = await respuesta.json();
+            if (!producto) return;
+            const celda = enlace.closest('td');
+            celda.querySelector('.recepcion-producto-nombre').textContent = producto.nombre;
+            celda.querySelector('.recepcion-producto-info').textContent = producto.codigo + ' · ' +
+                (producto.inventariable ? 'Stock actual: ' + producto.stock : 'Servicio');
+        } catch {
+            // El servidor vuelve a leer el producto al confirmar la recepción.
+        }
+    });
+    function n(el) { return Math.max(0, parseFloat(el.value || '0') || 0); }
+    function recalcular(fila) {
+        const rec = n(fila.querySelector('.c-rec')), dan = n(fila.querySelector('.c-dan')), dev = n(fila.querySelector('.c-dev'));
+        const ace = Math.max(0, rec - dan - dev);
+        const celda = fila.querySelector('.c-ace');
+        celda.textContent = ace;
+        const excede = ace > parseFloat(fila.dataset.pendiente) || dan + dev > rec;
+        celda.classList.toggle('text-danger', excede);
+        return ace;
+    }
+    filas.forEach(f => {
+        f.querySelectorAll('input[type=number]').forEach(i => i.addEventListener('input', () => recalcular(f)));
+        recalcular(f);
+    });
+    document.getElementById('recibirTodo').addEventListener('click', () => {
+        filas.forEach(f => {
+            f.querySelector('.c-rec').value = f.dataset.pendiente;
+            f.querySelector('.c-dan').value = 0;
+            f.querySelector('.c-dev').value = 0;
+            recalcular(f);
+        });
+    });
+})();
+</script>
+{% endblock %}

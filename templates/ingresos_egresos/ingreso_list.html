@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load core_extras privilegios %}
+{% block title %}{{ titulo }} - GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h5 class="mb-0"><i class="bi bi-box-arrow-in-down me-1"></i> Ingresos de clientes</h5>
+    {% if request|puede:'ingresos.crear' %}<a href="{% url 'ingresos_egresos:ingreso_create' %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-plus-circle"></i> Registrar ingreso</a>{% endif %}
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Total recibido</div><div class="fs-4 fw-bold">$ {{ total|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Aplicado a deudas</div><div class="fs-4 fw-bold">$ {{ total_aplicado|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">A saldo a favor</div><div class="fs-4 fw-bold">$ {{ total_favor|importe_cop }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="erp-card p-3"><div class="small text-muted">Ingresos confirmados</div><div class="fs-4 fw-bold">{{ cantidad }}</div></div></div>
+</div>
+<div class="erp-card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Desde</label><input type="date" name="desde" value="{{ desde }}" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Hasta</label><input type="date" name="hasta" value="{{ hasta }}" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Cliente / n.º / concepto</label><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Buscar..."></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Método de pago</label>
+      <select name="metodo" class="form-select"><option value="">Todos</option>{% for m in metodos %}<option value="{{ m.pk }}" {% if metodo == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Estado</label>
+      <select name="estado" class="form-select"><option value="">Todos</option>{% for v, e in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><button class="btn erp-btn-accent w-100"><i class="bi bi-funnel"></i></button></div>
+  </form>
+</div>
+<div class="erp-card p-3 p-md-4">
+  <div class="table-responsive"><table class="table erp-cart-table align-middle mb-0">
+    <thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Concepto</th><th>Método</th><th class="text-end">Valor</th><th class="text-end">A deudas</th><th class="text-end">A saldo</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for i in ingresos %}
+    <tr class="{% if i.estado == 'anulado' %}text-muted{% endif %}">
+      <td class="fw-semibold">{{ i.numero }}</td><td>{{ i.fecha|date:'d/m/Y' }}</td>
+      <td>{{ i.cliente.nombre_completo }}<br><small class="text-muted">{{ i.cliente.documento }}</small></td>
+      <td>{{ i.concepto }}</td><td>{{ i.metodo_pago.nombre }}</td>
+      <td class="text-end fw-semibold {% if i.estado == 'anulado' %}text-decoration-line-through{% endif %}">$ {{ i.valor|importe_cop }}</td>
+      <td class="text-end">$ {{ i.valor_aplicado|importe_cop }}</td><td class="text-end">$ {{ i.valor_saldo_favor|importe_cop }}</td>
+      <td>{% include 'ingresos_egresos/_estado_badge.html' with doc=i %}</td>
+      <td class="text-end"><a href="{% url 'ingresos_egresos:ingreso_detail' i.pk %}" class="btn btn-sm btn-outline-primary">Ver</a></td>
+    </tr>
+    {% empty %}<tr><td colspan="10" class="text-center text-muted py-5">No hay ingresos con esos filtros.</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include 'partials/_pagination.html' with page_obj=ingresos %}
+</div>
+{% endblock %}
