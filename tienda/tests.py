@@ -369,7 +369,7 @@ class VentaDesdePedidoTests(TiendaBase):
         super().setUp()
         self.company = Company.para_empresa(self.a)
         tesoreria.asegurar_metodos_tesoreria(self.company)
-        self.efectivo = self.company.metodos_pago.get(codigo='efectivo')
+        self.efectivo = self.company.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         self.sesion = CashSession.objects.create(
             empresa=self.a, usuario=self.admin_a, saldo_inicial=0,
             apertura_denominaciones=arqueo(**{'100000': 1}),

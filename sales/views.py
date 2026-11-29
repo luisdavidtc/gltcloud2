@@ -670,9 +670,6 @@ def sale_create(request):
             defaults={'nombre': 'Cliente', 'apellido': 'Mostrador'},
         )
 
-    # Asegura que exista el método "Saldo a favor" (se crea la primera vez
-    # que se necesita; no aparece en ingresos de dinero, solo en cobros).
-    ie_services.metodo_saldo_favor(empresa)
     metodos = PaymentMethod.activos_de(empresa)
     if sesion_caja is not None:
         metodos = sesion_caja.filtrar_metodos(metodos)

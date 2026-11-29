@@ -158,8 +158,7 @@ def acreditar_cierre(sesion):
     from cashregister.services import calcular_ventas_por_metodo
 
     company = Company.para_empresa(sesion.empresa)
-    asegurar_metodos_tesoreria(company)
-    caja_mayor = company.metodos_pago.get(codigo=CODIGO_CAJA_MAYOR)
+    caja_mayor = company.metodos_pago.filter(codigo=CODIGO_CAJA_MAYOR, activo=True).first()
     metodos = {m.pk: m for m in company.metodos_pago.all()}
     fecha = sesion.business_date or timezone.localdate()
     origen = MovimientoMetodoPago.Origen.CIERRE_CAJA
@@ -181,6 +180,9 @@ def acreditar_cierre(sesion):
         if metodo is None or metodo.afecta_caja or metodo.codigo == CODIGO_CAJA_MAYOR:
             continue  # el efectivo se acredita aparte, como neto, en CAJA MAYOR
         acreditar(metodo, fila['total'], f'Ventas del cierre {sesion.numero} ({fila["cantidad"]} ventas)')
+
+    if caja_mayor is None:
+        return
 
     # Efectivo neto = saldo final − base de apertura. Como el saldo final ya
     # restó los gastos, retiros y devoluciones en efectivo de la sesión,
@@ -220,8 +222,9 @@ def cierres_pendientes(empresa):
     from cashregister.models import CashSession
 
     company = Company.para_empresa(empresa)
-    asegurar_metodos_tesoreria(company)
-    caja_mayor = company.metodos_pago.get(codigo=CODIGO_CAJA_MAYOR)
+    caja_mayor = company.metodos_pago.filter(codigo=CODIGO_CAJA_MAYOR, activo=True).first()
+    if caja_mayor is None:
+        return []
     ya = set(MovimientoMetodoPago.objects.filter(
         metodo=caja_mayor, origen=MovimientoMetodoPago.Origen.CIERRE_CAJA, sesion_id__isnull=False,
     ).values_list('sesion_id', flat=True))
@@ -280,7 +283,6 @@ def cuentas_tesoreria(empresa):
     PaymentMethod + MovimientoMetodoPago.
     """
     company = Company.para_empresa(empresa)
-    asegurar_metodos_tesoreria(company)
     excluir = {'credito', 'saldo-favor', 'saldo_favor', 'plan-separe', 'plan_separe'}
     metodos = (
         company.metodos_pago.filter(activo=True)

@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from company import tesoreria
-from company.models import Company, MovimientoMetodoPago
+from company.models import Company, MovimientoMetodoPago, PaymentMethod
 from inventory.models import Category, Product, ProductoEmpresa
 from platform_admin.models import EmpresaModulo, Modulo
 from providers.models import Proveedor
@@ -34,6 +34,7 @@ class CompraConMetodoDePagoTests(TestCase):
         self.admin = CustomUser.objects.create_user(
             username='admin', password='x', role='admin', empresa=self.empresa, email='a@x.com')
         self.company = Company.para_empresa(self.empresa)
+        PaymentMethod.crear_predeterminados(self.company)
         tesoreria.asegurar_metodos_tesoreria(self.company)
         self.metodo = lambda codigo: self.company.metodos_pago.get(codigo=codigo)
 
@@ -177,7 +178,7 @@ class CompraConMetodoDePagoTests(TestCase):
 
     def test_formulario_no_acepta_metodos_de_otra_empresa(self):
         otra = Empresa.objects.create(nombre_comercial='Otra', nit='900999000-1', estado='activa')
-        ajeno = Company.para_empresa(otra).metodos_pago.get(codigo='nequi')
+        ajeno = Company.para_empresa(otra).metodos_pago.create(nombre='Nequi', codigo='nequi')
         form = CompraForm(
             {'proveedor': self.proveedor.pk, 'forma_pago': 'contado', 'metodo_pago': ajeno.pk,
              'descuento_porcentaje': '0', 'iva_porcentaje': '0'},

@@ -117,18 +117,18 @@
             {# Modo municipal: si la empresa tiene el módulo `gestion_municipal`, se oculta el menú #}
             {# comercial de Ventas/POS, Inventario y Tienda Online (las rutas siguen existiendo). #}
             {% if 'gestion_municipal' not in modulos_activos_codigos %}
-            {# Ventas y documentos: reutiliza los flags centrales del ERP. #}
-            {% if request|puede_alguno:'ventas.ver,ventas.crear,cotizaciones.ver' %}
+            {# Ventas: reutiliza los flags centrales del ERP. #}
+            {% if request|puede_alguno:'ventas.ver,ventas.crear,creditos.ver,contabilidad.ver' or 'facturacion' in modulos_activos_codigos %}
             {% with ns=request.resolver_match.namespace vista=request.resolver_match.view_name codigo=request.resolver_match.kwargs.codigo %}
             <button type="button" data-bs-toggle="collapse" data-bs-target="#submenuDocumentos"
                     aria-controls="submenuDocumentos"
-                    aria-expanded="{% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}true{% else %}false{% endif %}"
-                    class="nav-link erp-documentos-trigger {% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}erp-submenu-parent-active{% endif %}">
-                <span class="erp-nav-label"><i class="bi bi-receipt"></i> <span class="erp-nav-text">Ventas y documentos</span></span>
+                    aria-expanded="{% if ns == 'sales' or ns == 'creditos' or vista == 'accounting:cuentas_por_cobrar' or codigo == 'factura-electronica' %}true{% else %}false{% endif %}"
+                    class="nav-link erp-documentos-trigger {% if ns == 'sales' or ns == 'creditos' or vista == 'accounting:cuentas_por_cobrar' or codigo == 'factura-electronica' %}erp-submenu-parent-active{% endif %}">
+                <span class="erp-nav-label"><i class="bi bi-receipt"></i> <span class="erp-nav-text">Ventas</span></span>
                 <i class="bi bi-chevron-down erp-submenu-caret" aria-hidden="true"></i>
             </button>
-            <div id="submenuDocumentos" class="collapse erp-submenu {% if ns == 'sales' or ns == 'cotizaciones' or codigo == 'factura-electronica' %}show{% endif %}">
-                <nav class="nav flex-column" aria-label="Ventas y documentos">
+            <div id="submenuDocumentos" class="collapse erp-submenu {% if ns == 'sales' or ns == 'creditos' or vista == 'accounting:cuentas_por_cobrar' or codigo == 'factura-electronica' %}show{% endif %}">
+                <nav class="nav flex-column" aria-label="Ventas">
                     {% if 'ventas' in modulos_activos_codigos and request|puede:'ventas.crear' %}
                     <a href="{% url 'sales:sale_create' %}" class="nav-link {% if request.resolver_match.url_name == 'sale_create' %}active{% endif %}" {% if ns == 'sales' and request.resolver_match.url_name == 'sale_create' %}aria-current="page"{% endif %}>
                         <i class="bi bi-shop"></i> <span class="erp-nav-text">Venta POS</span>
@@ -136,7 +136,7 @@
                     {% endif %}
                     {% if 'ventas' in modulos_activos_codigos and request|puede:'ventas.ver' %}
                     <a href="{% url 'sales:sale_list' %}" class="nav-link {% if ns == 'sales' and request.resolver_match.url_name != 'sale_create' and request.resolver_match.url_name != 'responsables' %}active{% endif %}" {% if ns == 'sales' and request.resolver_match.url_name == 'sale_list' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Histórico</span>
+                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial</span>
                     </a>
                     {% endif %}
 
@@ -159,20 +159,16 @@
                     </span>
                     {% endif %}
 
-                    {% if 'cotizaciones' in modulos_activos_codigos and request|puede:'cotizaciones.ver' %}
-                    {% if perms.cotizaciones.view_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}
-                    {% url 'cotizaciones:listado' as cotizaciones_url %}
-                    {% if cotizaciones_url %}
-                    <a href="{{ cotizaciones_url }}" class="nav-link {% if ns == 'cotizaciones' %}active{% endif %}" {% if ns == 'cotizaciones' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-file-earmark-text"></i> <span class="erp-nav-text">Cotizaciones</span>
+                    {% if 'contabilidad' in modulos_activos_codigos and request|puede:'contabilidad.ver' %}
+                    <a href="{% url 'accounting:cuentas_por_cobrar' %}" class="nav-link {% if vista == 'accounting:cuentas_por_cobrar' %}active{% endif %}">
+                        <i class="bi bi-cash-stack"></i> <span class="erp-nav-text">Cuentas por cobrar</span>
                     </a>
-                    {% else %}
-                    <span class="nav-link erp-disabled" aria-disabled="true" title="Registra cotizaciones.urls en las URLs del proyecto">
-                        <i class="bi bi-file-earmark-text"></i> <span class="erp-nav-text">Cotizaciones</span>
-                        <span class="visually-hidden">Ruta pendiente de integración.</span>
-                    </span>
                     {% endif %}
-                    {% endif %}{% endif %}
+                    {% if 'creditos' in modulos_activos_codigos and request|puede:'creditos.ver' %}
+                    <a href="{% url 'creditos:credito_list' %}" class="nav-link {% if ns == 'creditos' %}active{% endif %}">
+                        <i class="bi bi-credit-card"></i> <span class="erp-nav-text">Créditos</span>
+                    </a>
+                    {% endif %}
                 </nav>
             </div>
             {% endwith %}
@@ -294,50 +290,6 @@
             <a href="{% url 'providers:provider_list' %}" class="nav-link {% if seccion_activa == 'proveedores' %}active{% endif %}">
                 <i class="bi bi-truck"></i> <span class="erp-nav-text">Proveedores</span>
             </a>
-            {% endif %}{% endif %}
-
-            {# ===================== CRÉDITOS ===================== #}
-            {% if user.es_admin or user.role == 'vendedor' %}{% if 'creditos' in modulos_activos_codigos %}
-            <a href="#submenuCreditos" data-bs-toggle="collapse" role="button"
-               aria-expanded="{% if seccion_activa == 'creditos' %}true{% else %}false{% endif %}"
-               aria-controls="submenuCreditos"
-               class="nav-link {% if seccion_activa == 'creditos' %}erp-submenu-parent-active{% endif %}">
-                <i class="bi bi-credit-card"></i> <span class="erp-nav-text">Créditos</span>
-                <i class="bi bi-chevron-down erp-submenu-caret"></i>
-            </a>
-            <div class="collapse erp-submenu {% if seccion_activa == 'creditos' %}show{% endif %}" id="submenuCreditos">
-                <nav class="nav flex-column">
-                    {% if request|puede:'creditos.ver' %}
-                    <a href="{% url 'creditos:credito_list' %}" class="nav-link {% if request.resolver_match.url_name == 'credito_list' or request.resolver_match.url_name == 'credito_detail' %}active{% endif %}">
-                        <i class="bi bi-credit-card"></i> <span class="erp-nav-text">Créditos activos</span>
-                    </a>
-                    {% endif %}
-                    {% if request|puede:'creditos.registrar' %}
-                    <a href="{% url 'creditos:credito_registrar' %}" class="nav-link {% if request.resolver_match.url_name == 'credito_registrar' or request.resolver_match.url_name == 'credito_plan' %}active{% endif %}">
-                        <i class="bi bi-plus-circle"></i> <span class="erp-nav-text">Registrar crédito</span>
-                    </a>
-                    {% endif %}
-                    {% if request|puede:'creditos.ver' %}
-                    <a href="{% url 'creditos:cuota_list' %}" class="nav-link {% if request.resolver_match.url_name == 'cuota_list' %}active{% endif %}">
-                        <i class="bi bi-list-ol"></i> <span class="erp-nav-text">Cuotas</span>
-                    </a>
-                    <a href="{% url 'creditos:pago_list' %}" class="nav-link {% if request.resolver_match.url_name == 'pago_list' %}active{% endif %}">
-                        <i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Pagos</span>
-                    </a>
-                    <a href="{% url 'creditos:mora_list' %}" class="nav-link {% if request.resolver_match.url_name == 'mora_list' %}active{% endif %}">
-                        <i class="bi bi-exclamation-triangle"></i> <span class="erp-nav-text">Mora</span>
-                    </a>
-                    <a href="{% url 'creditos:historial_list' %}" class="nav-link {% if request.resolver_match.url_name == 'historial_list' %}active{% endif %}">
-                        <i class="bi bi-clock-history"></i> <span class="erp-nav-text">Historial</span>
-                    </a>
-                    {% endif %}
-                    {% if request|puede:'creditos.reportes' %}
-                    <a href="{% url 'creditos:cartera' %}" class="nav-link {% if request.resolver_match.url_name == 'cartera' %}active{% endif %}">
-                        <i class="bi bi-graph-up"></i> <span class="erp-nav-text">Reporte de cartera</span>
-                    </a>
-                    {% endif %}
-                </nav>
-            </div>
             {% endif %}{% endif %}
 
             {# ===================== CAJA ===================== #}
@@ -483,11 +435,6 @@
                 <i class="bi bi-graph-up"></i> <span class="erp-nav-text">Reportes</span>
             </a>
             {% endif %}{% endif %}
-            {% if request|puede:'usuarios.ver' %}
-            <a href="{% url 'accounts:user_list' %}" class="nav-link {% if seccion_activa == 'configuracion' %}active{% endif %}">
-                <i class="bi bi-gear"></i> <span class="erp-nav-text">Usuarios</span>
-            </a>
-            {% endif %}
 
             {# ===================== SEGURIDAD ===================== #}
             {% if es_dueno_actual or request|puede:'seguridad.gestionar' %}
@@ -524,30 +471,19 @@
             {% endif %}
 
             {# ===================== CONFIGURACIÓN (Centro de Configuración) ===================== #}
-            {% if request|puede_alguno:'configuracion.empresa,configuracion.sucursales,configuracion.metodos_pago,configuracion.migraciones' %}
+            {% if request|puede_alguno:'configuracion.empresa,configuracion.sucursales,configuracion.metodos_pago,usuarios.ver,seguridad.gestionar' %}
             <a href="#submenuConfiguracion" data-bs-toggle="collapse" role="button"
-               aria-expanded="{% if seccion_activa == 'configuracion_empresa' %}true{% else %}false{% endif %}"
+               aria-expanded="{% if seccion_activa == 'configuracion_empresa' or seccion_activa == 'seguridad' or request.resolver_match.view_name == 'accounts:user_list' %}true{% else %}false{% endif %}"
                aria-controls="submenuConfiguracion"
-               class="nav-link {% if seccion_activa == 'configuracion_empresa' %}erp-submenu-parent-active{% endif %}">
+               class="nav-link {% if seccion_activa == 'configuracion_empresa' or seccion_activa == 'seguridad' or request.resolver_match.view_name == 'accounts:user_list' %}erp-submenu-parent-active{% endif %}">
                 <i class="bi bi-building-gear"></i> <span class="erp-nav-text">Configuración</span>
                 <i class="bi bi-chevron-down erp-submenu-caret"></i>
             </a>
-            <div class="collapse erp-submenu {% if seccion_activa == 'configuracion_empresa' %}show{% endif %}" id="submenuConfiguracion">
-                <nav class="nav flex-column">
+            <div class="collapse erp-submenu {% if seccion_activa == 'configuracion_empresa' or seccion_activa == 'seguridad' or request.resolver_match.view_name == 'accounts:user_list' %}show{% endif %}" id="submenuConfiguracion">
+                <nav class="nav flex-column" aria-label="Configuración">
+                    {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'company:config' %}?tab=empresa" class="nav-link">
                         <i class="bi bi-building"></i> <span class="erp-nav-text">Empresa</span>
-                    </a>
-                    <a href="{% url 'company:config' %}?tab=facturacion" class="nav-link">
-                        <i class="bi bi-receipt"></i> <span class="erp-nav-text">Facturación</span>
-                    </a>
-                    {% if request|puede:'configuracion.empresa' %}
-                    <a href="{% url 'inventory:configuracion' %}" class="nav-link{% if request.resolver_match.view_name == 'inventory:configuracion' %} active{% endif %}">
-                        <i class="bi bi-box-seam"></i> <span class="erp-nav-text">Inventario</span>
-                    </a>
-                    {% endif %}
-                    {% if 'compras' in modulos_activos_codigos and request|puede:'compras.ver' %}
-                    <a href="{% url 'purchases:gestion' %}" class="nav-link">
-                        <i class="bi bi-cart-plus"></i> <span class="erp-nav-text">Compras</span>
                     </a>
                     {% endif %}
                     {% if request.rol_en_empresa == 'admin' and 'caja' in modulos_activos_codigos %}
@@ -555,44 +491,34 @@
                         <i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Caja</span>
                     </a>
                     {% endif %}
+                    {% if request|puede:'usuarios.ver' %}
                     <a href="{% url 'accounts:user_list' %}" class="nav-link">
-                        <i class="bi bi-people"></i> <span class="erp-nav-text">Usuarios</span>
-                    </a>
-                    <a href="{% url 'company:config' %}?tab=impresion" class="nav-link">
-                        <i class="bi bi-printer"></i> <span class="erp-nav-text">Impresión</span>
-                    </a>
-                    {% if request|puede:'configuracion.migraciones' %}
-                    <a href="{% url 'company:migraciones' %}" class="nav-link{% if 'migracion' in request.resolver_match.url_name %} active{% endif %}">
-                        <i class="bi bi-file-earmark-arrow-up"></i> <span class="erp-nav-text">Migraciones</span>
+                        <i class="bi bi-people"></i> <span class="erp-nav-text">Usuario</span>
                     </a>
                     {% endif %}
-                    <a href="{% url 'core:en_desarrollo' 'config-integraciones' %}" class="nav-link">
-                        <i class="bi bi-plug"></i> <span class="erp-nav-text">Integraciones</span>
-                        <span class="erp-badge-soon">Próximamente</span>
+                    {% if request|puede:'seguridad.gestionar' %}
+                    <a href="{% url 'security:config' %}" class="nav-link">
+                        <i class="bi bi-shield-lock"></i> <span class="erp-nav-text">Seguridad</span>
                     </a>
-                    <a href="{% url 'company:config' %}?tab=correo" class="nav-link">
-                        <i class="bi bi-envelope"></i> <span class="erp-nav-text">Correo</span>
-                    </a>
-                    <a href="{% url 'company:config' %}?tab=whatsapp" class="nav-link">
-                        <i class="bi bi-whatsapp"></i> <span class="erp-nav-text">WhatsApp</span>
-                    </a>
+                    {% endif %}
+                    {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-api' %}" class="nav-link">
                         <i class="bi bi-code-slash"></i> <span class="erp-nav-text">API</span>
                         <span class="erp-badge-soon">Próximamente</span>
                     </a>
+                    {% endif %}
+                    {% if request|puede:'configuracion.sucursales' %}
                     <a href="{% url 'company:sucursales' %}" class="nav-link">
                         <i class="bi bi-diagram-3"></i> <span class="erp-nav-text">Sucursales</span>
                     </a>
+                    {% endif %}
+                    {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-licencia' %}" class="nav-link">
                         <i class="bi bi-patch-check"></i> <span class="erp-nav-text">Licencia</span>
                         <span class="erp-badge-soon">Próximamente</span>
                     </a>
                     <a href="{% url 'core:en_desarrollo' 'config-plan' %}" class="nav-link">
                         <i class="bi bi-card-checklist"></i> <span class="erp-nav-text">Plan contratado</span>
-                        <span class="erp-badge-soon">Próximamente</span>
-                    </a>
-                    <a href="{% url 'core:en_desarrollo' 'config-seguridad' %}" class="nav-link">
-                        <i class="bi bi-shield-lock"></i> <span class="erp-nav-text">Seguridad</span>
                         <span class="erp-badge-soon">Próximamente</span>
                     </a>
                     <a href="{% url 'core:en_desarrollo' 'config-respaldos' %}" class="nav-link">
@@ -603,6 +529,7 @@
                         <i class="bi bi-sliders"></i> <span class="erp-nav-text">Variables del sistema</span>
                         <span class="erp-badge-soon">Próximamente</span>
                     </a>
+                    {% endif %}
                 </nav>
             </div>
             {% endif %}

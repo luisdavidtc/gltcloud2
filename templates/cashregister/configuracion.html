@@ -2,7 +2,10 @@
 {% block page_title %}Configuración de caja{% endblock %}
 {% block content %}
 <div class="card mb-3"><div class="card-body">
-<h2 class="h5">Cajas de {{ empresa_caja }}</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h5 mb-0">Cajas de {{ empresa_caja }}</h2>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'company:config' %}?tab=metodos_pago">Métodos de pago</a>
+</div>
 <ul class="list-group">
 {% for caja in cajas %}
 <li class="list-group-item">

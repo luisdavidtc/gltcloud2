@@ -10,7 +10,7 @@ from cashregister.models import CashMovement, CashSession
 from cashregister import services as caja
 from clients.models import Client
 from company import tesoreria
-from company.models import Company, MovimientoMetodoPago, PaymentMethod
+from company.models import Company, MovimientoMetodoPago
 from creditos.models import AbonoCredito, Credito
 from platform_admin.models import EmpresaModulo, Modulo
 from providers.models import Proveedor
@@ -36,7 +36,7 @@ class BaseIE(TestCase):
         self.cliente = Client.objects.create(empresa=self.empresa, nombre='Ana', documento='111')
         self.company = Company.para_empresa(self.empresa)
         tesoreria.asegurar_metodos_tesoreria(self.company)
-        self.efectivo = PaymentMethod.por_codigo(self.empresa, 'efectivo')
+        self.efectivo = self.company.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         self.banco = self.company.metodos_pago.get(codigo='banco-bancolombia')
         self.hoy = caja.fecha_operacion(self.empresa)
 

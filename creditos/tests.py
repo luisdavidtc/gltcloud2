@@ -18,7 +18,7 @@ from django.utils import timezone
 from cashregister.denominations import DENOMINACIONES
 from cashregister.models import CashMovement, CashSession
 from clients.models import Client
-from company.models import Company, MovimientoMetodoPago
+from company.models import Company, MovimientoMetodoPago, PaymentMethod
 from creditos.models import AbonoCredito, Credito
 from inventory.models import Category, Product, ProductoEmpresa
 from platform_admin.models import EmpresaModulo, Modulo
@@ -49,6 +49,8 @@ class BaseCreditos(TestCase):
             username='admin2', password='x', role='admin', empresa=self.otra, email='a2@x.com')
 
         self.company = Company.para_empresa(self.empresa)
+        PaymentMethod.crear_predeterminados(self.company)
+        PaymentMethod.crear_predeterminados(Company.para_empresa(self.otra))
         self.efectivo = self.company.metodos_pago.get(codigo='efectivo')
         self.transferencia = self.company.metodos_pago.get(codigo='transferencia')
         self.legacy_credito = self.company.metodos_pago.get(codigo='credito')

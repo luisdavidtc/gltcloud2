@@ -128,7 +128,7 @@ class Company(models.Model):
         NIT, contacto) para que el administrador no tenga que volver a
         escribirlos, aunque a partir de ahí cada modelo se edita por
         separado."""
-        company, _creado = cls.objects.get_or_create(
+        company, _ = cls.objects.get_or_create(
             empresa=empresa,
             defaults={
                 'nombre_comercial': empresa.nombre_comercial,
@@ -141,12 +141,6 @@ class Company(models.Model):
                 'correo': empresa.email,
             },
         )
-        if _creado:
-            # Métodos de pago iniciales de la empresa: solo se siembran
-            # la primera vez que se crea la Company, igual que el resto
-            # de sub-modelos de configuración (ver PaymentMethod.
-            # crear_predeterminados, más abajo en este mismo archivo).
-            PaymentMethod.crear_predeterminados(company)
         return company
 
 
@@ -446,12 +440,10 @@ class PaymentMethod(models.Model):
 
     @classmethod
     def crear_predeterminados(cls, company):
-        """Siembra el catálogo inicial de una empresa nueva (llamado
-        desde `Company.para_empresa` la primera vez que se crea la
-        Company): los mismos 7 métodos que antes estaban hardcodeados
-        en `Sale.MetodoPago`, para que el modal de pago no quede vacío
-        el primer día. Idempotente: si la empresa ya tiene métodos, no
-        hace nada."""
+        """Carga explícitamente el catálogo histórico en una empresa vacía.
+
+        Se usa para preparar escenarios de prueba con el catálogo anterior.
+        """
         if company.metodos_pago.exists():
             return
         # (nombre, codigo, icono, afecta_caja)
@@ -481,12 +473,7 @@ class PaymentMethod(models.Model):
 
     @classmethod
     def por_codigo(cls, empresa, codigo):
-        """Devuelve el método 'de sistema' de la empresa con ese código
-        (ej. 'efectivo', 'credito'), creando el catálogo por defecto si
-        la empresa todavía no tiene ninguno. Usado donde el backend
-        necesita un método específico sin pasar por el modal (ej.
-        facturación automática de reparaciones, ver
-        `repairs.models.RepairOrder`)."""
+        """Devuelve un método existente de la empresa por su código."""
         company = Company.para_empresa(empresa)
         return company.metodos_pago.get(codigo=codigo)
 

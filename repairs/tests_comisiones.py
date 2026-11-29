@@ -10,7 +10,7 @@ from cashregister.denominations import DENOMINACIONES
 from cashregister.models import CashSession
 from clients.models import Client
 from company import tesoreria
-from company.models import Company, MovimientoMetodoPago, PaymentMethod
+from company.models import Company, MovimientoMetodoPago
 from creditos.services import registrar_abono
 from inventory.models import Category, Product
 from platform_admin.models import EmpresaModulo, Modulo
@@ -40,7 +40,7 @@ class ComisionServicioTests(TestCase):
         )
         company = Company.para_empresa(self.empresa)
         tesoreria.asegurar_metodos_tesoreria(company)
-        self.efectivo = PaymentMethod.por_codigo(self.empresa, 'efectivo')
+        self.efectivo = company.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         self.banco = company.metodos_pago.get(codigo='banco-bancolombia')
         tesoreria.registrar(self.banco, MovimientoMetodoPago.Tipo.INGRESO, 200000, 'Saldo inicial')
         sembrar_plan_cuentas(self.empresa, self.usuario)

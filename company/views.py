@@ -15,12 +15,13 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Sum
 from django.utils import timezone
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import admin_required
+from security.privilegios import es_dueno
 
 from .forms import (
     BrandingSettingsForm,
@@ -74,6 +75,12 @@ def company_config(request):
 
     if request.method == 'POST':
         seccion = request.POST.get('seccion')
+        if tab_activa == 'metodos_pago' and seccion == 'desactivar_catalogo_pagos':
+            if not es_dueno(request):
+                raise PermissionDenied
+            cantidad = company.metodos_pago.filter(activo=True).update(activo=False)
+            messages.success(request, f'Se desactivaron {cantidad} métodos de pago.')
+            return redirect(f"{reverse('company:config')}?tab=metodos_pago")
         if seccion in definicion_secciones:
             form_class, instancia = definicion_secciones[seccion]
             form = form_class(request.POST, request.FILES, instance=instancia)
@@ -106,11 +113,13 @@ def company_config(request):
         'seccion_activa': 'configuracion_empresa',
     }
     if tab_activa == 'metodos_pago':
-        tesoreria.asegurar_metodos_tesoreria(company)
-        metodos = list(company.metodos_pago.all().order_by('orden', 'nombre'))
+        ver_inactivos = request.GET.get('estado') == 'inactivos'
+        metodos = list(company.metodos_pago.filter(activo=not ver_inactivos).order_by('orden', 'nombre'))
         for metodo in metodos:
             metodo.saldo_actual = tesoreria.saldo(metodo)
         contexto['metodos_pago'] = metodos
+        contexto['ver_metodos_inactivos'] = ver_inactivos
+        contexto['puede_desactivar_catalogo'] = es_dueno(request) and not ver_inactivos and bool(metodos)
         contexto['metodo_pago_form'] = PaymentMethodForm()
     return render(request, 'company/config.html', contexto)
 
@@ -134,8 +143,13 @@ def payment_method_create(request):
             metodo = form.save(commit=False)
             metodo.company = company
             metodo.orden = company.metodos_pago.count()
-            metodo.save()
-            messages.success(request, f'Método de pago "{metodo.nombre}" creado correctamente.')
+            try:
+                with transaction.atomic():
+                    metodo.save()
+            except IntegrityError:
+                messages.error(request, 'Ese código ya existe. Revisa los métodos activos e inactivos.')
+            else:
+                messages.success(request, f'Método de pago "{metodo.nombre}" creado correctamente.')
         else:
             for errores in form.errors.values():
                 for error in errores:
@@ -152,8 +166,13 @@ def payment_method_edit(request, pk):
     if request.method == 'POST':
         form = PaymentMethodForm(request.POST, instance=metodo)
         if form.is_valid():
-            form.save()
-            messages.success(request, f'Método de pago "{metodo.nombre}" actualizado correctamente.')
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                messages.error(request, 'Ese código ya existe. Revisa los métodos activos e inactivos.')
+            else:
+                messages.success(request, f'Método de pago "{metodo.nombre}" actualizado correctamente.')
         else:
             for errores in form.errors.values():
                 for error in errores:
@@ -207,7 +226,7 @@ def payment_method_reorder(request, pk, direccion):
     despliegue (solo de la empresa actual)."""
     empresa_actual = obtener_empresa_actual(request)
     metodo = get_object_or_404(PaymentMethod, pk=pk, company__empresa=empresa_actual)
-    hermanos = list(metodo.company.metodos_pago.order_by('orden', 'nombre'))
+    hermanos = list(metodo.company.metodos_pago.filter(activo=metodo.activo).order_by('orden', 'nombre'))
     posicion = hermanos.index(metodo)
 
     if direccion == 'subir' and posicion > 0:
@@ -222,7 +241,8 @@ def payment_method_reorder(request, pk, direccion):
         metodo.save(update_fields=['orden'])
         vecino.save(update_fields=['orden'])
 
-    return redirect(f"{reverse('company:config')}?tab=metodos_pago")
+    estado = '' if metodo.activo else '&estado=inactivos'
+    return redirect(f"{reverse('company:config')}?tab=metodos_pago{estado}")
 
 
 def _resumen_sucursal(empresa):

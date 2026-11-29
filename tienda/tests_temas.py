@@ -1053,7 +1053,7 @@ class PedidoPagadoOperacionTests(PagosBase):
             services.cambiar_estado(self.pedido.pk, self.a, estado)
         CashSession.objects.create(empresa=self.a, usuario=self.admin_a, saldo_inicial=0,
                                    apertura_denominaciones=arqueo(**{'100000': 1}))
-        efectivo = PaymentMethod.objects.filter(company=Company.para_empresa(self.a), codigo='efectivo').first()
+        efectivo = Company.para_empresa(self.a).metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         # Aunque se pida "efectivo", un pedido pagado en línea se registra como pago en línea.
         venta = services.facturar_pedido(self.pedido.pk, self.a, self.admin_a, efectivo.pk if efectivo else None)
         self.assertEqual(venta.metodo_pago, 'wompi')

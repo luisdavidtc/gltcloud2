@@ -269,17 +269,31 @@
         {% endif %}
 
         {% if tab_activa == 'metodos_pago' %}
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
             <div>
                 <h6 class="mb-0">Métodos de pago</h6>
                 <div class="text-muted small">
-                    Los métodos activos aparecen como opciones al facturar una venta.
+                    Crea los métodos que necesita tu empresa y asígnalos en Configuración → Caja.
                     Un método ya usado en facturas no se puede eliminar, solo desactivar.
                 </div>
             </div>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCrearMetodoPago">
                 <i class="bi bi-plus-lg"></i> Agregar método de pago
             </button>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <a class="btn btn-sm btn-outline-secondary" href="?tab=metodos_pago{% if not ver_metodos_inactivos %}&amp;estado=inactivos{% endif %}">
+                {% if ver_metodos_inactivos %}Ver activos{% else %}Ver inactivos{% endif %}
+            </a>
+            {% if puede_desactivar_catalogo %}
+            <form method="post" onsubmit="return confirm('¿Desactivar todos los métodos activos de esta empresa? Tendrás que activar y asignar métodos antes de volver a cobrar.');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-warning" name="seccion" value="desactivar_catalogo_pagos">
+                    Desactivar todos
+                </button>
+            </form>
+            {% endif %}
         </div>
 
         <div class="table-responsive">
@@ -349,7 +363,9 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Todavía no hay métodos de pago configurados.</td>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            {% if ver_metodos_inactivos %}No hay métodos de pago inactivos.{% else %}Todavía no hay métodos de pago activos.{% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

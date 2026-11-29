@@ -495,7 +495,9 @@ class RepairOrder(models.Model):
                 from company.models import PaymentMethod
                 from sales.models import SalePayment
 
-                metodo = PaymentMethod.por_codigo(orden.empresa, 'efectivo')
+                metodo = PaymentMethod.activos_de(orden.empresa).filter(codigo='efectivo').first()
+                if metodo is None:
+                    raise ValueError('Configura un método de pago activo con código «efectivo» para facturar la reparación.')
                 SalePayment.objects.create(venta=venta, metodo_pago=metodo, valor=venta.total)
 
             cashregister_services.registrar_venta_en_caja(venta)

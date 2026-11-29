@@ -91,7 +91,6 @@ def metodos_disponibles(empresa, *, incluir_caja_mayor=False):
     crédito/plan separe ni el de saldo a favor)."""
     if incluir_caja_mayor:
         company = Company.para_empresa(empresa)
-        tesoreria.asegurar_metodos_tesoreria(company)
         activos = company.metodos_pago.filter(activo=True).order_by('orden', 'nombre')
     else:
         activos = PaymentMethod.activos_de(empresa)

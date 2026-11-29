@@ -313,7 +313,7 @@ class VentasTests(BodegaBase):
     def setUp(self):
         super().setUp()
         self.company = Company.para_empresa(self.matriz)
-        self.efectivo = self.company.metodos_pago.get(codigo='efectivo')
+        self.efectivo = self.company.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         self.cliente = Client.objects.create(empresa=self.matriz, nombre='Ana', apellido='Pérez', documento='1010')
         CashSession.objects.create(empresa=self.matriz, usuario=self.dueno, saldo_inicial=0,
                                    apertura_denominaciones={str(d): 0 for d in DENOMINACIONES})

@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from cashregister.denominations import DENOMINACIONES
-from cashregister.models import CashSession
+from cashregister.models import CajaConfigurada, CashSession
 from cashregister.services import cerrar_caja, registrar_venta_en_caja
 from clients.models import Client
 from company import tesoreria
@@ -41,6 +41,7 @@ class TesoreriaBase(TestCase):
         self.cajero = CustomUser.objects.create_user(
             username='cajero', password='x', role='cajero', empresa=self.empresa, email='c@x.com')
         self.company = Company.para_empresa(self.empresa)
+        PaymentMethod.crear_predeterminados(self.company)
         tesoreria.asegurar_metodos_tesoreria(self.company)
         self.metodo = lambda codigo: self.company.metodos_pago.get(codigo=codigo)
 
@@ -52,6 +53,45 @@ class TesoreriaBase(TestCase):
 
 
 class MetodosYSaldosTests(TesoreriaBase):
+
+    def test_empresa_nueva_sin_catalogo_puede_configurar_sus_metodos(self):
+        dueno = CustomUser.objects.create_user(
+            username='dueno-otra', role='admin', empresa=self.otra, es_dueno=True,
+        )
+        self.entrar(dueno, self.otra)
+        company = Company.para_empresa(self.otra)
+        url = reverse('company:config') + '?tab=metodos_pago'
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(tesoreria.cuentas_tesoreria(self.otra), ([], Decimal('0')))
+        self.assertEqual(tesoreria.cierres_pendientes(self.otra), [])
+        self.assertFalse(company.metodos_pago.exists())
+
+        respuesta = self.client.post(reverse('company:payment_method_create'), {
+            'nombre': 'Efectivo local', 'codigo': 'efectivo', 'afecta_caja': 'on', 'activo': 'on',
+        })
+        self.assertRedirects(respuesta, url)
+        metodo = PaymentMethod.activos_de(self.otra).get()
+        self.assertEqual(metodo.nombre, 'Efectivo local')
+        url_caja = reverse('cashregister:configuracion')
+        self.assertContains(self.client.get(url_caja), url)
+        respuesta = self.client.post(url_caja, {
+            'nombre': 'Caja principal', 'responsable': dueno.pk, 'metodos': [metodo.pk],
+            'efectivo_inicial': '0', 'activa': 'on',
+        })
+        self.assertRedirects(respuesta, url_caja)
+        caja = CajaConfigurada.objects.get(empresa=self.otra)
+        self.assertEqual(list(caja.metodos.all()), [metodo])
+        self.assertContains(self.client.get(url), 'Desactivar todos')
+        self.assertRedirects(self.client.post(url, {'seccion': 'desactivar_catalogo_pagos'}), url)
+        self.assertFalse(PaymentMethod.activos_de(self.otra).exists())
+        self.assertTrue(PaymentMethod.activos_de(self.empresa).exists())
+        self.assertEqual(list(caja.metodos.values_list('pk', flat=True)), [metodo.pk])
+        self.assertContains(self.client.get(url + '&estado=inactivos'), 'Efectivo local')
+        respuesta = self.client.post(reverse('company:payment_method_create'), {
+            'nombre': 'Otro efectivo', 'codigo': 'efectivo', 'activo': 'on',
+        }, follow=True)
+        self.assertContains(respuesta, 'Ese código ya existe.')
+        self.assertEqual(company.metodos_pago.count(), 1)
 
     def test_aparecen_los_metodos_pedidos_y_es_idempotente(self):
         tesoreria.asegurar_metodos_tesoreria(self.company)
