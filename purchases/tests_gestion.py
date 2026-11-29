@@ -13,7 +13,7 @@ from accounting.models import AsientoContable, CuentaContable
 from accounting.services import asegurar_periodo_actual, obtener_o_crear_config, sembrar_plan_cuentas
 from company import tesoreria
 from company.models import Company
-from inventory.models import Category, Product
+from inventory.models import Category, Product, TipoIVA
 from platform_admin.models import EmpresaModulo, Modulo
 from providers.models import Proveedor
 from tenants.models import Empresa
@@ -95,6 +95,53 @@ class GestionComprasTests(TestCase):
         self.assertEqual(self.producto.para_empresa(self.empresa).stock, 0)
         self.assertEqual(CuentaPorPagar.objects.get(compra=compra).estado, CuentaPorPagar.Estado.ANULADA)
         self.assertContains(self.client.get(reverse('purchases:activos')), compra_activo.numero)
+
+    def test_compra_nueva_con_y_sin_iva_usa_las_tarifas_de_cada_producto(self):
+        sembrar_plan_cuentas(self.empresa)
+        cfg = obtener_o_crear_config(self.empresa)
+        for campo, codigo in (
+            ('cuenta_inventario_compras', '1435'), ('cuenta_iva_descontable', '135515'),
+            ('cuenta_proveedores', '2205'),
+        ):
+            setattr(cfg, campo, CuentaContable.objects.get(empresa=self.empresa, codigo=codigo))
+        cfg.save()
+        asegurar_periodo_actual(self.empresa)
+        reducido = Product.objects.create(
+            empresa=self.empresa, categoria=self.producto.categoria, nombre='Tarifa reducida',
+            codigo='RED', impuesto_compra_porcentaje=5,
+        )
+        excluido = Product.objects.create(
+            empresa=self.empresa, categoria=self.producto.categoria, nombre='Excluido',
+            codigo='EX', tipo_iva_compra=TipoIVA.EXCLUIDO,
+        )
+        productos = [self.producto, reducido, excluido]
+        url = reverse('purchases:purchase_create')
+        self.assertContains(self.client.get(url), '¿El precio incluye IVA?')
+
+        for modo, costos, subtotal in (
+            ('1', ['119', '105', '100'], 324), ('0', ['100', '100', '100'], 300),
+        ):
+            with self.subTest(modo=modo):
+                respuesta = self.client.post(url, {
+                    'proveedor': self.proveedor.pk, 'forma_pago': 'credito', 'accion': 'confirmar',
+                    'fecha_documento': self.hoy, 'numero_factura_proveedor': f'IVA-{modo}',
+                    'descuento_porcentaje': '10', 'iva_porcentaje': '19', 'costos_incluyen_iva': modo,
+                    'producto_id': [producto.pk for producto in productos], 'cantidad': ['1'] * 3,
+                    'costo_unitario': costos, 'descuento_item': ['0'] * 3,
+                    'iva_item': ['19', '5', '0'], 'otro_impuesto_item': ['0'] * 3,
+                })
+                self.assertEqual(respuesta.status_code, 302)
+                compra = Compra.objects.get(empresa=self.empresa, numero_factura_proveedor=f'IVA-{modo}')
+                self.assertEqual(compra.costos_incluyen_iva, modo == '1')
+                self.assertEqual(compra.subtotal, subtotal)
+                self.assertEqual((compra.iva_valor, compra.total), (Decimal('21.60'), Decimal('291.60')))
+                self.assertEqual(CuentaPorPagar.objects.get(compra=compra).saldo_pendiente, compra.total)
+                asiento = AsientoContable.objects.get(empresa=self.empresa, origen_id=compra.pk, origen='compra')
+                self.assertEqual(asiento.lineas.get(cuenta=cfg.cuenta_inventario_compras).debito, 270)
+                self.assertEqual(asiento.lineas.get(cuenta=cfg.cuenta_iva_descontable).debito, compra.iva_valor)
+                self.assertEqual(asiento.lineas.get(cuenta=cfg.cuenta_proveedores).credito, compra.total)
+                for producto in productos:
+                    self.assertEqual(producto.para_empresa(self.empresa).precio_compra, 90)
 
     def test_registro_con_adjunto_panel_y_exportaciones(self):
         with TemporaryDirectory() as carpeta, self.settings(MEDIA_ROOT=carpeta):

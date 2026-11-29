@@ -17,7 +17,9 @@
       data-imagen-generica-url="{% static 'img/producto-generico.png' %}">
     {% csrf_token %}{{ form.referencia_compra }}
     {% if form.errors %}<div class="alert alert-danger">{{ form.errors }}</div>{% endif %}
-    {% if costos_con_iva %}<input type="hidden" name="costos_incluyen_iva" value="1">{% endif %}
+    {% if compra_existente %}
+        <input type="hidden" name="costos_incluyen_iva" value="{{ costos_con_iva|yesno:'1,0' }}">
+    {% endif %}
 
     <!-- ============ Encabezado ============ -->
     <div class="erp-pos-topbar erp-animate-in">
@@ -56,6 +58,15 @@
         <div class="col-lg-8">
             <div class="erp-card p-3 p-md-4 erp-animate-in">
                 <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos de la compra</div>
+                {% if not compra_existente %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold mb-1" for="id_costos_incluyen_iva">¿El precio incluye IVA?</label>
+                    <select class="form-select form-select-sm w-auto" name="costos_incluyen_iva" id="id_costos_incluyen_iva">
+                        <option value="1"{% if costos_con_iva %} selected{% endif %}>Sí</option>
+                        <option value="0"{% if not costos_con_iva %} selected{% endif %}>No</option>
+                    </select>
+                </div>
+                {% endif %}
                 <div class="position-relative mb-3">
                     <i class="bi bi-search erp-input-icon"></i>
                     <input type="text" id="productoBuscar" class="form-control erp-input-search"
@@ -69,7 +80,7 @@
                             <tr>
                                 <th>Producto</th>
                                 <th style="width: 96px;">Cant.</th>
-                                <th style="width: 100px;">Costo unit.{% if costos_con_iva %} con IVA{% else %} sin IVA{% endif %}</th>
+                                <th style="width: 100px;" id="encabezadoCosto">Costo unit.{% if costos_con_iva %} con IVA{% else %} sin IVA{% endif %}</th>
                                 <th style="width: 90px;">Dto.</th>
                                 <th class="text-end" style="width: 100px;">Subtotal</th>
                                 <th style="width: 34px;"></th>
@@ -180,13 +191,13 @@
                 </div>
                 <hr class="my-2">
                 <dl class="row mb-0 small">
-                    <dt class="col-7 fw-normal text-muted">Subtotal{% if costos_con_iva %} con IVA{% endif %}</dt>
+                    <dt class="col-7 fw-normal text-muted" id="etiquetaSubtotal">Subtotal{% if costos_con_iva %} con IVA{% endif %}</dt>
                     <dd class="col-5 text-end" id="resumenSubtotal">$ 0</dd>
                     <dt class="col-7 fw-normal text-muted">Descuento</dt>
                     <dd class="col-5 text-end" id="resumenDescuento">- $ 0</dd>
                     <dt class="col-7 fw-normal text-muted">Base gravable</dt>
                     <dd class="col-5 text-end" id="resumenBase">$ 0</dd>
-                    <dt class="col-7 fw-normal text-muted">IVA{% if costos_con_iva %} incluido{% endif %}</dt>
+                    <dt class="col-7 fw-normal text-muted" id="etiquetaIva">IVA{% if costos_con_iva %} incluido{% endif %}</dt>
                     <dd class="col-5 text-end" id="resumenIva">$ 0</dd>
                     <dt class="col-7 fw-normal text-muted">Otros impuestos</dt>
                     <dd class="col-5 text-end" id="resumenOtrosImpuestos">$ 0</dd>
@@ -329,7 +340,7 @@
 
 {% block extra_js %}
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
-<script src="{% static 'js/purchase_form.js' %}?v=compras-activos-1"></script>
+<script src="{% static 'js/purchase_form.js' %}?v=compras-iva-1"></script>
 <script src="{% static 'js/purchase_receipt.js' %}?v=1"></script>
 {% if puede_repartir %}<script src="{% static 'js/purchase_reparto.js' %}?v=unidades-1"></script>{% endif %}
 {% endblock %}

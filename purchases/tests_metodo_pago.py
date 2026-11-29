@@ -105,7 +105,8 @@ class CompraConMetodoDePagoTests(TestCase):
         self.cargar('banco-bancolombia', 100000)
         banco = self.metodo('banco-bancolombia')
         pagina = self.client.get(reverse('purchases:purchase_create'))
-        self.assertContains(pagina, 'name="costos_incluyen_iva" value="1"')
+        self.assertContains(pagina, 'name="costos_incluyen_iva"')
+        self.assertContains(pagina, '<option value="1" selected>Sí</option>', html=True)
         respuesta = self.client.post(reverse('purchases:purchase_create'), {
             'proveedor': self.proveedor.pk, 'forma_pago': 'contado', 'metodo_pago': banco.pk,
             'descuento_porcentaje': '0', 'iva_porcentaje': '19', 'accion': 'confirmar',

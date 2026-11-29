@@ -305,6 +305,9 @@ def purchase_create(request, pk=None):
 
     costos_con_iva = compra_existente is None or compra_existente.costos_incluyen_iva
     if request.method == 'POST':
+        modo_iva = request.POST.get('costos_incluyen_iva')
+        if compra_existente is None:
+            costos_con_iva = modo_iva == '1'
         form = CompraForm(request.POST, request.FILES, instance=compra_existente, empresa=empresa)
         accion = request.POST.get('accion', 'confirmar')  # 'borrador' o 'confirmar'
 
@@ -333,6 +336,8 @@ def purchase_create(request, pk=None):
         if form.is_valid():
             try:
                 with transaction.atomic():
+                    if compra_existente is None and modo_iva not in (None, '0', '1'):
+                        raise ValueError('Selecciona si el precio incluye IVA.')
                     referencia = form.cleaned_data['referencia_compra']
                     if compra_existente is None and referencia:
                         type(empresa).objects.select_for_update().get(pk=empresa.pk)
@@ -352,10 +357,8 @@ def purchase_create(request, pk=None):
                         compra.referencia_operacion = referencia
                     compra.estado = Compra.Estado.BORRADOR
                     compra.descuento_valor = Decimal('0')
-                    compra.costos_incluyen_iva = (
-                        compra.costos_incluyen_iva
-                        or (compra_existente is None and request.POST.get('costos_incluyen_iva') == '1')
-                    )
+                    if compra_existente is None:
+                        compra.costos_incluyen_iva = modo_iva == '1'
                     compra.save()
 
                     # Edición: se reemplazan los ítems por los que llegaron
@@ -387,8 +390,6 @@ def purchase_create(request, pk=None):
                             costo = ProductoEmpresa.objects.filter(
                                 empresa=empresa, producto=producto,
                             ).values_list('precio_compra', flat=True).first() or Decimal('0')
-                            if compra.costos_incluyen_iva:
-                                costo = (costo * compra.factor_iva).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                         desc = _to_decimal(descuentos[idx]) if idx < len(descuentos) else Decimal('0')
                         try:
                             iva = Decimal(tasas_iva[idx]) if idx < len(tasas_iva) and tasas_iva[idx] else None
@@ -398,6 +399,18 @@ def purchase_create(request, pk=None):
                                 raise ValueError
                         except (InvalidOperation, ValueError):
                             raise ValueError(f'Revisa las tasas de impuesto de {producto.nombre}.') from None
+
+                        factor = compra.factor_iva
+                        if compra_existente is None and modo_iva is not None:
+                            if idx >= len(tasas_iva):
+                                iva = (producto.impuesto_compra_porcentaje
+                                       if producto.tipo_iva_compra == TipoIVA.GRAVADO else Decimal('0'))
+                            if idx >= len(tasas_otro) and producto.aplica_impoconsumo_compra:
+                                otro = producto.impoconsumo_compra_porcentaje
+                            tasa = iva if iva is not None else compra.iva_porcentaje
+                            factor = 1 + (tasa + otro) / 100
+                        if idx >= len(costos) and compra.costos_incluyen_iva:
+                            costo = (costo * factor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
                         if (
                             not costo.is_finite() or not desc.is_finite() or costo < 0 or not 0 <= desc <= costo * cantidad
@@ -489,13 +502,19 @@ def purchase_create(request, pk=None):
             if not (pk.isascii() and pk.isdigit() and len(pk) < 19) or int(pk) not in productos:
                 continue
             producto = productos[int(pk)]
+            datos_producto = _producto_resultado(producto, None)
+            usa_tarifas_producto = compra_existente is None and modo_iva is not None
             items_iniciales.append({
-                **_producto_resultado(producto, None),
+                **datos_producto,
                 'cantidad': cantidades[idx] if idx < len(cantidades) else '1',
                 'costo_unitario': costos[idx] if idx < len(costos) else '0',
                 'descuento': descuentos[idx] if idx < len(descuentos) else '0',
-                'iva_compra': tasas_iva[idx] if idx < len(tasas_iva) else '',
-                'otro_impuesto': tasas_otro[idx] if idx < len(tasas_otro) else '0',
+                'iva_compra': tasas_iva[idx] if idx < len(tasas_iva) else (
+                    datos_producto['iva_compra'] if usa_tarifas_producto else ''
+                ),
+                'otro_impuesto': tasas_otro[idx] if idx < len(tasas_otro) else (
+                    datos_producto['otro_impuesto'] if usa_tarifas_producto else '0'
+                ),
                 'es_activo_fijo': idx < len(destinos_activo) and destinos_activo[idx] == '1',
                 'es_gasto': idx < len(destinos_activo) and destinos_activo[idx] == '2',
                 **datos_de_activo(idx),

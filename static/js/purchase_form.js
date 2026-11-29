@@ -12,7 +12,7 @@
     const form = document.getElementById('compraForm');
     if (!form) return;
 
-    const costosIncluyenIva = form.elements.costos_incluyen_iva?.value === '1';
+    const selectorIva = form.elements.costos_incluyen_iva;
     const proveedoresUrl = form.dataset.proveedoresUrl;
     const productosUrl = form.dataset.productosUrl;
     const productoGenericoUrl = form.dataset.imagenGenericaUrl;
@@ -106,68 +106,74 @@
         const costo = parseFloat(fila.querySelector('.costo').value) || 0;
         const descuento = parseFloat(fila.querySelector('.descuento').value) || 0;
         const subtotal = cantidadesInventario.importeLinea(cantidad, costo, descuento);
-        fila.querySelector('.subtotal-celda').textContent = '$ ' + formatearMoneda(subtotal, costosIncluyenIva ? 2 : 0);
+        fila.querySelector('.subtotal-celda').textContent = '$ ' + formatearMoneda(subtotal, 2);
         return subtotal;
     }
 
+    function redondearDivision(numerador, divisor, mitadArriba = true) {
+        const cociente = numerador / divisor;
+        const restoDoble = (numerador % divisor) * 2n;
+        const subir = restoDoble > divisor || (restoDoble === divisor && (mitadArriba || cociente % 2n === 1n));
+        return cociente + BigInt(subir);
+    }
+
+    function puntosPorcentaje(valor) {
+        return BigInt(Math.round(Math.max(0, Math.min(100, Number(valor) || 0)) * 100));
+    }
+
     function recalcularTotales() {
+        const costosIncluyenIva = selectorIva?.value === '1';
         const filas = Array.from(itemsBody.querySelectorAll('.item-fila'));
-        const importes = filas.map(recalcularFila);
-        const subtotal = importes.reduce((suma, importe) => suma + importe, 0);
+        const importes = filas.map(fila => BigInt(Math.round(recalcularFila(fila) * 100)));
+        const bruto = importes.reduce((suma, importe) => suma + importe, 0n);
+        const descuentoPct = puntosPorcentaje(document.getElementById('id_descuento_porcentaje').value);
+        const ivaGeneral = puntosPorcentaje(document.getElementById('id_iva_porcentaje').value);
+        const descuento = redondearDivision(bruto * descuentoPct, 10000n, costosIncluyenIva);
+        const neto = bruto - descuento;
+        let ivaCentavos = 0n;
+        let otrosCentavos = 0n;
 
-        const descuentoPct = parseFloat(document.getElementById('id_descuento_porcentaje').value) || 0;
-        const ivaPct = parseFloat(document.getElementById('id_iva_porcentaje').value) || 0;
-
-        let descuentoValor = subtotal * (descuentoPct / 100);
-        let baseGravable = subtotal - descuentoValor;
-        let ivaValor = baseGravable * (ivaPct / 100);
-        let total = baseGravable + ivaValor;
-        let otros = 0;
-        if (costosIncluyenIva) {
-            const subtotalCentavos = Math.round(subtotal * 100);
-            const descuentoPuntos = Math.round(Math.max(0, Math.min(100, descuentoPct)) * 100);
-            const ivaPuntos = Math.round(Math.max(0, Math.min(100, ivaPct)) * 100);
-            const descuentoCentavos = Math.round(subtotalCentavos * descuentoPuntos / 10000);
-            const totalCentavos = subtotalCentavos - descuentoCentavos;
-            const baseCentavos = Math.round(totalCentavos * 10000 / (10000 + ivaPuntos));
-            descuentoValor = descuentoCentavos / 100;
-            baseGravable = baseCentavos / 100;
-            ivaValor = (totalCentavos - baseCentavos) / 100;
-            total = totalCentavos / 100;
-        }
-
-        if (filas.some(fila => fila.querySelector('.iva-item')?.value || Number(fila.querySelector('.otro-impuesto-item')?.value))) {
-            const bruto = Math.round(subtotal * 100);
-            const descuento = Math.round(bruto * descuentoPct / 100);
-            const neto = bruto - descuento;
-            let acumulado = 0, asignado = 0, ivaCentavos = 0, otrosCentavos = 0;
+        if (filas.some(fila => fila.querySelector('.iva-item').value !== '' ||
+                Number(fila.querySelector('.otro-impuesto-item').value))) {
+            let acumulado = 0n;
+            let asignado = 0n;
             filas.forEach((fila, indice) => {
-                acumulado += Math.round(importes[indice] * 100);
-                const nuevo = bruto ? Math.round(acumulado * neto / bruto) : 0;
+                acumulado += importes[indice];
+                const nuevo = bruto ? redondearDivision(acumulado * neto, bruto) : 0n;
                 const importe = nuevo - asignado;
                 asignado = nuevo;
+
                 const entrada = fila.querySelector('.iva-item').value;
-                const iva = entrada === '' ? ivaPct : Number(entrada);
-                const otro = Number(fila.querySelector('.otro-impuesto-item').value);
-                const base = costosIncluyenIva ? importe / (1 + (iva + otro) / 100) : importe;
-                const otroCalculado = Math.round(base * otro / 100);
+                const iva = entrada === '' ? ivaGeneral : puntosPorcentaje(entrada);
+                const otro = puntosPorcentaje(fila.querySelector('.otro-impuesto-item').value);
+                const divisor = costosIncluyenIva ? 10000n + iva + otro : 10000n;
+                let otroCalculado = redondearDivision(importe * otro, divisor);
                 if (costosIncluyenIva && iva) {
-                    const impuestos = importe - Math.round(base);
-                    const otroIncluido = Math.min(impuestos, otroCalculado);
-                    otrosCentavos += otroIncluido;
-                    ivaCentavos += impuestos - otroIncluido;
+                    const impuestos = importe - redondearDivision(importe * 10000n, divisor);
+                    otroCalculado = otroCalculado > impuestos ? impuestos : otroCalculado;
+                    ivaCentavos += impuestos - otroCalculado;
                 } else {
-                    otrosCentavos += otroCalculado;
-                    ivaCentavos += Math.round(base * iva / 100);
+                    ivaCentavos += redondearDivision(importe * iva, divisor);
                 }
+                otrosCentavos += otroCalculado;
             });
-            descuentoValor = descuento / 100;
-            ivaValor = ivaCentavos / 100;
-            otros = otrosCentavos / 100;
-            total = (costosIncluyenIva ? neto : neto + ivaCentavos + otrosCentavos) / 100;
-            baseGravable = total - ivaValor - otros;
+        } else if (costosIncluyenIva) {
+            ivaCentavos = neto - redondearDivision(neto * 10000n, 10000n + ivaGeneral);
+        } else {
+            ivaCentavos = redondearDivision(neto * ivaGeneral, 10000n, false);
         }
 
+        const totalCentavos = costosIncluyenIva ? neto : neto + ivaCentavos + otrosCentavos;
+        const subtotal = Number(bruto) / 100;
+        const descuentoValor = Number(descuento) / 100;
+        const baseGravable = Number(totalCentavos - ivaCentavos - otrosCentavos) / 100;
+        const ivaValor = Number(ivaCentavos) / 100;
+        const otros = Number(otrosCentavos) / 100;
+        const total = Number(totalCentavos) / 100;
+
+        document.getElementById('encabezadoCosto').textContent = costosIncluyenIva ? 'Costo unit. con IVA' : 'Costo unit. sin IVA';
+        document.getElementById('etiquetaSubtotal').textContent = costosIncluyenIva ? 'Subtotal con IVA' : 'Subtotal';
+        document.getElementById('etiquetaIva').textContent = costosIncluyenIva ? 'IVA incluido' : 'IVA';
         const resumenBase = document.getElementById('resumenBase');
         const fmt = (n) => '$ ' + formatearMoneda(n, resumenBase ? 2 : 0);
         if (resumenBase) resumenBase.textContent = fmt(baseGravable);
@@ -418,6 +424,7 @@
         });
     }
 
+    selectorIva?.addEventListener('change', recalcularTotales);
     document.getElementById('id_descuento_porcentaje').addEventListener('input', recalcularTotales);
     document.getElementById('id_iva_porcentaje').addEventListener('input', recalcularTotales);
 
