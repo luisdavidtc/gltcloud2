@@ -8,6 +8,7 @@
 {% endblock %}
 
 {% block content %}
+{% include 'accounting/_navegacion.html' %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none">
@@ -23,16 +24,81 @@
 </div>
 
 <ul class="nav nav-tabs mb-3" role="tablist">
-    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-param" type="button">Parámetros</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-periodos" type="button">Períodos</button></li>
+    <li class="nav-item"><button class="nav-link {% if tab != 'periodos' and tab != 'numeracion' and tab != 'integraciones' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-param" type="button">Parámetros</button></li>
+    <li class="nav-item"><button class="nav-link {% if tab == 'periodos' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-periodos" type="button">Períodos</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-impuestos" type="button">Impuestos</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cuentas" type="button">Cuentas por defecto</button></li>
+    <li class="nav-item"><button class="nav-link {% if tab == 'numeracion' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-numeracion" type="button">Tipos y numeración</button></li>
+    <li class="nav-item"><button class="nav-link {% if tab == 'integraciones' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-integraciones" type="button">Integraciones</button></li>
 </ul>
 
 <div class="tab-content">
+<div class="tab-pane fade {% if tab == 'integraciones' %}show active{% endif %}" id="tab-integraciones">
+    <form method="post" action="?tab=integraciones" class="erp-card p-3 mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="integraciones">
+        <label for="accInicioIntegraciones" class="form-label">Fecha de inicio de la contabilización automática</label>
+        <input id="accInicioIntegraciones" class="form-control w-auto mb-2" name="inicio_integraciones" type="date" value="{{ cfg.inicio_integraciones|date:'Y-m-d' }}">
+        <p class="small text-muted">Completa las cuentas por defecto y las contrapartidas necesarias. Deja la fecha vacía para suspender la captura de nuevas operaciones. La fecha no importa operaciones anteriores.</p>
+        <div class="row g-2 mb-3">
+            {% for clave, nombre, cuenta_id in cuentas_integraciones %}
+            <div class="col-md-6 col-xl-4">
+                <label for="cc_{{ clave }}" class="form-label small">{{ nombre }}</label>
+                <select id="cc_{{ clave }}" name="cc_{{ clave }}" class="form-select form-select-sm">
+                    <option value="">Sin asignar</option>
+                    {% for cuenta in cuentas_mov %}<option value="{{ cuenta.pk }}" {% if cuenta.pk == cuenta_id %}selected{% endif %}>{{ cuenta }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+        </div>
+        <button class="btn erp-btn-accent">Guardar integraciones</button>
+    </form>
+    <section class="erp-card p-3">
+        <h2 class="h6">Operaciones pendientes</h2>
+        {% if integraciones_pendientes %}
+        <form method="post" action="?tab=integraciones" class="mb-2">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-primary" name="form" value="reintentar_integraciones">Reintentar pendientes</button>
+        </form>
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th>Origen</th><th>Registro</th><th>Resultado</th><th>Conciliación manual</th></tr></thead>
+            <tbody>{% for evento in integraciones_pendientes %}
+            <tr><td>{{ evento.fuente }}{% if evento.reversa %} · Anulación{% endif %}</td><td>{{ evento.origen_id }}</td><td>{{ evento.error|default:'Pendiente de procesamiento' }}</td>
+                <td><form method="post" action="?tab=integraciones" class="d-flex gap-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="evento_id" value="{{ evento.pk }}">
+                    <input type="number" min="1" name="asiento_id" required class="form-control form-control-sm" aria-label="Número de asiento para el registro {{ evento.origen_id }}" placeholder="N.º de asiento">
+                    <button name="form" value="vincular_integracion" class="btn btn-sm btn-outline-primary">Vincular</button>
+                </form></td>
+            </tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="small text-muted mb-0">Sin operaciones pendientes.</p>{% endif %}
+    </section>
+</div>
+
+<div class="tab-pane fade {% if tab == 'numeracion' %}show active{% endif %}" id="tab-numeracion">
+    <form method="post" action="?tab=numeracion" class="erp-card p-3">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="numeracion">
+        <div class="table-responsive"><table class="table align-middle">
+            <thead><tr><th>Tipo de comprobante</th><th>Nombre</th><th>Prefijo</th><th>Siguiente número</th><th>Habilitado</th></tr></thead>
+            <tbody>
+                {% for tipo, etiqueta, numero, prefijo, activo in numeracion %}
+                <tr><th scope="row">{{ tipo|capfirst }}</th>
+                    <td><input class="form-control" name="nombre_{{ tipo }}" aria-label="Nombre del tipo {{ tipo }}" maxlength="80" value="{{ etiqueta }}" required></td>
+                    <td><input class="form-control" name="prefijo_{{ tipo }}" aria-label="Prefijo de {{ etiqueta }}" maxlength="10" value="{{ prefijo }}" required></td>
+                    <td><input class="form-control" name="siguiente_{{ tipo }}" aria-label="Siguiente número de {{ etiqueta }}" type="number" min="{{ numero }}" value="{{ numero }}" required></td>
+                    <td><input class="form-check-input" name="activo_{{ tipo }}" aria-label="Habilitar tipo {{ tipo }}" type="checkbox" value="1" {% if activo %}checked{% endif %}></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table></div>
+        <div><button class="btn erp-btn-accent">Guardar numeración</button></div>
+    </form>
+</div>
 
 {# ---------- Parámetros ---------- #}
-<div class="tab-pane fade show active" id="tab-param">
+<div class="tab-pane fade {% if tab != 'periodos' and tab != 'numeracion' and tab != 'integraciones' %}show active{% endif %}" id="tab-param">
 <form method="post">{% csrf_token %}
 <input type="hidden" name="form" value="parametros">
 <div class="erp-card p-3 p-md-4" style="max-width:720px">
@@ -87,7 +153,7 @@
 </div>
 
 {# ---------- Períodos ---------- #}
-<div class="tab-pane fade" id="tab-periodos">
+<div class="tab-pane fade {% if tab == 'periodos' %}show active{% endif %}" id="tab-periodos">
 <div class="row g-3">
     <div class="col-lg-4">
         <div class="erp-card p-3">

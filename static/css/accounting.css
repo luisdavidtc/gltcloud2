@@ -2,8 +2,7 @@
    Módulo de Contabilidad — estilos exclusivos (Fase 3, rediseño)
 
    IMPORTANTE:
-   - Este archivo SOLO se carga en accounting/dashboard.html
-     (vía {% block extra_css %}). No afecta ningún otro módulo.
+   - Las plantillas de Contabilidad lo cargan mediante su bloque extra_css.
    - No redefine tokens globales: reutiliza las variables ya
      definidas en design-system.css / styles.css
      (--erp-brand-accent, --erp-card-bg, --erp-shadow-*, etc.).
@@ -275,4 +274,52 @@
     .acc-module-arrow {
         transition: none;
     }
+}
+
+.acc-catalogo-header,
+.acc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.acc-catalogo-header {
+    justify-content: space-between;
+}
+
+.acc-catalogo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+}
+
+.acc-catalogo-list {
+    max-height: 33rem;
+    overflow: auto;
+}
+
+.acc-cuenta-row {
+    display: grid;
+    grid-template-columns: auto minmax(3rem, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    padding: .55rem .6rem;
+    padding-inline-start: clamp(.6rem, calc(var(--acc-nivel, 1) * .5rem), 2rem);
+    border-bottom: 1px solid var(--bs-border-color);
+    border-radius: .35rem;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.acc-cuenta-row:hover,
+.acc-cuenta-selected {
+    color: var(--bs-body-color);
+    background: var(--erp-brand-accent-soft, #dff2ef);
+}
+
+@media (max-width: 991.98px) {
+    .acc-catalogo-grid { grid-template-columns: minmax(0, 1fr); }
+    .acc-catalogo-list { max-height: 22rem; }
 }

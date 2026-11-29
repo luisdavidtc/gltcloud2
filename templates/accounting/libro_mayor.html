@@ -1,8 +1,9 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static importes %}
 {% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
 {% block content %}
+{% include 'accounting/_exportacion.html' %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
     <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>
@@ -27,13 +28,17 @@
   </div>
 </form>
 
-<div class="erp-card p-0">
+<div class="erp-card p-0 table-responsive">
   <table class="table table-hover mb-0 align-middle">
     <thead>
       <tr>
         <th>Código</th>
         <th>Cuenta</th>
         <th>Naturaleza</th>
+        <th class="text-end">Saldo inicial</th>
+        <th class="text-end">Débito</th>
+        <th class="text-end">Crédito</th>
+        <th class="text-end">Saldo final</th>
         <th></th>
       </tr>
     </thead>
@@ -42,7 +47,11 @@
       <tr>
         <td><code>{{ c.codigo }}</code></td>
         <td>{{ c.nombre }}</td>
-        <td class="small">{{ c.get_naturaleza_display }}</td>
+        <td class="small">{{ c.naturaleza }}</td>
+        <td class="text-end">{{ c.inicial|importe_cop }}</td>
+        <td class="text-end">{{ c.debito|importe_cop }}</td>
+        <td class="text-end">{{ c.credito|importe_cop }}</td>
+        <td class="text-end">{{ c.final|importe_cop }}</td>
         <td class="text-end">
           <a href="{% url 'accounting:libro_mayor_cuenta' c.pk %}?desde={{ desde }}&hasta={{ hasta }}" class="btn btn-sm btn-outline-secondary">
             Ver mayor
@@ -50,7 +59,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="4" class="text-center text-muted py-4">No hay cuentas con movimientos en el período.</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">No hay cuentas con movimientos en el período.</td></tr>
     {% endfor %}
     </tbody>
   </table>

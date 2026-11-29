@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+case "${VERCEL_ENV:-}" in
+    production)
+        if [ "${DB_ENGINE:-}" != "postgresql" ] || [ -z "${DB_HOST:-}" ]; then
+            echo "Production requires a configured PostgreSQL connection." >&2
+            exit 1
+        fi
+        PGSSLMODE=require python manage.py migrate accounting --noinput
+        ;;
+    preview|development)
+        ;;
+    *)
+        echo "VERCEL_ENV must identify the deployment environment." >&2
+        exit 1
+        ;;
+esac

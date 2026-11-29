@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block extra_css %}<link href="{% static 'css/accounting.css' %}" rel="stylesheet">{% endblock %}
+{% block content %}
+{% include 'accounting/_navegacion.html' %}
+<div class="erp-card p-3 mb-3">
+    <h1 class="h5">Apertura contable</h1>
+    {% if apertura %}
+        <p>Asiento vigente del {{ apertura.fecha|date:'d/m/Y' }}.</p>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:asientos_detail' apertura.pk %}">Consultar {{ apertura.numero_completo }}</a>
+    {% else %}
+        <p>La empresa todavía no tiene un asiento de apertura vigente.</p>
+    {% endif %}
+    {% if request|puede:'configuracion.migraciones' %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'company:migracion_plantilla' 'contabilidad' %}">Descargar plantilla de apertura</a>
+        <a class="btn btn-sm erp-btn-accent" href="{% url 'company:migraciones' %}">Abrir migraciones</a>
+    {% endif %}
+    <p class="small text-muted mt-3 mb-0">Carga los auxiliares operativos en Migraciones y concilia sus saldos con las cuentas de control antes de confirmar el asiento de apertura.</p>
+</div>
+<section class="erp-card p-3 mb-3">
+    <h2 class="h6">Auxiliares operativos actuales</h2>
+    <p class="small text-muted">Estos valores son una referencia de conciliación. La apertura debe usar los saldos a su fecha de corte.</p>
+    <div class="table-responsive"><table class="table align-middle mb-2">
+        <thead><tr><th>Auxiliar</th><th>Registros</th><th>Saldo operativo</th><th>Saldo contable</th><th>Diferencia</th></tr></thead>
+        <tbody>{% for nombre, cantidad, saldo, contable, diferencia in auxiliares %}
+        <tr><td>{{ nombre }}</td><td>{{ cantidad|default_if_none:'—' }}</td><td>{% if saldo is not None %}{{ saldo|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td>{% if contable is not None %}{{ contable|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td>{% if diferencia is not None %}{{ diferencia|floatformat:2 }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if 'inventario' in modulos_activos_codigos and request|puede:'inventario.ver' %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'inventory:product_import' %}">Importar inventario</a>
+        {% endif %}
+        {% if request.rol_en_empresa == 'admin' %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'activos:migracion' %}">Migrar activos fijos</a>
+        {% endif %}
+    </div>
+</section>
+<section class="erp-card p-3">
+    <h2 class="h6">Migraciones recientes de la empresa</h2>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Tipo</th><th>Fecha de corte</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for lote in lotes %}
+        <tr><td>{{ lote.get_tipo_display }}</td><td>{{ lote.fecha_corte|date:'d/m/Y'|default:'—' }}</td><td>{{ lote.get_estado_display }}</td>
+            <td>{% if request|puede:'configuracion.migraciones' %}<a href="{% url 'company:migracion_detalle' lote.pk %}">Consultar lote</a>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Sin migraciones registradas.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endblock %}

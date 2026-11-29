@@ -4,6 +4,7 @@
 {% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
 {% block content %}
+{% include 'accounting/_navegacion.html' %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
     <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Contabilidad</a>

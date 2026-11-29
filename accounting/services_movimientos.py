@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from .models import (
@@ -38,15 +38,19 @@ from .models import (
 from . import services as base
 
 CERO = Decimal('0')
+LIMITE_IMPORTE = Decimal('100000000000000')
 
 
 def _dec(valor, nombre='el valor') -> Decimal:
     if valor is None or valor == '':
         return CERO
     try:
-        return Decimal(str(valor).replace(',', '').strip())
+        importe = Decimal(str(valor).replace(',', '').strip())
+        if not importe.is_finite() or abs(importe) >= LIMITE_IMPORTE or importe != importe.quantize(Decimal('0.01')):
+            raise ValueError('Importe fuera del rango de dos decimales.')
+        return importe
     except (InvalidOperation, ValueError) as e:
-        raise ValueError(f'{nombre.capitalize()} no es un número válido.') from e
+        raise ValueError(f'{nombre.capitalize()} debe ser un importe válido de hasta dos decimales.') from e
 
 
 def _cfg(empresa) -> ConfiguracionContable:
@@ -62,31 +66,30 @@ def _periodo_para_fecha(empresa, fecha: date) -> PeriodoContable | None:
 def _validar_periodo(empresa, fecha: date):
     cfg = _cfg(empresa)
     periodo = _periodo_para_fecha(empresa, fecha)
-    if cfg.exigir_periodo_abierto:
-        if periodo is None:
-            # auto-crear período del mes
-            periodo = base.crear_periodo(empresa, fecha.year, fecha.month)
-        if periodo.estado != EstadoPeriodo.ABIERTO:
-            raise ValueError(
-                f'El período {periodo.etiqueta} está {periodo.get_estado_display().lower()}. '
-                'No se pueden registrar asientos.'
-            )
-    if not cfg.permitir_asientos_futuros and fecha > date.today():
+    if periodo is None and cfg.exigir_periodo_abierto:
+        periodo = base.crear_periodo(empresa, fecha.year, fecha.month)
+    if periodo and periodo.estado != EstadoPeriodo.ABIERTO:
+        raise ValueError(
+            f'El período {periodo.etiqueta} está {periodo.get_estado_display().lower()}. '
+            'No se pueden registrar asientos.'
+        )
+    if not cfg.permitir_asientos_futuros and fecha > timezone.localdate():
         raise ValueError('No se permiten asientos con fecha futura.')
     return periodo
 
 
 def _siguiente_numero_asiento(empresa) -> tuple[int, str]:
     cfg = ConfiguracionContable.objects.select_for_update().get(pk=_cfg(empresa).pk)
-    n = cfg.siguiente_numero_asiento or 1
+    ultimo = AsientoContable.objects.filter(empresa=empresa).aggregate(ultimo=Max('numero'))['ultimo']
+    n = max(cfg.siguiente_numero_asiento or 1, (ultimo or 0) + 1)
     completo = f'{cfg.prefijo_asiento or "AS"}-{n:06d}'
     cfg.siguiente_numero_asiento = n + 1
     cfg.save(update_fields=['siguiente_numero_asiento', 'fecha_actualizacion'])
     return n, completo
 
 
-def _validar_lineas(empresa, lineas_raw: list[dict]) -> list[dict]:
-    if not lineas_raw or len(lineas_raw) < 2:
+def _validar_lineas(empresa, lineas_raw: list[dict], *, reversa=False, exigir_cuadre=True) -> list[dict]:
+    if exigir_cuadre and len(lineas_raw) < 2:
         raise ValueError('Un asiento requiere al menos dos líneas (débito y crédito).')
     normalizadas = []
     total_d = CERO
@@ -95,12 +98,13 @@ def _validar_lineas(empresa, lineas_raw: list[dict]) -> list[dict]:
         cuenta_id = raw.get('cuenta') or raw.get('cuenta_id')
         if not cuenta_id:
             raise ValueError(f'Línea {i + 1}: falta la cuenta contable.')
-        cuenta = CuentaContable.objects.filter(
-            pk=cuenta_id, empresa=empresa, activa=True,
-        ).first()
+        if not str(cuenta_id).isascii() or not str(cuenta_id).isdigit() or len(str(cuenta_id)) > 18:
+            raise ValueError(f'Línea {i + 1}: cuenta contable inválida.')
+        cuentas = CuentaContable.objects.filter(pk=cuenta_id, empresa=empresa)
+        cuenta = (cuentas if reversa else cuentas.filter(activa=True)).first()
         if not cuenta:
             raise ValueError(f'Línea {i + 1}: cuenta no encontrada o inactiva.')
-        if not cuenta.acepta_movimiento:
+        if not reversa and not cuenta.acepta_movimiento:
             raise ValueError(
                 f'Línea {i + 1}: la cuenta {cuenta.codigo} no acepta movimiento '
                 '(use una cuenta auxiliar).'
@@ -122,6 +126,10 @@ def _validar_lineas(empresa, lineas_raw: list[dict]) -> list[dict]:
             'descripcion': (raw.get('descripcion') or '').strip().upper()[:255],
             'orden': i,
         })
+    if max(total_d, total_c) >= LIMITE_IMPORTE:
+        raise ValueError('El total del documento excede el importe permitido.')
+    if not exigir_cuadre:
+        return normalizadas
     if len(normalizadas) < 2:
         raise ValueError('Se requieren al menos dos líneas con importe.')
     if total_d != total_c:
@@ -147,12 +155,15 @@ def crear_asiento(
     origen_id=None,
     referencia='',
     contabilizar=True,
+    reversa=False,
 ) -> AsientoContable:
     if isinstance(fecha, str):
         fecha = date.fromisoformat(fecha[:10])
     concepto = (concepto or '').strip().upper()
     if not concepto:
         raise ValueError('El concepto del asiento es obligatorio.')
+
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
 
     # Idempotencia por origen
     if origen_id is not None and origen_modelo:
@@ -166,7 +177,25 @@ def crear_asiento(
             return existente
 
     periodo = _validar_periodo(empresa, fecha)
-    lineas_ok = _validar_lineas(empresa, lineas)
+    lineas_ok = _validar_lineas(empresa, lineas, reversa=reversa)
+    aperturas = AsientoContable.objects.filter(empresa=empresa, tipo=TipoAsiento.APERTURA).exclude(
+        estado=EstadoAsiento.ANULADO,
+    )
+    if tipo == TipoAsiento.APERTURA:
+        if aperturas.exists():
+            raise ValueError('La empresa ya tiene un asiento de apertura vigente.')
+        cuentas_activo = [l['cuenta'].pk for l in lineas_ok if l['cuenta'].clase == '1']
+        if LineaAsiento.objects.filter(
+            asiento__empresa=empresa, asiento__origen_modelo='activos.apertura', asiento__fecha__lte=fecha,
+            asiento__estado=EstadoAsiento.CONTABILIZADO, cuenta_id__in=cuentas_activo,
+        ).exists():
+            raise ValueError('La apertura incluye cuentas ya registradas por la migración de activos. Separa esos saldos.')
+    elif origen_modelo == 'activos.apertura':
+        cuentas_activo = [l['cuenta'].pk for l in lineas_ok if l['cuenta'].clase == '1' and l['debito']]
+        if LineaAsiento.objects.filter(
+            asiento__in=aperturas.filter(fecha__gte=fecha), cuenta_id__in=cuentas_activo,
+        ).exists():
+            raise ValueError('La cuenta del activo ya figura en la apertura contable para este corte.')
     total = sum((l['debito'] for l in lineas_ok), CERO)
     numero, completo = _siguiente_numero_asiento(empresa)
 
@@ -199,20 +228,26 @@ def crear_asiento(
         for l in lineas_ok
     ])
     if contabilizar:
-        contabilizar_asiento(asiento, usuario)
+        asiento = contabilizar_asiento(asiento, usuario, reversa=reversa)
     return asiento
 
 
-def contabilizar_asiento(asiento: AsientoContable, usuario) -> AsientoContable:
+@transaction.atomic
+def contabilizar_asiento(asiento: AsientoContable, usuario, *, reversa=False) -> AsientoContable:
+    type(asiento.empresa).objects.select_for_update().get(pk=asiento.empresa_id)
+    asiento = AsientoContable.objects.select_for_update().get(pk=asiento.pk)
     if asiento.estado == EstadoAsiento.CONTABILIZADO:
         return asiento
     if asiento.estado == EstadoAsiento.ANULADO:
         raise ValueError('No se puede contabilizar un asiento anulado.')
     if asiento.total_debito != asiento.total_credito or asiento.total_debito <= 0:
         raise ValueError('El asiento no está cuadrado.')
-    if asiento.lineas.count() < 2:
-        raise ValueError('El asiento no tiene líneas suficientes.')
-    _validar_periodo(asiento.empresa, asiento.fecha)
+    lineas = _validar_lineas(asiento.empresa, list(asiento.lineas.values(
+        'cuenta_id', 'debito', 'credito', 'descripcion',
+    )), reversa=reversa)
+    if sum((ln['debito'] for ln in lineas), CERO) != asiento.total_debito:
+        raise ValueError('Los totales del asiento no coinciden con sus líneas.')
+    asiento.periodo = _validar_periodo(asiento.empresa, asiento.fecha)
     asiento.estado = EstadoAsiento.CONTABILIZADO
     asiento.contabilizado_por = usuario
     asiento.fecha_contabilizacion = timezone.now()
@@ -222,6 +257,15 @@ def contabilizar_asiento(asiento: AsientoContable, usuario) -> AsientoContable:
 
 @transaction.atomic
 def anular_asiento(asiento: AsientoContable, usuario, motivo='') -> AsientoContable:
+    type(asiento.empresa).objects.select_for_update().get(pk=asiento.empresa_id)
+    asiento = AsientoContable.objects.select_for_update().get(pk=asiento.pk)
+    from .models import IntegracionContable
+
+    fuente = asiento.origen_modelo.removesuffix('.anulacion')
+    if IntegracionContable.objects.filter(empresa=asiento.empresa).filter(
+        Q(asiento=asiento) | Q(fuente=fuente, origen_id=asiento.origen_id),
+    ).exists():
+        raise ValueError('Anula el documento en su módulo de origen para mantener la conciliación.')
     if asiento.origen_modelo.startswith('activos.'):
         raise ValueError('Los asientos de activos fijos se controlan desde el registro del activo.')
     if asiento.origen_modelo == 'purchases.Compra':
@@ -244,13 +288,14 @@ def anular_asiento(asiento: AsientoContable, usuario, motivo='') -> AsientoConta
         reverso = crear_asiento(
             asiento.empresa,
             usuario,
-            fecha=date.today(),
+            fecha=timezone.localdate(),
             concepto=f'ANULACIÓN {asiento.numero_completo}: {asiento.concepto}'[:255],
             lineas=lineas,
             tipo=TipoAsiento.AJUSTE,
             origen=OrigenAsiento.MANUAL,
             referencia=asiento.numero_completo,
             contabilizar=True,
+            reversa=True,
         )
         asiento.asiento_reverso = reverso
     asiento.estado = EstadoAsiento.ANULADO
@@ -289,7 +334,7 @@ def listar_asientos(empresa, *, q='', estado='', desde=None, hasta=None, origen=
 
 
 def registrar_asiento_desde_origen(
-    empresa, usuario, *, origen, origen_modelo, origen_id, fecha, concepto, lineas, referencia='',
+    empresa, usuario, *, origen, origen_modelo, origen_id, fecha, concepto, lineas, referencia='', reversa=False,
 ) -> AsientoContable:
     """API para otros módulos: no duplica si ya existe asiento activo del mismo origen."""
     return crear_asiento(
@@ -303,6 +348,7 @@ def registrar_asiento_desde_origen(
         origen_id=origen_id,
         referencia=referencia,
         contabilizar=True,
+        reversa=reversa,
     )
 
 
@@ -317,14 +363,55 @@ def _siguiente_numero_comprobante(empresa, tipo: str) -> tuple[int, str]:
         .values_list('numero', flat=True)
         .first()
     )
-    n = (ultimo or 0) + 1
-    prefijos = {
-        TipoComprobante.INGRESO: 'CI',
-        TipoComprobante.EGRESO: 'CE',
-        TipoComprobante.DIARIO: 'CD',
-        TipoComprobante.NOTA: 'NC',
-    }
-    return n, f'{prefijos.get(tipo, "CP")}-{n:06d}'
+    config = _cfg(empresa).numeracion_comprobantes.get(tipo, {})
+    numero = max((ultimo or 0) + 1, config.get('siguiente', 1))
+    prefijo = config.get('prefijo') or PREFIJOS_COMPROBANTE[tipo]
+    return numero, f'{prefijo}-{numero:06d}'
+
+
+PREFIJOS_COMPROBANTE = {
+    TipoComprobante.INGRESO: 'CI',
+    TipoComprobante.EGRESO: 'CE',
+    TipoComprobante.DIARIO: 'CD',
+    TipoComprobante.NOTA: 'NC',
+}
+
+
+@transaction.atomic
+def configurar_numeracion_comprobantes(empresa, datos):
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
+    cfg = ConfiguracionContable.objects.select_for_update().get(pk=_cfg(empresa).pk)
+    numeracion = {}
+    mayor_por_tipo = dict(
+        ComprobanteContable.objects.filter(empresa=empresa).values('tipo')
+        .annotate(ultimo=Max('numero')).values_list('tipo', 'ultimo')
+    )
+    for tipo in PREFIJOS_COMPROBANTE:
+        prefijo = (datos.get(f'prefijo_{tipo}') or '').strip().upper()
+        numero = datos.get(f'siguiente_{tipo}', '')
+        minimo = mayor_por_tipo.get(tipo, 0) + 1
+        if not prefijo.isascii() or not prefijo.isalnum() or len(prefijo) > 10:
+            raise ValueError('Cada prefijo debe tener entre 1 y 10 letras o números.')
+        if not numero.isascii() or not numero.isdigit() or len(numero) > 9 or int(numero) < minimo:
+            raise ValueError(f'El siguiente número de {tipo} debe ser al menos {minimo}.')
+        nombre = (datos.get(f'nombre_{tipo}') or TipoComprobante(tipo).label).strip()
+        if not nombre or len(nombre) > 80:
+            raise ValueError('El nombre de cada tipo debe tener entre 1 y 80 caracteres.')
+        numeracion[tipo] = {'prefijo': prefijo, 'siguiente': int(numero), 'nombre': nombre,
+                            'activo': datos.get(f'activo_{tipo}') == '1'}
+    if len({fila['prefijo'] for fila in numeracion.values()}) != len(numeracion):
+        raise ValueError('Cada tipo de comprobante debe usar un prefijo distinto.')
+    cfg.numeracion_comprobantes = numeracion
+    cfg.save(update_fields=['numeracion_comprobantes', 'fecha_actualizacion'])
+
+
+def numeracion_comprobantes(empresa):
+    cfg = _cfg(empresa).numeracion_comprobantes
+    for tipo, etiqueta in TipoComprobante.choices:
+        datos = cfg.get(tipo, {})
+        siguiente, completo = _siguiente_numero_comprobante(empresa, tipo)
+        yield tipo, datos.get('nombre', etiqueta), siguiente, completo.rsplit('-', 1)[0], datos.get('activo', True)
+
 
 
 @transaction.atomic
@@ -339,8 +426,11 @@ def crear_comprobante(
     concepto = (concepto or '').strip().upper()
     if not concepto:
         raise ValueError('El concepto es obligatorio.')
-    lineas_ok = _validar_lineas(empresa, lineas)
+    lineas_ok = _validar_lineas(empresa, lineas, exigir_cuadre=contabilizar)
     total = sum((l['debito'] for l in lineas_ok), CERO)
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
+    if not _cfg(empresa).numeracion_comprobantes.get(tipo, {}).get('activo', True):
+        raise ValueError('Este tipo de comprobante está deshabilitado para nuevos documentos.')
     numero, completo = _siguiente_numero_comprobante(empresa, tipo)
 
     comp = ComprobanteContable.objects.create(
@@ -369,29 +459,56 @@ def crear_comprobante(
         for l in lineas_ok
     ])
     if contabilizar:
-        asiento = crear_asiento(
-            empresa, usuario,
-            fecha=fecha,
-            concepto=f'{completo}: {concepto}'[:255],
-            lineas=[
-                {
-                    'cuenta': l['cuenta'].pk,
-                    'debito': l['debito'],
-                    'credito': l['credito'],
-                    'descripcion': l['descripcion'],
-                }
-                for l in lineas_ok
-            ],
-            tipo=TipoAsiento.COMPROBANTE,
-            origen=OrigenAsiento.COMPROBANTE,
-            origen_modelo='accounting.ComprobanteContable',
-            origen_id=comp.pk,
-            referencia=completo,
-            contabilizar=True,
-        )
-        comp.asiento = asiento
-        comp.estado = EstadoComprobante.CONTABILIZADO
-        comp.save(update_fields=['asiento', 'estado'])
+        return contabilizar_comprobante(comp, usuario)
+    return comp
+
+
+@transaction.atomic
+def editar_comprobante(comp, usuario, *, fecha, concepto, lineas, tercero_nombre='', tercero_documento='',
+                       observaciones='', contabilizar=False):
+    empresa = comp.empresa
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
+    comp = ComprobanteContable.objects.select_for_update().get(pk=comp.pk, empresa=empresa)
+    if comp.estado != EstadoComprobante.BORRADOR or comp.asiento_id:
+        raise ValueError('Solo se pueden editar comprobantes en borrador.')
+    fecha = date.fromisoformat(fecha) if isinstance(fecha, str) else fecha
+    concepto = (concepto or '').strip().upper()
+    if not concepto:
+        raise ValueError('El concepto es obligatorio.')
+    lineas_ok = _validar_lineas(empresa, lineas, exigir_cuadre=contabilizar)
+    comp.fecha, comp.concepto = fecha, concepto[:255]
+    comp.tercero_nombre = tercero_nombre[:200]
+    comp.tercero_documento = tercero_documento[:40]
+    comp.observaciones = observaciones[:2000]
+    comp.valor = sum((ln['debito'] for ln in lineas_ok), CERO)
+    comp.save(update_fields=['fecha', 'concepto', 'tercero_nombre', 'tercero_documento', 'observaciones', 'valor'])
+    comp.lineas.all().delete()
+    LineaComprobante.objects.bulk_create([LineaComprobante(comprobante=comp, **ln) for ln in lineas_ok])
+    if contabilizar:
+        return contabilizar_comprobante(comp, usuario)
+    return comp
+
+
+@transaction.atomic
+def contabilizar_comprobante(comp, usuario):
+    empresa = comp.empresa
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
+    comp = ComprobanteContable.objects.select_for_update().get(pk=comp.pk, empresa=empresa)
+    if comp.estado == EstadoComprobante.CONTABILIZADO:
+        return comp
+    if comp.estado != EstadoComprobante.BORRADOR or comp.asiento_id:
+        raise ValueError('El comprobante no está disponible para contabilizar.')
+    lineas = [
+        {'cuenta': ln.cuenta_id, 'debito': ln.debito, 'credito': ln.credito, 'descripcion': ln.descripcion}
+        for ln in comp.lineas.all()
+    ]
+    comp.asiento = crear_asiento(
+        empresa, usuario, fecha=comp.fecha, concepto=f'{comp.numero_completo}: {comp.concepto}',
+        lineas=lineas, tipo=TipoAsiento.COMPROBANTE, origen=OrigenAsiento.COMPROBANTE,
+        origen_modelo='accounting.ComprobanteContable', origen_id=comp.pk, referencia=comp.numero_completo,
+    )
+    comp.estado = EstadoComprobante.CONTABILIZADO
+    comp.save(update_fields=['asiento', 'estado'])
     return comp
 
 
@@ -409,7 +526,10 @@ def listar_comprobantes(empresa, *, q='', tipo='', estado=''):
     return qs.order_by('-fecha', '-numero')
 
 
+@transaction.atomic
 def anular_comprobante(comprobante: ComprobanteContable, usuario, motivo='') -> ComprobanteContable:
+    type(comprobante.empresa).objects.select_for_update().get(pk=comprobante.empresa_id)
+    comprobante = ComprobanteContable.objects.select_for_update().get(pk=comprobante.pk)
     if comprobante.estado == EstadoComprobante.ANULADO:
         raise ValueError('El comprobante ya está anulado.')
     if comprobante.asiento_id and comprobante.asiento.estado != EstadoAsiento.ANULADO:

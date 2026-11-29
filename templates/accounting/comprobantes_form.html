@@ -4,14 +4,14 @@
 {% block content %}
 <div class="mb-3">
   <a href="{% url 'accounting:comprobantes_list' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Comprobantes</a>
-  <h5 class="mb-0 mt-1">Nuevo comprobante</h5>
+  <h5 class="mb-0 mt-1">{{ titulo }}</h5>
 </div>
 <form method="post">{% csrf_token %}
 <div class="erp-card p-3 mb-3">
   <div class="row g-3">
     <div class="col-md-3">
       <label class="form-label small fw-semibold">Tipo *</label>
-      <select name="tipo" class="form-select" required>
+      <select name="tipo" class="form-select" {% if comprobante %}disabled{% endif %} required>
         {% for val,label in tipos %}<option value="{{ val }}" {% if datos.tipo == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
@@ -34,24 +34,27 @@
   </div>
 </div>
 <div class="erp-card p-0 mb-3">
-  <div class="px-3 py-2 border-bottom small fw-semibold">Movimiento contable (debe cuadrar)</div>
-  <table class="table mb-0">
+  <div class="px-3 py-2 border-bottom small fw-semibold">Movimiento contable · los débitos y créditos deben cuadrar para contabilizar</div>
+  <div class="table-responsive"><table class="table mb-0">
     <thead><tr><th>Cuenta</th><th class="text-end">Débito</th><th class="text-end">Crédito</th><th>Desc.</th></tr></thead>
     <tbody>
-    {% for i in rango_lineas %}
+    {% for fila in filas %}
       <tr>
-        <td><select name="cuenta_{{ i }}" class="form-select form-select-sm"><option value="">—</option>{% for c in cuentas %}<option value="{{ c.pk }}">{{ c.codigo }} · {{ c.nombre }}</option>{% endfor %}</select></td>
-        <td><div class="input-group input-group-sm"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" step="0.01" min="0" name="debito_{{ i }}" class="form-control form-control-sm text-end"><span class="input-group-text">COP</span></div></td>
-        <td><div class="input-group input-group-sm"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" step="0.01" min="0" name="credito_{{ i }}" class="form-control form-control-sm text-end"><span class="input-group-text">COP</span></div></td>
-        <td><input type="text" name="desc_{{ i }}" class="form-control form-control-sm text-uppercase"></td>
+        <td><select name="cuenta_{{ forloop.counter0 }}" class="form-select form-select-sm"><option value="">—</option>{% for c in cuentas %}<option value="{{ c.pk }}" {% if fila.cuenta == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.codigo }} · {{ c.nombre }}</option>{% endfor %}</select></td>
+        <td><div class="input-group input-group-sm"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" step="0.01" min="0" name="debito_{{ forloop.counter0 }}" value="{{ fila.debito }}" class="form-control form-control-sm text-end"><span class="input-group-text">COP</span></div></td>
+        <td><div class="input-group input-group-sm"><span class="input-group-text" aria-hidden="true">$</span><input data-importe-cop type="number" step="0.01" min="0" name="credito_{{ forloop.counter0 }}" value="{{ fila.credito }}" class="form-control form-control-sm text-end"><span class="input-group-text">COP</span></div></td>
+        <td><input type="text" name="desc_{{ forloop.counter0 }}" value="{{ fila.descripcion }}" class="form-control form-control-sm text-uppercase"></td>
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </div>
-<div class="text-end">
+<label class="form-label" for="observaciones">Observaciones</label>
+<textarea class="form-control mb-3" name="observaciones" id="observaciones" maxlength="2000">{{ datos.observaciones }}</textarea>
+<div class="d-flex gap-2 justify-content-end flex-wrap">
   <a href="{% url 'accounting:comprobantes_list' %}" class="btn btn-outline-secondary">Cancelar</a>
-  <button type="submit" class="btn erp-btn-accent">Guardar y contabilizar</button>
+  <button type="submit" name="accion" value="borrador" class="btn btn-outline-primary">Guardar borrador</button>
+  <button type="submit" name="accion" value="contabilizar" class="btn erp-btn-accent">Guardar y contabilizar</button>
 </div>
 </form>
 {% endblock %}

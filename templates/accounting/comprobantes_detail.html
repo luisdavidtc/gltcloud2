@@ -8,6 +8,9 @@
     <a href="{% url 'accounting:comprobantes_list' %}" class="text-muted small text-decoration-none"><i class="bi bi-arrow-left"></i> Comprobantes</a>
     <h5 class="mb-0 mt-1">{{ comprobante.numero_completo }}</h5>
   </div>
+  {% if comprobante.estado == 'borrador' %}
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:comprobantes_editar' comprobante.pk %}">Editar / contabilizar</a>
+  {% endif %}
   {% if comprobante.estado != 'anulado' %}
   <form method="post" action="{% url 'accounting:comprobantes_anular' comprobante.pk %}" onsubmit="return confirm('¿Anular comprobante y su asiento?')">{% csrf_token %}
     <button class="btn btn-sm btn-outline-danger">Anular</button>

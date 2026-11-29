@@ -1,0 +1,9 @@
+<nav class="d-flex flex-wrap gap-2 acc-tabs mb-3" aria-label="Secciones contables">
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:dashboard' %}">Contabilidad</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:plan_cuentas' %}">Plan de cuentas</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:configuracion' %}">Parametrización</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:configuracion' %}?tab=periodos">Períodos</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:comprobantes_list' %}">Comprobantes</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:configuracion' %}?tab=numeracion">Tipos y numeración</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:saldos_iniciales' %}">Saldos iniciales</a>
+</nav>

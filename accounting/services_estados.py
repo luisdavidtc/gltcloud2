@@ -16,9 +16,8 @@ from django.db.models import Sum, Q, F, Count
 from .models import (
     EstadoAsiento,
     LineaAsiento,
-    NaturalezaCuenta,
 )
-from .services_libros import _parse_fecha, balance_prueba
+from .services_libros import _parse_fecha, balance_prueba, filtro_asientos_publicados
 
 CERO = Decimal('0')
 
@@ -26,11 +25,10 @@ CERO = Decimal('0')
 def _saldos_por_clase(empresa, *, hasta: date, clases: tuple[str, ...]):
     """Agrega movimientos hasta `hasta` y calcula saldo por cuenta en esas clases."""
     qs = LineaAsiento.objects.filter(
+        filtro_asientos_publicados(),
         asiento__empresa=empresa,
-        asiento__estado=EstadoAsiento.CONTABILIZADO,
         asiento__fecha__lte=hasta,
         cuenta__clase__in=clases,
-        cuenta__activa=True,
     )
     rows = (
         qs.values(
@@ -44,7 +42,7 @@ def _saldos_por_clase(empresa, *, hasta: date, clases: tuple[str, ...]):
     for r in rows:
         d = r['total_debito'] or CERO
         c = r['total_credito'] or CERO
-        if r['cuenta__naturaleza'] == NaturalezaCuenta.DEBITO:
+        if r['cuenta__clase'] in ('1', '5', '6', '7'):
             saldo = d - c
         else:
             saldo = c - d
@@ -112,12 +110,11 @@ def estado_resultados(empresa, *, desde=None, hasta=None):
 
     def _periodo(clases):
         qs = LineaAsiento.objects.filter(
+            filtro_asientos_publicados(),
             asiento__empresa=empresa,
-            asiento__estado=EstadoAsiento.CONTABILIZADO,
             asiento__fecha__gte=desde,
             asiento__fecha__lte=hasta,
             cuenta__clase__in=clases,
-            cuenta__activa=True,
         )
         rows = (
             qs.values('cuenta_id', 'cuenta__codigo', 'cuenta__nombre', 'cuenta__naturaleza', 'cuenta__clase')
@@ -129,7 +126,7 @@ def estado_resultados(empresa, *, desde=None, hasta=None):
         for r in rows:
             d = r['total_debito'] or CERO
             c = r['total_credito'] or CERO
-            if r['cuenta__naturaleza'] == NaturalezaCuenta.DEBITO:
+            if r['cuenta__clase'] in ('1', '5', '6', '7'):
                 saldo = d - c
             else:
                 saldo = c - d

@@ -11,7 +11,6 @@ app_name = 'accounting'
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('capturar-documentos/', captura.capturar_documentos, name='capturar_documentos'),
-    path('capturar-documentos/', captura.capturar_documentos, name='capturar_documentos'),
     # Plan de cuentas
     path('plan-cuentas/', views.plan_cuentas, name='plan_cuentas'),
     path('plan-cuentas/nueva/', views.plan_cuentas_crear, name='plan_cuentas_crear'),
@@ -19,6 +18,7 @@ urlpatterns = [
     path('plan-cuentas/<int:pk>/editar/', views.plan_cuentas_editar, name='plan_cuentas_editar'),
     path('plan-cuentas/<int:pk>/desactivar/', views.plan_cuentas_desactivar, name='plan_cuentas_desactivar'),
     path('plan-cuentas/<int:pk>/eliminar/', views.plan_cuentas_eliminar, name='plan_cuentas_eliminar'),
+    path('saldos-iniciales/', views.saldos_iniciales, name='saldos_iniciales'),
     # Configuración contable
     path('configuracion/', views.configuracion, name='configuracion'),
     path('configuracion/periodo/crear/', views.periodo_crear, name='periodo_crear'),
@@ -36,6 +36,7 @@ urlpatterns = [
     path('comprobantes/', views.comprobantes_list, name='comprobantes_list'),
     path('comprobantes/nuevo/', views.comprobantes_crear, name='comprobantes_crear'),
     path('comprobantes/<int:pk>/', views.comprobantes_detail, name='comprobantes_detail'),
+    path('comprobantes/<int:pk>/editar/', views.comprobantes_editar, name='comprobantes_editar'),
     path('comprobantes/<int:pk>/anular/', views.comprobantes_anular, name='comprobantes_anular'),
     # Conciliación bancaria
     path('conciliacion/', views.conciliacion_list, name='conciliacion_list'),

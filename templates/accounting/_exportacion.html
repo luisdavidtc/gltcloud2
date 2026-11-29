@@ -1,0 +1,4 @@
+<div class="d-flex justify-content-end flex-wrap gap-2 mb-3">
+    <a class="btn btn-sm btn-outline-primary" href="?{% if desde %}desde={{ desde|date:'Y-m-d'|default:desde|urlencode }}&amp;{% endif %}{% if hasta_str or hasta %}hasta={% firstof hasta_str hasta|date:'Y-m-d' hasta %}&amp;{% endif %}{% if q %}q={{ q|urlencode }}&amp;{% endif %}exportar=pdf"><i class="bi bi-file-earmark-pdf"></i> Exportar PDF</a>
+    <a class="btn btn-sm btn-outline-primary" href="?{% if desde %}desde={{ desde|date:'Y-m-d'|default:desde|urlencode }}&amp;{% endif %}{% if hasta_str or hasta %}hasta={% firstof hasta_str hasta|date:'Y-m-d' hasta %}&amp;{% endif %}{% if q %}q={{ q|urlencode }}&amp;{% endif %}exportar=xlsx"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+</div>

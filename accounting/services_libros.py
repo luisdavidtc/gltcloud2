@@ -34,10 +34,20 @@ def _parse_fecha(texto, default=None):
         return default
 
 
+def filtro_asientos_publicados(prefijo='asiento__'):
+    # Una anulación contabilizada conserva el original y registra su reverso
+    # en la fecha de anulación. Los borradores anulados nunca afectan libros.
+    return (
+        Q(**{prefijo + 'estado': EstadoAsiento.CONTABILIZADO})
+        | Q(**{prefijo + 'estado': EstadoAsiento.ANULADO,
+               prefijo + 'asiento_reverso__isnull': False})
+    )
+
+
 def _base_lineas(empresa, *, desde=None, hasta=None, cuenta_id=None):
     qs = LineaAsiento.objects.filter(
+        filtro_asientos_publicados(),
         asiento__empresa=empresa,
-        asiento__estado=EstadoAsiento.CONTABILIZADO,
     ).select_related('cuenta', 'asiento')
     if desde:
         qs = qs.filter(asiento__fecha__gte=desde)
@@ -86,8 +96,8 @@ def diario_general(empresa, *, desde=None, hasta=None, q='', limit=500):
 def saldo_anterior_cuenta(empresa, cuenta, hasta_exclusive: date) -> tuple[Decimal, Decimal, Decimal]:
     """Suma débitos/créditos antes de `hasta_exclusive`. Devuelve (deb, cred, saldo)."""
     agg = LineaAsiento.objects.filter(
+        filtro_asientos_publicados(),
         asiento__empresa=empresa,
-        asiento__estado=EstadoAsiento.CONTABILIZADO,
         cuenta=cuenta,
         asiento__fecha__lt=hasta_exclusive,
     ).aggregate(d=Sum('debito'), c=Sum('credito'))
@@ -143,15 +153,15 @@ def libro_mayor_cuenta(empresa, cuenta, *, desde=None, hasta=None):
 def cuentas_con_movimiento(empresa, *, desde=None, hasta=None):
     """Cuentas que tienen al menos una línea contabilizada en el rango (o historial)."""
     filt = Q(
+        filtro_asientos_publicados('lineas_asiento__asiento__'),
         lineas_asiento__asiento__empresa=empresa,
-        lineas_asiento__asiento__estado=EstadoAsiento.CONTABILIZADO,
     )
     if desde:
         filt &= Q(lineas_asiento__asiento__fecha__gte=desde)
     if hasta:
         filt &= Q(lineas_asiento__asiento__fecha__lte=hasta)
     return (
-        CuentaContable.objects.filter(empresa=empresa, activa=True)
+        CuentaContable.objects.filter(empresa=empresa)
         .filter(filt)
         .distinct()
         .order_by('codigo')
@@ -159,11 +169,32 @@ def cuentas_con_movimiento(empresa, *, desde=None, hasta=None):
 
 
 def resumen_mayor(empresa, *, desde=None, hasta=None):
-    cuentas = list(cuentas_con_movimiento(empresa, desde=desde, hasta=hasta))
-    return {
-        'cuentas': cuentas,
-        'cantidad': len(cuentas),
-    }
+    desde = desde or date(date.today().year, 1, 1)
+    hasta = hasta or date.today()
+    anterior = Q(asiento__fecha__lt=desde)
+    periodo = Q(asiento__fecha__gte=desde)
+    agrupado = _base_lineas(empresa, hasta=hasta).order_by('cuenta__codigo').values(
+        'cuenta_id', 'cuenta__codigo', 'cuenta__nombre', 'cuenta__naturaleza',
+    ).annotate(
+        debe_anterior=Sum('debito', filter=anterior),
+        haber_anterior=Sum('credito', filter=anterior),
+        debito=Sum('debito', filter=periodo),
+        credito=Sum('credito', filter=periodo),
+    )
+    cuentas = []
+    for fila in agrupado:
+        signo = 1 if fila['cuenta__naturaleza'] == NaturalezaCuenta.DEBITO else -1
+        inicial = signo * ((fila['debe_anterior'] or CERO) - (fila['haber_anterior'] or CERO))
+        debito, credito = fila['debito'] or CERO, fila['credito'] or CERO
+        if inicial or debito or credito:
+            cuentas.append({
+                'pk': fila['cuenta_id'], 'codigo': fila['cuenta__codigo'], 'nombre': fila['cuenta__nombre'],
+                'naturaleza': NaturalezaCuenta(fila['cuenta__naturaleza']).label,
+                'inicial': inicial, 'debito': debito, 'credito': credito,
+                'final': inicial + signo * (debito - credito),
+            })
+    return {'cuentas': cuentas, 'cantidad': len(cuentas)}
+
 
 
 # ---------------------------------------------------------------------------
@@ -177,8 +208,8 @@ def balance_prueba(empresa, *, desde=None, hasta=None, incluir_sin_movimiento=Fa
     """
     hasta = hasta or date.today()
     qs = LineaAsiento.objects.filter(
+        filtro_asientos_publicados(),
         asiento__empresa=empresa,
-        asiento__estado=EstadoAsiento.CONTABILIZADO,
         asiento__fecha__lte=hasta,
     )
     if desde:
@@ -241,13 +272,13 @@ def balance_prueba(empresa, *, desde=None, hasta=None, incluir_sin_movimiento=Fa
 def resumen_libros(empresa) -> dict:
     hoy = date.today()
     movimientos = LineaAsiento.objects.filter(
+        filtro_asientos_publicados(),
         asiento__empresa=empresa,
-        asiento__estado=EstadoAsiento.CONTABILIZADO,
     ).count()
     cuentas = (
         LineaAsiento.objects.filter(
+            filtro_asientos_publicados(),
             asiento__empresa=empresa,
-            asiento__estado=EstadoAsiento.CONTABILIZADO,
         )
         .values('cuenta_id')
         .distinct()

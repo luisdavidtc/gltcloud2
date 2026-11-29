@@ -222,6 +222,10 @@ def crear_cuenta(empresa, usuario, datos) -> CuentaContable:
         padre = CuentaContable.objects.filter(pk=padre_id, empresa=empresa).first()
         if not padre:
             raise ValueError('Cuenta padre no encontrada.')
+        if not padre.activa:
+            raise ValueError('Activa la cuenta padre antes de crear una subcuenta.')
+        if padre.acepta_movimiento:
+            raise ValueError('La cuenta padre debe ser una cuenta de agrupación.')
         if not codigo.startswith(padre.codigo):
             raise ValueError(
                 f'El código debe comenzar con el de la cuenta padre ({padre.codigo}).'
@@ -267,7 +271,10 @@ def actualizar_cuenta(cuenta, datos) -> CuentaContable:
         cuenta.nombre = nombre
     if 'descripcion' in datos:
         cuenta.descripcion = (datos.get('descripcion') or '').strip()
+    con_movimientos = cuenta.lineas_asiento.exists()
     if 'naturaleza' in datos and datos['naturaleza'] in dict(NaturalezaCuenta.choices):
+        if con_movimientos and datos['naturaleza'] != cuenta.naturaleza:
+            raise ValueError('Una cuenta con movimientos conserva su naturaleza histórica.')
         cuenta.naturaleza = datos['naturaleza']
     if 'tipo' in datos and datos['tipo'] in dict(TipoCuenta.choices):
         cuenta.tipo = datos['tipo']
@@ -275,15 +282,23 @@ def actualizar_cuenta(cuenta, datos) -> CuentaContable:
         v = datos['acepta_movimiento']
         if isinstance(v, str):
             v = v.lower() in ('1', 'true', 'on', 'si', 'sí')
+        if v and cuenta.hijos.exists():
+            raise ValueError('Una cuenta con subcuentas no puede aceptar movimientos.')
         cuenta.acepta_movimiento = bool(v)
     if 'activa' in datos:
         v = datos['activa']
         if isinstance(v, str):
             v = v.lower() in ('1', 'true', 'on', 'si', 'sí')
+        if not v and cuenta.activa:
+            _validar_desactivacion(cuenta)
+        if v and cuenta.padre_id and not cuenta.padre.activa:
+            raise ValueError('Activa primero la cuenta padre.')
         cuenta.activa = bool(v)
     # Código solo editable si no es de sistema y no tiene hijos
     nuevo_codigo = (datos.get('codigo') or '').strip()
     if nuevo_codigo and nuevo_codigo != cuenta.codigo:
+        if con_movimientos and nuevo_codigo[0] != cuenta.clase:
+            raise ValueError('Una cuenta con movimientos no puede cambiar de clase.')
         if cuenta.es_sistema:
             raise ValueError('No se puede cambiar el código de una cuenta de sistema.')
         if cuenta.hijos.exists():
@@ -299,11 +314,13 @@ def actualizar_cuenta(cuenta, datos) -> CuentaContable:
     return cuenta
 
 
-def desactivar_cuenta(cuenta) -> CuentaContable:
+def _validar_desactivacion(cuenta):
     if cuenta.hijos.filter(activa=True).exists():
         raise ValueError('Desactiva primero las subcuentas activas.')
     if cuenta.es_sistema and cuenta.nivel <= 2:
         raise ValueError('No se pueden desactivar las clases o grupos del PUC base.')
+def desactivar_cuenta(cuenta) -> CuentaContable:
+    _validar_desactivacion(cuenta)
     cuenta.activa = False
     cuenta.save(update_fields=['activa', 'fecha_actualizacion'])
     return cuenta
@@ -314,8 +331,12 @@ def eliminar_cuenta(cuenta):
         raise ValueError('Las cuentas de sistema no se eliminan; desactívalas si no las usas.')
     if cuenta.hijos.exists():
         raise ValueError('La cuenta tiene subcuentas; elimínalas o reasígnalas antes.')
-    # No hay asientos aún en esta fase; cuando existan se validará aquí.
-    cuenta.delete()
+    from django.db.models.deletion import ProtectedError
+
+    try:
+        cuenta.delete()
+    except ProtectedError as exc:
+        raise ValueError('La cuenta tiene referencias contables. Puedes desactivarla para conservar su historial.') from exc
 
 
 # ---------------------------------------------------------------------------
@@ -330,8 +351,12 @@ def obtener_o_crear_config(empresa, usuario=None) -> ConfiguracionContable:
     return cfg
 
 
+@transaction.atomic
 def actualizar_config(empresa, usuario, datos) -> ConfiguracionContable:
-    cfg = obtener_o_crear_config(empresa, usuario)
+    from .models import AsientoContable
+
+    type(empresa).objects.select_for_update().get(pk=empresa.pk)
+    cfg = ConfiguracionContable.objects.select_for_update().get(pk=obtener_o_crear_config(empresa, usuario).pk)
     for campo in (
         'moneda', 'decimales', 'anio_fiscal_inicio', 'prefijo_asiento',
         'siguiente_numero_asiento', 'notas',
@@ -341,9 +366,13 @@ def actualizar_config(empresa, usuario, datos) -> ConfiguracionContable:
             if campo in ('decimales', 'anio_fiscal_inicio', 'siguiente_numero_asiento'):
                 try:
                     val = int(val)
-                except (TypeError, ValueError):
-                    continue
-            cfg.__setattr__(campo, val)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError('Revisa los valores numéricos de la configuración.') from exc
+            if campo == 'siguiente_numero_asiento':
+                anterior = AsientoContable.objects.filter(empresa=empresa).order_by('-numero').values_list('numero', flat=True).first()
+                if val <= (anterior or 0):
+                    raise ValueError('El siguiente número de asiento debe ser mayor que el último utilizado.')
+            setattr(cfg, campo, val)
     for flag in (
         'exigir_periodo_abierto', 'permitir_asientos_futuros',
         'numeracion_asientos_automatica',
@@ -369,8 +398,10 @@ def actualizar_config(empresa, usuario, datos) -> ConfiguracionContable:
                 setattr(cfg, f'{campo}_id', None)
             else:
                 c = CuentaContable.objects.filter(
-                    pk=raw, empresa=empresa, activa=True,
+                    pk=raw, empresa=empresa, activa=True, acepta_movimiento=True,
                 ).first()
+                if not c:
+                    raise ValueError('Selecciona una cuenta auxiliar activa perteneciente a esta empresa.')
                 setattr(cfg, campo, c)
     cfg.actualizado_por = usuario
     cfg.save()
@@ -418,7 +449,10 @@ def asegurar_periodo_actual(empresa) -> PeriodoContable:
     return crear_periodo(empresa, hoy.year, hoy.month)
 
 
+@transaction.atomic
 def cerrar_periodo(periodo, usuario) -> PeriodoContable:
+    type(periodo.empresa).objects.select_for_update().get(pk=periodo.empresa_id)
+    periodo = PeriodoContable.objects.select_for_update().get(pk=periodo.pk)
     if periodo.estado != EstadoPeriodo.ABIERTO:
         raise ValueError('Solo se pueden cerrar períodos abiertos.')
     periodo.estado = EstadoPeriodo.CERRADO
@@ -428,7 +462,10 @@ def cerrar_periodo(periodo, usuario) -> PeriodoContable:
     return periodo
 
 
+@transaction.atomic
 def reabrir_periodo(periodo, usuario) -> PeriodoContable:
+    type(periodo.empresa).objects.select_for_update().get(pk=periodo.empresa_id)
+    periodo = PeriodoContable.objects.select_for_update().get(pk=periodo.pk)
     if periodo.estado != EstadoPeriodo.CERRADO:
         raise ValueError('Solo se pueden reabrir períodos cerrados.')
     # No reabrir si hay un período posterior abierto? Permitimos con advertencia en UI.

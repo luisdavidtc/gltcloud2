@@ -2,142 +2,96 @@
 {% load static %}
 {% block title %}{{ titulo }} - {{ erp_nombre }}{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
-
-{% block extra_css %}
-<link href="{% static 'css/accounting.css' %}" rel="stylesheet">
-{% endblock %}
-
+{% block extra_css %}<link href="{% static 'css/accounting.css' %}?v=catalogo-1" rel="stylesheet">{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<header class="acc-catalogo-header mb-3">
     <div>
-        <a href="{% url 'accounting:dashboard' %}" class="text-muted small text-decoration-none">
-            <i class="bi bi-arrow-left"></i> Contabilidad
-        </a>
-        <h5 class="mb-0 mt-1"><i class="bi bi-list-columns-reverse me-1"></i> Plan de cuentas</h5>
+        <h1 class="h4 mb-1"><i class="bi bi-diagram-3 me-2 text-primary"></i>Plan de cuentas</h1>
+        <p class="small text-muted mb-0">Consulta la jerarquía y el historial de las cuentas de tu empresa.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm {% if vista == 'sencillo' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?vista=sencillo">Catálogo sencillo</a>
+        <a class="btn btn-sm {% if vista != 'sencillo' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?vista=detallado">Catálogo detallado</a>
+    </div>
+</header>
+{% include 'accounting/_navegacion.html' %}
+<section class="erp-card p-3 mb-3" aria-labelledby="accIntercambio">
+    <h2 id="accIntercambio" class="h6 mb-2">Catálogo de esta empresa</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <a href="?exportar=csv" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Exportar CSV</a>
         {% if not tiene_plan %}
         <form method="post" action="{% url 'accounting:plan_cuentas_sembrar' %}">{% csrf_token %}
-            <button type="submit" class="btn btn-sm erp-btn-accent"
-                    onclick="return confirm('¿Cargar el plan de cuentas PUC base colombiano e impuestos iniciales?')">
-                <i class="bi bi-download"></i> Cargar PUC base
-            </button>
+            <button class="btn btn-sm btn-outline-primary">Cargar PUC base</button>
         </form>
         {% endif %}
-        <a href="{% url 'accounting:plan_cuentas_crear' %}" class="btn btn-sm erp-btn-accent">
-            <i class="bi bi-plus-lg"></i> Nueva cuenta
-        </a>
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+            {% csrf_token %}
+            <input type="file" name="archivo" accept=".csv,text/csv" class="form-control form-control-sm w-auto" aria-label="Archivo CSV del plan de cuentas" required>
+            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-upload"></i> Importar CSV</button>
+        </form>
     </div>
-</div>
-
-<form method="get" class="erp-card p-3 mb-3">
-    <div class="row g-2 align-items-end">
-        <div class="col-md-4">
-            <label class="form-label small fw-semibold mb-1">Buscar</label>
-            <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Código o nombre…">
+</section>
+<nav class="acc-tabs mb-3" aria-label="Clases contables">
+    <a class="btn btn-sm {% if not clase %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?vista={{ vista|urlencode }}">Todas las clases</a>
+    {% for valor, nombre in clases %}
+    <a class="btn btn-sm {% if clase == valor %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?clase={{ valor }}&amp;vista={{ vista|urlencode }}">{{ valor }} · {{ nombre }}</a>
+    {% endfor %}
+</nav>
+<div class="acc-catalogo-grid">
+    <section class="erp-card p-3" aria-label="Catálogo de cuentas">
+        <form method="get" class="row g-2 mb-3 align-items-end">
+            <input type="hidden" name="clase" value="{{ clase }}">
+            <input type="hidden" name="vista" value="{{ vista }}">
+            <div class="col-12 col-md"><label class="form-label small" for="accBuscar">Buscar</label><input id="accBuscar" class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Código o nombre"></div>
+            <div class="col-6 col-md-auto"><label class="form-label small" for="accNaturaleza">Naturaleza</label><select id="accNaturaleza" class="form-select form-select-sm" name="naturaleza"><option value="">Todas</option>{% for valor, nombre in naturalezas %}<option value="{{ valor }}" {% if naturaleza == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-auto"><label class="form-label small" for="accEstado">Estado</label><select id="accEstado" class="form-select form-select-sm" name="estado"><option value="activas" {% if estado == 'activas' %}selected{% endif %}>Activas</option><option value="inactivas" {% if estado == 'inactivas' %}selected{% endif %}>Inactivas</option><option value="todas" {% if estado == 'todas' %}selected{% endif %}>Todas</option></select></div>
+            <div class="col-auto"><button class="btn btn-sm btn-outline-primary">Filtrar</button></div>
+            <div class="col-auto"><a href="{% url 'accounting:plan_cuentas_crear' %}" class="btn btn-sm erp-btn-accent">Nueva cuenta</a></div>
+        </form>
+        <div class="small text-muted mb-2">{{ total }} cuenta{{ total|pluralize }}</div>
+        <div class="acc-catalogo-list">
+            {% for cuenta in cuentas %}
+            <a class="acc-cuenta-row {% if cuenta.pk == seleccion.pk %}acc-cuenta-selected{% endif %}" href="?{{ filtros }}&amp;cuenta={{ cuenta.pk }}#detalle-cuenta" {% if cuenta.pk == seleccion.pk %}aria-current="true"{% endif %} style="--acc-nivel:{{ cuenta.nivel }}">
+                <i class="bi {% if cuenta.acepta_movimiento %}bi-journal-text{% else %}bi-folder2{% endif %} text-primary"></i>
+                <strong>{{ cuenta.codigo }}</strong><span>{{ cuenta.nombre }}</span>
+                <span class="badge text-bg-light">{{ cuenta.get_naturaleza_display }}</span>
+            </a>
+            {% empty %}<p class="text-muted p-3 mb-0">No hay cuentas para estos filtros.</p>{% endfor %}
         </div>
-        <div class="col-md-3">
-            <label class="form-label small fw-semibold mb-1">Clase</label>
-            <select name="clase" class="form-select">
-                <option value="">Todas</option>
-                {% for val, label in clases %}
-                <option value="{{ val }}" {% if clase == val %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
+    </section>
+    <aside class="erp-card p-3" id="detalle-cuenta" aria-label="Detalle de la cuenta">
+        {% if seleccion %}
+        <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+            <div><h2 class="h6 mb-1">{{ seleccion.codigo }} · {{ seleccion.nombre }}</h2><span class="badge {% if seleccion.activa %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if seleccion.activa %}Activa{% else %}Inactiva{% endif %}</span></div>
+            <a class="btn btn-sm btn-outline-primary align-self-start" href="{% url 'accounting:plan_cuentas_editar' seleccion.pk %}">Editar</a>
         </div>
-        <div class="col-md-3">
-            <div class="form-check mt-4">
-                <input class="form-check-input" type="checkbox" name="inactivas" value="1" id="inactivas"
-                       {% if ver_inactivas %}checked{% endif %}>
-                <label class="form-check-label" for="inactivas">Incluir inactivas</label>
+        <nav class="acc-tabs mb-3" aria-label="Detalle de la cuenta">
+            <a class="btn btn-sm {% if panel == 'info' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?{{ filtros }}&amp;cuenta={{ seleccion.pk }}&amp;panel=info#detalle-cuenta">Información</a>
+            <a class="btn btn-sm {% if panel == 'hijos' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?{{ filtros }}&amp;cuenta={{ seleccion.pk }}&amp;panel=hijos#detalle-cuenta">Subcuentas</a>
+            <a class="btn btn-sm {% if panel == 'historial' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?{{ filtros }}&amp;cuenta={{ seleccion.pk }}&amp;panel=historial#detalle-cuenta">Historial</a>
+        </nav>
+        {% if panel == 'hijos' %}
+            {% if seleccion.activa and not seleccion.acepta_movimiento %}<a class="btn btn-sm btn-outline-primary mb-2" href="{% url 'accounting:plan_cuentas_crear' %}?padre={{ seleccion.pk }}">Nueva subcuenta</a>{% endif %}
+            <ul class="list-group list-group-flush">{% for hija in subcuentas %}<li class="list-group-item px-0"><a href="?{{ filtros }}&amp;cuenta={{ hija.pk }}#detalle-cuenta">{{ hija }}</a></li>{% empty %}<li class="list-group-item px-0 text-muted">Sin subcuentas.</li>{% endfor %}</ul>
+        {% elif panel == 'historial' %}
+            <ul class="list-group list-group-flush">{% for cambio in historial %}<li class="list-group-item px-0"><div class="fw-semibold small">{{ cambio.history_date|date:'d/m/Y H:i' }} · {{ cambio.history_user|default:'Sistema' }}</div><div class="small">{{ cambio.get_history_type_display }} · {{ cambio.nombre }} · {% if cambio.activa %}Activa{% else %}Inactiva{% endif %}</div></li>{% empty %}<li class="list-group-item px-0 text-muted">Sin historial registrado.</li>{% endfor %}</ul>
+        {% else %}
+            <dl class="row small mb-3">
+                <dt class="col-5">Código</dt><dd class="col-7">{{ seleccion.codigo }}</dd>
+                <dt class="col-5">Padre</dt><dd class="col-7">{{ seleccion.padre|default:'—' }}</dd>
+                <dt class="col-5">Tipo</dt><dd class="col-7">{{ seleccion.get_tipo_display }}</dd>
+                <dt class="col-5">Naturaleza</dt><dd class="col-7">{{ seleccion.get_naturaleza_display }}</dd>
+                <dt class="col-5">Nivel</dt><dd class="col-7">{{ seleccion.nivel }}</dd>
+                <dt class="col-5">Movimiento</dt><dd class="col-7">{{ seleccion.acepta_movimiento|yesno:'Sí,No' }}</dd>
+            </dl>
+            {% if seleccion.descripcion %}<p class="small text-muted">{{ seleccion.descripcion }}</p>{% endif %}
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'accounting:libro_mayor_cuenta' seleccion.pk %}">Ver movimientos</a>
+                {% if seleccion.activa %}<form method="post" action="{% url 'accounting:plan_cuentas_desactivar' seleccion.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-warning">Desactivar</button></form>{% endif %}
+                {% if not seleccion.es_sistema %}<form method="post" action="{% url 'accounting:plan_cuentas_eliminar' seleccion.pk %}" onsubmit="return confirm('¿Eliminar esta cuenta?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Eliminar</button></form>{% endif %}
             </div>
-        </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Filtrar</button>
-        </div>
-    </div>
-</form>
-
-<div class="erp-card p-0">
-    <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
-        <span class="small text-muted">{{ total }} cuenta{{ total|pluralize }}</span>
-        {% if tiene_plan %}
-        <form method="post" action="{% url 'accounting:plan_cuentas_sembrar' %}" class="d-inline">{% csrf_token %}
-            <button type="submit" class="btn btn-link btn-sm text-muted p-0"
-                    onclick="return confirm('Solo carga el PUC si aún no hay cuentas. Si ya existen, no hace nada.')">
-                Sembrar PUC (si vacío)
-            </button>
-        </form>
         {% endif %}
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover mb-0 align-middle">
-            <thead>
-                <tr>
-                    <th style="width:8rem">Código</th>
-                    <th>Nombre</th>
-                    <th>Naturaleza</th>
-                    <th class="text-center">Movimiento</th>
-                    <th>Estado</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for c in cuentas %}
-                <tr class="{% if not c.activa %}opacity-50{% endif %}">
-                    <td>
-                        <code class="small" style="padding-left: {{ c.nivel|add:'-1' }}0px">{{ c.codigo }}</code>
-                    </td>
-                    <td>
-                        <span class="{% if c.nivel <= 2 %}fw-semibold{% endif %}">{{ c.nombre }}</span>
-                        {% if c.es_sistema %}<span class="badge bg-light text-muted border ms-1">PUC</span>{% endif %}
-                    </td>
-                    <td class="small">{{ c.get_naturaleza_display }}</td>
-                    <td class="text-center">
-                        {% if c.acepta_movimiento %}
-                        <i class="bi bi-check-circle-fill text-success" title="Acepta asientos"></i>
-                        {% else %}
-                        <i class="bi bi-dash-circle text-muted" title="Solo agrupación"></i>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if c.activa %}
-                        <span class="badge bg-success-subtle text-success">Activa</span>
-                        {% else %}
-                        <span class="badge bg-secondary">Inactiva</span>
-                        {% endif %}
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <a href="{% url 'accounting:plan_cuentas_editar' c.pk %}" class="btn btn-sm btn-outline-secondary">
-                            <i class="bi bi-pencil"></i>
-                        </a>
-                        {% if c.activa %}
-                        <form method="post" action="{% url 'accounting:plan_cuentas_desactivar' c.pk %}" class="d-inline">{% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Desactivar"
-                                    onclick="return confirm('¿Desactivar {{ c.codigo }}?')">
-                                <i class="bi bi-pause-circle"></i>
-                            </button>
-                        </form>
-                        {% endif %}
-                        {% if not c.es_sistema %}
-                        <form method="post" action="{% url 'accounting:plan_cuentas_eliminar' c.pk %}" class="d-inline">{% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar"
-                                    onclick="return confirm('¿Eliminar definitivamente {{ c.codigo }}?')">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% empty %}
-                <tr>
-                    <td colspan="6" class="text-center text-muted py-5">
-                        No hay cuentas. Carga el <strong>PUC base</strong> o crea la primera cuenta.
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
+        {% else %}<p class="text-muted mb-0">Selecciona una cuenta para consultar sus datos.</p>{% endif %}
+    </aside>
 </div>
 {% endblock %}

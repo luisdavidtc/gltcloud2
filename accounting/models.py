@@ -298,6 +298,9 @@ class ConfiguracionContable(models.Model):
     numeracion_asientos_automatica = models.BooleanField(
         'Numeración automática de asientos', default=True,
     )
+    numeracion_comprobantes = models.JSONField(default=dict, blank=True)
+    inicio_integraciones = models.DateField(null=True, blank=True)
+    cuentas_integraciones = models.JSONField(default=dict, blank=True)
     prefijo_asiento = models.CharField(
         'Prefijo de asientos', max_length=10, default='AS',
     )
@@ -645,3 +648,24 @@ class LineaExtracto(models.Model):
 
     def __str__(self):
         return f'{self.fecha} {self.descripcion[:40]} {self.valor}'
+
+
+
+class IntegracionContable(models.Model):
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE, related_name='integraciones_contables')
+    fuente = models.CharField(max_length=80)
+    origen_id = models.PositiveBigIntegerField()
+    reversa = models.BooleanField(default=False)
+    asiento = models.OneToOneField(
+        AsientoContable, on_delete=models.PROTECT, null=True, blank=True, related_name='integracion_operativa',
+    )
+    procesada = models.BooleanField(default=False)
+    error = models.TextField(blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [models.UniqueConstraint(
+            fields=('empresa', 'fuente', 'origen_id', 'reversa'), name='unica_integracion_fuente',
+        )]
+        indexes = [models.Index(fields=('empresa', 'procesada', 'id'))]
