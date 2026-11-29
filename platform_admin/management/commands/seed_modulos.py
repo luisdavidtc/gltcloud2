@@ -66,7 +66,7 @@ MODULOS_BASE = [
 
 # Módulos que NUNCA se activan solos con --activar-en-empresas: los enciende
 # únicamente el Superadministrador, empresa por empresa.
-MODULOS_SOLO_MANUALES = {'tienda_online', 'domicilios_glt', 'gestion_municipal'}
+MODULOS_SOLO_MANUALES = {'creditos', 'tienda_online', 'domicilios_glt', 'gestion_municipal'}
 
 
 class Command(BaseCommand):

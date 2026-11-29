@@ -2,13 +2,15 @@
 
 ## Configuración
 
-El menú lateral sigue este orden: Empresa, Caja, Usuario, Seguridad, API, Sucursales, Licencia, Plan contratado, Respaldos y Variables del sistema. Se consolidaron las dos menciones de Seguridad en un enlace a la configuración operativa. El grupo de herramientas de Seguridad sigue dando acceso a roles, historial, tokens y auditoría.
+El menú lateral sigue este orden: Empresa, Caja, Usuario, API, Sucursales, Licencia, Plan contratado, Respaldos y Variables del sistema. El grupo principal de Seguridad da acceso a su configuración, roles, historial, tokens y auditoría.
 
 API, Licencia, Plan contratado, Respaldos y Variables del sistema mantienen sus pantallas informativas actuales.
 
 ## Ventas
 
 El menú muestra **Venta POS**, **Historial**, **Factura electrónica**, **Cuentas por cobrar** y **Créditos**, según los módulos y permisos de la empresa. Cuentas por cobrar abre el informe de Contabilidad y Créditos abre el listado operativo.
+
+El superadministrador puede activar o desactivar **Créditos** en **Empresas → empresa → Administrar módulos**. Al activarlo, los usuarios autorizados pueden abrir el detalle desde **Ventas → Créditos**, registrar abonos o pagar el saldo completo. El botón **Anular venta y crédito** reutiliza el flujo de anulación de Ventas, con sus permisos y validaciones.
 
 Se retiraron accesos directos del menú lateral. Sus rutas y permisos se conservan:
 

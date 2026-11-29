@@ -349,7 +349,11 @@ class MultiempresaYAnulacionTests(BaseCreditos):
 
     def test_anular_venta_a_credito_sin_abonos_devuelve_stock_cupo_y_caja(self):
         venta = Sale.objects.get()
-        r = self.client.post(reverse('sales:sale_void', args=[venta.pk]), {'motivo': 'Anulación de prueba', 'confirmar': 'on'})
+        url_anular = reverse('sales:sale_void', args=[venta.pk])
+        detalle = self.client.get(reverse('creditos:credito_detail', args=[self.credito.pk]))
+        self.assertContains(detalle, url_anular)
+        self.assertContains(detalle, 'Anular venta y crédito')
+        r = self.client.post(url_anular, {'motivo': 'Anulación de prueba', 'confirmar': 'on'})
         self.assertEqual(r.status_code, 302)
         venta.refresh_from_db()
         self.credito.refresh_from_db()
@@ -384,6 +388,34 @@ class MultiempresaYAnulacionTests(BaseCreditos):
 
 
 class InterfazPOSTests(BaseCreditos):
+
+    def test_superadmin_puede_asignar_y_retirar_creditos_por_empresa(self):
+        EmpresaModulo.objects.filter(modulo__codigo='creditos').delete()
+        Modulo.objects.filter(codigo='creditos').delete()
+        url_modulos = reverse('platform_admin:empresa_modulos', args=[self.empresa.pk])
+        url_pos = reverse('sales:sale_create')
+        url_creditos = reverse('creditos:credito_list')
+        self.assertNotContains(self.client.get(url_pos), f'href="{url_creditos}"')
+        self.assertIn(self.client.get(url_modulos).status_code, (302, 403))
+
+        superadmin = User.objects.create_superuser(username='super-admin', password='x', email='root@example.com')
+        self.client.force_login(superadmin)
+        self.assertContains(self.client.get(url_modulos), 'Créditos')
+        modulo = Modulo.objects.get(codigo='creditos')
+        self.assertFalse(EmpresaModulo.objects.filter(modulo=modulo, activo=True).exists())
+        ids = list(EmpresaModulo.objects.filter(empresa=self.empresa, activo=True).values_list('modulo_id', flat=True))
+        self.assertEqual(self.client.post(url_modulos, {'modulos': [*ids, modulo.pk]}).status_code, 302)
+        self.assertFalse(EmpresaModulo.objects.filter(empresa=self.otra, modulo=modulo, activo=True).exists())
+
+        self.entrar(self.admin, self.empresa)
+        self.assertContains(self.client.get(url_pos), f'href="{url_creditos}"')
+        self.assertEqual(self.client.get(url_creditos).status_code, 200)
+
+        self.client.force_login(superadmin)
+        self.assertEqual(self.client.post(url_modulos, {'modulos': ids}).status_code, 302)
+        self.entrar(self.admin, self.empresa)
+        self.assertNotContains(self.client.get(url_pos), f'href="{url_creditos}"')
+        self.assertIn(self.client.get(url_creditos).status_code, (302, 403))
 
     def test_el_pos_ofrece_el_interruptor_solo_con_el_modulo_activo(self):
         r = self.client.get(reverse('sales:sale_create'))

@@ -10,6 +10,11 @@
         {% if request|puede:'creditos.registrar' and credito.estado == 'activo' and not credito.tiene_plan %}<a href="{% url 'creditos:credito_plan' credito.pk %}" class="btn btn-sm erp-btn-accent"><i class="bi bi-list-ol"></i> Definir plan de cuotas</a>{% endif %}
         {% if request|puede:'creditos.reportes' %}<a href="{% url 'creditos:estado_cuenta' credito.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-text"></i> Estado de cuenta</a>{% endif %}
         <a href="{% url 'creditos:credito_historial' credito.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-clock-history"></i> Historial</a>
+        {% if request|puede:'ventas.anular' and credito.estado != 'anulado' and credito.venta.estado == 'completada' %}
+        <a href="{% url 'sales:sale_void' credito.venta.pk %}" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-x-circle"></i> Anular venta y crédito
+        </a>
+        {% endif %}
         <a href="{% url 'creditos:credito_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
 </div>
@@ -69,9 +74,10 @@
                 <dt class="col-6 fw-normal text-muted">{% if credito.tiene_plan %}Próximo vencimiento{% else %}Vence{% endif %}</dt><dd class="col-6 text-end">{% if credito.fecha_vencimiento %}{{ credito.fecha_vencimiento|date:'d/m/Y' }}{% else %}—{% endif %}</dd>
             </dl>
         </div>
-        {% if credito.estado == 'activo' %}
+        {% if credito.estado == 'activo' and request|puede:'creditos.abonar' %}
         <div class="erp-card p-3">
             <h6 class="fw-bold mb-3"><i class="bi bi-cash-coin"></i> Registrar abono / pago</h6>
+            {% if metodos_pago %}
             <form method="post" action="{% url 'creditos:credito_abonar' credito.pk %}" onsubmit="this.querySelector('button').disabled = true;">{% csrf_token %}
                 <input type="hidden" name="referencia" value="{{ referencia_abono }}">
                 {% if credito.tiene_plan %}
@@ -90,6 +96,9 @@
                     <input type="text" name="observaciones" class="form-control" maxlength="255" placeholder="Ej. Cuota 1"></div>
                 <button class="btn erp-btn-confirmar w-100"><i class="bi bi-check2-circle"></i> Registrar abono</button>
             </form>
+            {% else %}
+            <p class="small text-muted mb-0">La empresa necesita un método de pago activo para registrar abonos.</p>
+            {% endif %}
         </div>
         {% endif %}
     </div>

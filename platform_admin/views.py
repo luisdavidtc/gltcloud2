@@ -539,6 +539,12 @@ def empresa_modulos(request, pk):
     """Activa/desactiva módulos puntuales por empresa, independiente del
     plan contratado (ver `platform_admin.models.EmpresaModulo`)."""
     empresa = get_object_or_404(Empresa, pk=pk)
+    # Instalaciones existentes pueden tener el catálogo incompleto.
+    # Registrar la opción global no concede acceso a ninguna empresa.
+    Modulo.objects.get_or_create(
+        codigo='creditos',
+        defaults={'nombre': 'Créditos', 'icono': 'bi-credit-card', 'orden': 6},
+    )
     catalogo = Modulo.objects.filter(disponible=True).order_by('orden')
     activos_ids = set(
         EmpresaModulo.objects.filter(empresa=empresa, activo=True).values_list('modulo_id', flat=True)
