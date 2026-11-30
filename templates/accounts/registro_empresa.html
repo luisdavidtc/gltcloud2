@@ -32,6 +32,9 @@
                     {% csrf_token %}
                     {{ form.non_field_errors }}
                     {% if verificacion %}
+                        {% if form.codigo %}
+                            {% include 'accounts/_registro_campo.html' with campo=form.codigo %}
+                        {% endif %}
                         <div class="mb-3">
                             {{ form.password.label_tag }}
                             {{ form.password }}

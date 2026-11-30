@@ -78,3 +78,12 @@ class VerificarRegistroForm(forms.Form):
         label='Contraseña que elegiste al registrarte', strip=False, max_length=256,
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'autocomplete': 'current-password'}),
     )
+
+
+class VerificarCodigoRegistroForm(VerificarRegistroForm):
+    codigo = forms.RegexField(
+        regex=r'^[0-9]{6}$', label='Código de verificación', max_length=6,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control', 'autocomplete': 'one-time-code', 'inputmode': 'numeric',
+        }),
+    )

@@ -5,7 +5,7 @@ import os
 from functools import partial
 from ipaddress import ip_address
 from smtplib import SMTPRecipientsRefused, SMTPResponseException
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -16,6 +16,7 @@ from django.db.models import F
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
@@ -23,16 +24,18 @@ from django.views.decorators.http import require_http_methods
 from accounts.models import CustomUser
 
 from .models import Empresa, IntentosRegistroEmpresa, RegistroEmpresaPendiente
-from .registro_forms import RegistroEmpresaForm, VerificarRegistroForm
+from .registro_forms import RegistroEmpresaForm, VerificarCodigoRegistroForm, VerificarRegistroForm
 from .services import IdentidadDuplicada, crear_empresa_con_prueba
 
 logger = logging.getLogger(__name__)
 SAL_VERIFICACION = 'tenants.registro.empresa.v1'
+SAL_CODIGO = 'tenants.registro.codigo.v1'
+VIGENCIA_CODIGO = 15 * 60
 VIGENCIA_ENLACE = 48 * 60 * 60
 VENTANA_INTENTOS = 15 * 60
 MAX_INTENTOS = 5
 MENSAJE_RECIBIDO = (
-    'Si el registro puede continuar, recibirás un enlace para verificar tu correo. '
+    'Si el registro puede continuar, recibirás un código para verificar tu correo. '
     'Revisa también el correo no deseado.'
 )
 MENSAJE_ENLACE = 'El enlace o la contraseña no son válidos, o el correo ya fue verificado.'
@@ -66,12 +69,18 @@ def _panel(usuario):
     return redirect('platform_admin:dashboard' if usuario.es_superadmin_plataforma else 'dashboard:index')
 
 
-def _enviar_verificacion(correo, enlace):
+def _codigo_verificacion(token):
+    resumen = salted_hmac(SAL_CODIGO, token, algorithm='sha256').hexdigest()
+    return f'{int(resumen, 16) % 1_000_000:06d}'
+
+
+def _enviar_verificacion(correo, enlace, codigo):
     try:
         send_mail(
             'Verifica tu correo para GLT Cloud',
-            f'Abre este enlace y confirma la contraseña que elegiste al registrarte:\n{enlace}\n\n'
-            'El enlace vence en 48 horas. Si no solicitaste el registro, ignora este correo.',
+            f'Tu código de verificación es {codigo}.\n\n'
+            f'Abre esta página e ingresa el código y tu contraseña:\n{enlace}\n\n'
+            'El código vence en 15 minutos. Si no solicitaste el registro, ignora este correo.',
             settings.DEFAULT_FROM_EMAIL, [correo],
         )
     except SMTPResponseException as error:
@@ -89,10 +98,10 @@ def _enviar_verificacion(correo, enlace):
 
 
 def _programar_verificacion(request, registro):
-    token = signing.dumps(str(registro.pk), salt=SAL_VERIFICACION)
+    token = signing.dumps([str(registro.pk), uuid4().hex], salt=SAL_CODIGO)
     ruta = reverse('tenants_registro:verificar', kwargs={'token': token})
     enlace = request.build_absolute_uri(ruta)
-    transaction.on_commit(partial(_enviar_verificacion, registro.correo, enlace))
+    transaction.on_commit(partial(_enviar_verificacion, registro.correo, enlace, _codigo_verificacion(token)))
 
 
 def _documentos():
@@ -183,20 +192,29 @@ def _verificar_solicitud(pk, password):
 
 
 @never_cache
-@sensitive_post_parameters('password')
+@sensitive_post_parameters('password', 'codigo')
 @require_http_methods(['GET', 'POST'])
 def verificar(request, token):
     if request.user.is_authenticated:
         return _panel(request.user)
     contexto = {'titulo': 'Verifica tu correo', 'verificacion': True}
     status = 200
+    requiere_codigo = True
     try:
-        pk = UUID(signing.loads(token, salt=SAL_VERIFICACION, max_age=VIGENCIA_ENLACE))
+        try:
+            registro_id, _ = signing.loads(token, salt=SAL_CODIGO, max_age=VIGENCIA_CODIGO)
+        except signing.SignatureExpired:
+            raise
+        except signing.BadSignature:
+            registro_id = signing.loads(token, salt=SAL_VERIFICACION, max_age=VIGENCIA_ENLACE)
+            requiere_codigo = False
+        pk = UUID(registro_id)
     except (signing.BadSignature, ValueError, AttributeError):
         contexto['aviso'] = MENSAJE_ENLACE
         status = 400
     else:
-        form = VerificarRegistroForm(request.POST if request.method == 'POST' else None)
+        clase_form = VerificarCodigoRegistroForm if requiere_codigo else VerificarRegistroForm
+        form = clase_form(request.POST if request.method == 'POST' else None)
         contexto['form'] = form
         if request.method == 'POST':
             if not _permitir_intento('verificacion', _ip_registro(request)):
@@ -204,10 +222,14 @@ def verificar(request, token):
                 contexto['aviso'] = 'Demasiados intentos. Vuelve a intentarlo en unos minutos.'
                 status = 429
             elif form.is_valid():
-                if _verificar_solicitud(pk, form.cleaned_data['password']):
+                codigo_correcto = not requiere_codigo or constant_time_compare(
+                    form.cleaned_data['codigo'], _codigo_verificacion(token),
+                )
+                if codigo_correcto and _verificar_solicitud(pk, form.cleaned_data['password']):
                     contexto = {'titulo': 'Correo verificado', 'aviso': 'Tu empresa está lista. Ya puedes iniciar sesión.'}
                 else:
-                    form.add_error(None, MENSAJE_ENLACE)
+                    form.add_error(None, 'El código o la contraseña no son válidos, o el correo ya fue verificado.'
+                                   if requiere_codigo else MENSAJE_ENLACE)
                     status = 400
 
     response = render(request, 'accounts/registro_empresa.html', contexto, status=status)

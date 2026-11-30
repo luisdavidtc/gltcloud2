@@ -50,6 +50,10 @@ class RegistroEmpresaTests(TestCase):
             'modulo__codigo', flat=True,
         ))
 
+    def codigo(self):
+        linea = next(line for line in mail.outbox[-1].body.splitlines() if line.startswith('Tu código'))
+        return linea.split()[-1].rstrip('.')
+
     def test_alta_publica_verificacion_y_login(self):
         self.assertContains(self.client.get(reverse('accounts:login')), 'Registrar empresa')
         self.assertContains(self.client.get(self.url), '¿Para qué necesitas el sistema?')
@@ -88,19 +92,23 @@ class RegistroEmpresaTests(TestCase):
         self.assertEqual(self.client.get(panel).status_code, 302)
 
         enlace = self.enlace()
+        codigo = self.codigo()
+        self.assertRegex(codigo, r'^[0-9]{6}$')
         self.assertEqual(mail.outbox[0].to, [usuario.email])
         self.assertContains(self.client.get(enlace), 'Verificar correo')
         usuario.refresh_from_db()
         self.assertFalse(usuario.is_active)
-        self.assertEqual(self.client.post(enlace, {'password': 'otra contraseña'}).status_code, 400)
-        self.assertContains(self.client.post(enlace, {'password': self.datos['password']}), 'Correo verificado')
+        self.assertEqual(self.client.post(enlace, {'password': 'otra contraseña', 'codigo': codigo}).status_code, 400)
+        codigo_errado = '000001' if codigo == '000000' else '000000'
+        self.assertEqual(self.client.post(enlace, {'password': self.datos['password'], 'codigo': codigo_errado}).status_code, 400)
+        self.assertContains(self.client.post(enlace, {'password': self.datos['password'], 'codigo': codigo}), 'Correo verificado')
         solicitud.refresh_from_db()
         empresa.refresh_from_db()
         usuario.refresh_from_db()
         self.assertTrue(usuario.is_active)
         self.assertEqual(empresa.estado, Empresa.Estado.PRUEBA)
         self.assertIsNotNone(solicitud.verificado_en)
-        self.assertEqual(self.client.post(enlace, {'password': self.datos['password']}).status_code, 400)
+        self.assertEqual(self.client.post(enlace, {'password': self.datos['password'], 'codigo': codigo}).status_code, 400)
 
         for identificador in (usuario.username, usuario.email):
             self.assertRedirects(
@@ -161,6 +169,23 @@ class RegistroEmpresaTests(TestCase):
         ruta = reverse('tenants_registro:verificar', kwargs={'token': token})
         self.assertEqual(self.client.post(ruta, {'password': self.datos['password']}).status_code, 400)
         self.assertFalse(RegistroEmpresaPendiente.objects.get().propietario.is_active)
+
+    def test_codigo_vencido(self):
+        ahora = timezone.now().timestamp()
+        with patch('django.core.signing.time.time', return_value=ahora - 901):
+            self.alta()
+        respuesta = self.client.post(self.enlace(), {
+            'password': self.datos['password'], 'codigo': self.codigo(),
+        })
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(RegistroEmpresaPendiente.objects.get().propietario.is_active)
+
+    def test_enlace_anterior_sigue_vigente(self):
+        self.alta()
+        token = signing.dumps(str(RegistroEmpresaPendiente.objects.get().pk), salt=SAL_VERIFICACION)
+        ruta = reverse('tenants_registro:verificar', kwargs={'token': token})
+        respuesta = self.client.post(ruta, {'password': self.datos['password']})
+        self.assertContains(respuesta, 'Correo verificado')
 
     def test_reenvio_para_dueno_pendiente(self):
         self.alta()
