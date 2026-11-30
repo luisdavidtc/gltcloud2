@@ -7,6 +7,7 @@ case "${VERCEL_ENV:-}" in
             echo "Production requires a configured PostgreSQL connection." >&2
             exit 1
         fi
+        PGSSLMODE=require python manage.py migrate company --noinput
         PGSSLMODE=require python manage.py migrate accounting --noinput
         PGSSLMODE=require python manage.py migrate purchases --noinput
         PGSSLMODE=require python manage.py migrate accounts --noinput

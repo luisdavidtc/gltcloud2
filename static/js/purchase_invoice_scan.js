@@ -5,6 +5,7 @@ window.iniciarFacturaOCR = function ({form, itemsBody, seleccionarProveedor, hid
     const modalEl = el('Modal');
     if (!modalEl) return null;
 
+    document.body.append(modalEl);
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     const proveedorModal = document.getElementById('modalNuevoProveedor');
     const adjunto = el('Adjunto');
@@ -189,8 +190,67 @@ window.iniciarFacturaOCR = function ({form, itemsBody, seleccionarProveedor, hid
         el('Vista').hidden = true;
     }
 
+    function mostrarConfiguracion(mensaje) {
+        zona.hidden = true;
+        error.textContent = mensaje;
+        error.hidden = false;
+        el('Configuracion').hidden = false;
+        modal.show(el('Subir'));
+    }
+
+    function requiereConfiguracion() {
+        const estadoIA = form.dataset.facturaOcrEstado;
+        if (estadoIA === 'sin_llave' || estadoIA === 'error_cifrado') {
+            mostrarConfiguracion(estadoIA === 'sin_llave'
+                ? 'Configura OPENAI_API_KEY para escanear facturas'
+                : 'No se pudo acceder a la llave de OpenAI. Revisa la configuración.');
+            return true;
+        }
+        return false;
+    }
+
+    async function enviarFactura(archivo) {
+        const url = form.dataset.facturaOcrUrl;
+        const maxParte = 4 * 1024 * 1024;
+        const cargaId = archivo.size > maxParte && globalThis.crypto?.randomUUID?.();
+        const cuerpoBase = () => {
+            const cuerpo = new FormData();
+            cuerpo.append('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value);
+            cuerpo.append('referencia_compra', form.elements.referencia_compra.value);
+            if (cargaId) cuerpo.append('carga_id', cargaId);
+            return cuerpo;
+        };
+        let terminada = false;
+        try {
+            for (let offset = 0; offset < archivo.size; offset += maxParte) {
+                const cuerpo = cuerpoBase();
+                const fin = Math.min(offset + maxParte, archivo.size);
+                if (cargaId) {
+                    cuerpo.append('offset', offset);
+                    cuerpo.append('ultima', fin === archivo.size ? '1' : '0');
+                    cuerpo.append('archivo', archivo.slice(offset, fin), archivo.name);
+                } else {
+                    cuerpo.append('archivo', archivo);
+                }
+                const respuesta = await fetch(url, {method: 'POST', body: cuerpo});
+                if (respuesta.status !== 202) {
+                    terminada = respuesta.ok;
+                    return {respuesta, datos: await respuesta.json()};
+                }
+            }
+            throw new Error('Carga incompleta');
+        } finally {
+            if (cargaId && !terminada) {
+                const cancelar = cuerpoBase();
+                cancelar.append('cancelar', '1');
+                // Solo descarta una carga que todavía espera partes.
+                fetch(url, {method: 'POST', body: cancelar}).catch(() => {});
+            }
+        }
+    }
+
     async function escanear(archivo) {
-        if (!archivo || ocupado || escaneo) return;
+        if (!archivo || ocupado || escaneo || form.dataset.facturaOcrEstado === 'desactivado' || requiereConfiguracion()) return;
         limpiarVistaPrevia();
         progreso.hidden = true;
         estado.textContent = '';
@@ -218,14 +278,11 @@ window.iniciarFacturaOCR = function ({form, itemsBody, seleccionarProveedor, hid
         el('Seleccionar').disabled = true;
         el('Camara').disabled = true;
 
-        const cuerpo = new FormData();
-        cuerpo.append('csrfmiddlewaretoken', form.elements.csrfmiddlewaretoken.value);
-        cuerpo.append('referencia_compra', form.elements.referencia_compra.value);
-        cuerpo.append('archivo', archivo);
         try {
-            const respuesta = await fetch(form.dataset.facturaOcrUrl, {method: 'POST', body: cuerpo});
-            const datos = await respuesta.json();
-            if (!respuesta.ok) {
+            const {respuesta, datos} = await enviarFactura(archivo);
+            if (datos.codigo === 'configurar_openai') {
+                mostrarConfiguracion(datos.error);
+            } else if (!respuesta.ok) {
                 error.textContent = datos.error || 'No se pudo escanear la factura.';
                 error.hidden = false;
             } else {
@@ -248,6 +305,7 @@ window.iniciarFacturaOCR = function ({form, itemsBody, seleccionarProveedor, hid
     }
 
     el('Subir')?.addEventListener('click', () => {
+        if (requiereConfiguracion()) return;
         modal.show(el('Subir'));
         archivoInput.click();
     });
@@ -259,7 +317,7 @@ window.iniciarFacturaOCR = function ({form, itemsBody, seleccionarProveedor, hid
             input.value = '';
         });
     }
-    for (const blanco of [barra, zona].filter(Boolean)) {
+    for (const blanco of el('Subir') ? [barra, zona].filter(Boolean) : []) {
         blanco.addEventListener('dragover', event => {
             if (!event.dataTransfer.types.includes('Files')) return;
             event.preventDefault();

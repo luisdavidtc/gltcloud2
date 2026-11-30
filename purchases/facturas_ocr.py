@@ -13,6 +13,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from django.core.exceptions import ValidationError
+from django.views.decorators.debug import sensitive_variables
+
+from company.openai_config import modelo_facturas
 from django.db.models import Q, Value
 from django.db.models.functions import Replace
 
@@ -23,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 MAX_ARCHIVO = 10 * 1024 * 1024
 MAX_PRODUCTOS = 150
-ILEGIBLE = 'No se pudo leer. Intenta con una foto más nítida'
+ILEGIBLE = 'No se pudo leer la factura. Intenta con una foto más nítida'
 FORMATOS = {
     'pdf': ('application/pdf', lambda b: b.startswith(b'%PDF-')),
     'jpg': ('image/jpeg', lambda b: b.startswith(b'\xff\xd8\xff')),
@@ -61,7 +64,7 @@ TEXTO = ['string', 'null']
 NUMERO = ['number', 'null']
 ESQUEMA = esquema_objeto(
     legible='boolean', proveedor=TEXTO, nit=TEXTO, numero_factura=TEXTO, fecha=TEXTO,
-    descripcion=TEXTO, total=NUMERO, iva=NUMERO, retencion=NUMERO,
+    descripcion=TEXTO, subtotal=NUMERO, total=NUMERO, iva=NUMERO, retencion=NUMERO,
     productos={'type': 'array', 'items': esquema_objeto(
         nombre='string', sku=TEXTO, codigo_barras=TEXTO, cantidad=NUMERO,
         costo_unitario=NUMERO, costo_unitario_sin_iva=NUMERO, iva_porcentaje=NUMERO,
@@ -81,7 +84,8 @@ Usa números sin separadores de miles. El costo_unitario es el precio unitario
 con IVA, antes del descuento. Extrae costo_unitario_sin_iva cuando corresponda
 y calcula ambos a partir de una tasa explícita si es posible. El descuento es
 el importe de toda la línea con IVA, no el porcentaje; usa 0 si no hay descuento.
-Subtotal es el importe de línea con IVA, descontado. Total es el total de la
+Subtotal de línea es su importe con IVA y descuento. El subtotal del documento
+es la base antes de IVA. Total es el total de la
 compra con impuestos antes de retención; IVA y retención son importes separados.
 Confianza es tu estimación de legibilidad/exactitud por línea entre 0 y 100.
 """
@@ -126,10 +130,8 @@ def _texto_de_apoyo(binario, mime):
         return ''
 
 
-def extraer_factura(archivo, mime):
-    token = os.getenv('OPENAI_API_KEY', '').strip()
-    if not token:
-        raise ServicioOCRNoDisponible('Configura OPENAI_API_KEY para escanear facturas.')
+@sensitive_variables('token', 'solicitud')
+def extraer_factura(archivo, mime, *, token):
     binario = archivo.read()
     archivo.seek(0)
     datos = f'data:{mime};base64,' + base64.b64encode(binario).decode('ascii')
@@ -146,7 +148,7 @@ def extraer_factura(archivo, mime):
     solicitud = Request(
         'https://api.openai.com/v1/responses',
         data=json.dumps({
-            'model': os.getenv('OPENAI_INVOICE_MODEL', '').strip() or 'gpt-4o',
+            'model': modelo_facturas(),
             'store': False,
             'instructions': INSTRUCCIONES,
             'input': [{'role': 'user', 'content': entradas}],
@@ -199,8 +201,8 @@ def normalizar_extraccion(datos):
             numero = linea[campo]
             limite = 100 if campo == 'iva_porcentaje' else 999999999 if campo == 'cantidad' else 9999999999.99
             linea[campo] = round(numero, 3 if campo == 'cantidad' else 2) if numero is not None and 0 <= numero <= limite else None
-    for campo in ('total', 'iva', 'retencion'):
-        numero = datos[campo]
+    for campo in ('subtotal', 'total', 'iva', 'retencion'):
+        numero = datos.get(campo)
         datos[campo] = round(numero, 2) if numero is not None and 0 <= numero <= 999999999999.99 else None
     return datos
 

@@ -5,10 +5,12 @@ URLs de la app company.
 from django.urls import path
 
 from . import views, views_migraciones, views_tesoreria
+from .views_ia import inteligencia_artificial
 
 app_name = 'company'
 
 urlpatterns = [
+    path('integraciones/inteligencia-artificial/', inteligencia_artificial, name='inteligencia_artificial'),
     path('', views.company_config, name='config'),
     path('migraciones/', views_migraciones.inicio, name='migraciones'),
     path('migraciones/plantilla/<slug:tipo>/', views_migraciones.plantilla, name='migracion_plantilla'),

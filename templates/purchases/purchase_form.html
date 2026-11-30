@@ -12,6 +12,7 @@
 
 {% block content %}
 <form method="post" enctype="multipart/form-data" id="compraForm" data-abre-comprobante
+      data-factura-ocr-estado="{{ estado_escaneo }}"
       data-factura-ocr-url="{% url 'scan_factura' %}"
       data-proveedores-url="{% url 'purchases:provider_search' %}"
       data-productos-url="{% url 'purchases:product_search' %}"
@@ -62,9 +63,11 @@
                 <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos de la compra</div>
                 {% if not compra_existente %}
                 <div id="facturaOCRBarra" class="mb-3 d-flex align-items-end gap-3 flex-wrap rounded">
+                    {% if estado_escaneo != 'desactivado' %}
                     <button type="button" id="facturaOCRSubir" class="btn factura-ocr-boton" aria-haspopup="dialog" aria-controls="facturaOCRModal">
                         <i class="bi bi-camera me-1" aria-hidden="true"></i> Subir foto de factura (IA)
                     </button>
+                    {% endif %}
                     <div>
                         <label class="form-label small fw-semibold mb-1" for="id_costos_incluyen_iva">¿El precio incluye IVA?</label>
                         <select class="form-select form-select-sm w-auto" name="costos_incluyen_iva" id="id_costos_incluyen_iva">
@@ -392,7 +395,7 @@
 {% block extra_js %}
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/providers_modal.js' %}"></script>
-<script src="{% static 'js/purchase_invoice_scan.js' %}?v=1"></script>
+<script src="{% static 'js/purchase_invoice_scan.js' %}?v=2"></script>
 <script src="{% static 'js/purchase_form.js' %}?v=ocr-1"></script>
 <script src="{% static 'js/purchase_receipt.js' %}?v=1"></script>
 {% if puede_repartir %}<script src="{% static 'js/purchase_reparto.js' %}?v=unidades-1"></script>{% endif %}
