@@ -5,10 +5,8 @@
         <img class="ticket-pos__logo" src="{{ branding.logo_impresion.url }}" alt="">
         {% elif impresion.mostrar_logo and branding.logo_principal %}
         <img class="ticket-pos__logo" src="{{ branding.logo_principal.url }}" alt="">
-        {% elif formato == '80mm' %}
-        {% include 'sales/_ticket_store_icon.html' %}
         {% endif %}
-        <h1>{% if formato == '58mm' %}<span class="ticket-pos__audifono" aria-hidden="true"></span>{% endif %}{{ empresa.nombre_comercial|default:empresa.razon_social }}</h1>
+        <h1>{{ empresa.nombre_comercial|default:empresa.razon_social }}</h1>
         <p class="ticket-pos__tipo">{% if venta.cufe %}Factura electrónica de venta{% else %}Remisión / Factura de venta{% endif %}</p>
         {% if formato == '80mm' %}
     </header>
@@ -52,25 +50,26 @@
     <section class="ticket-pos__caja ticket-pos__productos" aria-labelledby="ticketProductos">
     <h2 class="ticket-pos__rotulo" id="ticketProductos">DETALLE PRODUCTOS</h2>
     <table class="ticket-pos__items">
-        <colgroup>
-            <col class="ticket-pos__col-codigo"><col class="ticket-pos__col-descripcion">
-            <col class="ticket-pos__col-cantidad"><col class="ticket-pos__col-unitario"><col class="ticket-pos__col-total">
-        </colgroup>
-        <thead><tr><th scope="col">{% if formato == '80mm' %}Item{% else %}Cód.{% endif %}</th><th scope="col">Descripción</th><th scope="col">Cant.</th><th scope="col">V. unit.</th><th scope="col">Total</th></tr></thead>
+        <thead>
+            <tr><th scope="col">Cant.</th><th scope="col">V. unit.</th><th scope="col">Importe</th></tr>
+        </thead>
         {% for item in items %}
         <tbody>
             <tr>
-                <td class="ticket-pos__codigo">{{ item.producto.codigo }}</td>
-                <td><strong>{{ item.producto.nombre }}</strong>
+                <td colspan="3" class="ticket-pos__descripcion">
+                    <strong>{{ item.producto.nombre }}</strong>
+                    {% if item.producto.codigo %}<span class="ticket-pos__detalle-item">Cód. {{ item.producto.codigo }}</span>{% endif %}
+                    {% if item.producto.atributos_variante %}
+                    <span class="ticket-pos__detalle-item">{% for atributo, valor in item.producto.atributos_variante.items %}{{ atributo|cut:"personalizada:"|capfirst }} {{ valor }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+                    {% endif %}
                     {% if ventas_cfg.mostrar_descuento and item.descuento %}<span class="ticket-pos__detalle-item">Dto. {{ moneda }}{{ item.descuento|floatformat:"-2g" }}</span>{% endif %}
                 </td>
+            </tr>
+            <tr>
                 <td class="ticket-pos__num">{{ item.cantidad|floatformat:"-3" }}{% if item.producto.unidad_medida != 'UND' %} <small>{{ item.producto.unidad_medida }}</small>{% endif %}</td>
                 <td class="ticket-pos__num">{{ item.precio_unitario|floatformat:"-2g" }}</td>
                 <td class="ticket-pos__num">{{ item.subtotal|floatformat:"-2g" }}</td>
             </tr>
-            {% if item.producto.atributos_variante %}
-            <tr><td colspan="5" class="ticket-pos__detalle-item">{% for atributo, valor in item.producto.atributos_variante.items %}{{ atributo|cut:"personalizada:"|capfirst }} {{ valor }}{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
-            {% endif %}
         </tbody>
         {% endfor %}
     </table>

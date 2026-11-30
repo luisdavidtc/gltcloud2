@@ -6,10 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Venta {{ venta.pk }} - {{ empresa.nombre_comercial|default:'GLT Cloud' }}</title>
 <link rel="stylesheet" href="{% static 'css/print.css' %}">
-{% if impresion.tamano_ticket != 'carta' %}<link rel="stylesheet" href="{% static 'css/ticket_pos.css' %}?v=teal-80">{% endif %}
-{% if impresion.tamano_ticket == '80mm' %}
-<link rel="stylesheet" href="{% static 'css/ticket_80mm.css' %}">
-{% endif %}
+{% if impresion.tamano_ticket != 'carta' %}<link rel="stylesheet" href="{% static 'css/ticket_pos.css' %}?v=termico-mono">{% endif %}
 <style>
     :root {
         --primario: {{ branding.color_primario|default:'#2563eb' }};
