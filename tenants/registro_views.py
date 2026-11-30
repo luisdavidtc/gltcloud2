@@ -200,5 +200,5 @@ def verificar(request, token):
                     status = 400
 
     response = render(request, 'accounts/registro_empresa.html', contexto, status=status)
-    response['Referrer-Policy'] = 'no-referrer'
+    response['Referrer-Policy'] = 'same-origin'
     return response
