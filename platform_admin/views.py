@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from accounts.models import CustomUser
 from tenants.models import Empresa, Plan, Suscripcion
+from tenants.services import IdentidadDuplicada, crear_empresa_con_prueba, modulos_plan_alta
 
 from .decorators import superadmin_required
 from .forms import AdminUsuarioForm, AsignarPlanForm, CambiarPlanForm, EmpresaForm, generar_password_temporal
@@ -190,9 +191,9 @@ def empresa_create(request):
         if empresa_form.is_valid() and admin_form.is_valid() and plan_form.is_valid():
             plan = plan_form.cleaned_data.get('plan')
 
-            if _modulos_resultantes_vacios(plan) and not plan_form.cleaned_data.get('confirmar_sin_modulos'):
+            if not modulos_plan_alta(plan) and not plan_form.cleaned_data.get('confirmar_sin_modulos'):
                 mensaje = (
-                    f'El plan "{plan}" no tiene ningún módulo configurado.' if plan
+                    f'El plan "{plan}" no tiene módulos habilitables para el alta.' if plan
                     else 'No se eligió ningún plan.'
                 )
                 messages.warning(
@@ -210,52 +211,22 @@ def empresa_create(request):
 
             password_temporal = generar_password_temporal()
 
-            with transaction.atomic():
-                empresa = empresa_form.save()
-
-                admin_user = CustomUser(
-                    username=admin_form.cleaned_data['admin_username'],
-                    first_name=admin_form.cleaned_data['admin_first_name'],
-                    last_name=admin_form.cleaned_data['admin_last_name'],
-                    email=admin_form.cleaned_data['admin_email'],
-                    telefono=admin_form.cleaned_data['admin_telefono'],
-                    role=CustomUser.Roles.ADMIN,
-                    es_dueno=True,
-                    empresa=empresa,
-                )
-                admin_user.set_password(password_temporal)
-                # La contraseña generada es un código de 6 dígitos, solo
-                # numérico (ver `generar_password_temporal`): se marca
-                # `debe_cambiar_password` para que, en su primer login,
-                # `accounts.middleware.PasswordObligatorioMiddleware` lo
-                # obligue a fijar su propia contraseña antes de ver
-                # cualquier otra pantalla del ERP.
-                admin_user.debe_cambiar_password = True
-                admin_user.save()
-
-                if plan:
-                    fecha_fin = None
-                    if plan.duracion_prueba_dias:
-                        fecha_fin = timezone.now() + timedelta(days=plan.duracion_prueba_dias)
-                    Suscripcion.objects.create(
-                        empresa=empresa,
-                        plan=plan,
-                        estado=Suscripcion.Estado.PRUEBA,
-                        fecha_inicio=timezone.now(),
-                        fecha_fin=fecha_fin,
-                        creada_por=request.user,
-                    )
-                    for modulo in plan.modulos.all():
-                        EmpresaModulo.objects.get_or_create(
-                            empresa=empresa, modulo=modulo,
-                            defaults={'activo': True, 'activado_por': request.user},
-                        )
-
-                _registrar_auditoria(
-                    request, empresa,
-                    f'Creó la empresa y el usuario administrador "{admin_user.username}"',
-                    modelo='tenants.Empresa', objeto_id=empresa.pk,
-                )
+            empresa = empresa_form.save(commit=False)
+            admin_user = CustomUser(
+                username=admin_form.cleaned_data['admin_username'],
+                first_name=admin_form.cleaned_data['admin_first_name'],
+                last_name=admin_form.cleaned_data['admin_last_name'],
+                email=admin_form.cleaned_data['admin_email'],
+                telefono=admin_form.cleaned_data['admin_telefono'],
+            )
+            try:
+                crear_empresa_con_prueba(empresa, admin_user, password_temporal, actor=request.user, plan=plan)
+            except IdentidadDuplicada:
+                messages.error(request, 'El NIT, el correo o el usuario ya están registrados.')
+                return render(request, 'platform_admin/empresa_form.html', {
+                    'empresa_form': empresa_form, 'admin_form': admin_form, 'plan_form': plan_form,
+                    'titulo': 'Nueva empresa', 'seccion_activa': 'empresas',
+                })
 
             # Se guarda una sola vez en la sesión para mostrarla en la
             # pantalla de confirmación; `empresa_created` la retira de la
