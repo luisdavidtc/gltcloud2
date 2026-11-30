@@ -1,6 +1,7 @@
 import uuid
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 
 from django import forms
 from django.contrib import messages
@@ -235,10 +236,12 @@ def adjunto(request, pk):
         AdjuntoCompra.objects.select_related('compra__escaneo_factura'),
         pk=pk, compra__empresa=obtener_empresa_actual(request),
     )
+    escaneo = getattr(documento.compra, 'escaneo_factura', None)
+    nombre_original = escaneo.nombre_archivo if escaneo and escaneo.archivo.name == documento.archivo.name else ''
+    if nombre_original and escaneo.contenido_archivo is not None:
+        return FileResponse(BytesIO(escaneo.contenido_archivo), as_attachment=True, filename=nombre_original)
     try:
         archivo = documento.archivo.open('rb')
     except (FileNotFoundError, ValueError) as error:
         raise Http404 from error
-    escaneo = getattr(documento.compra, 'escaneo_factura', None)
-    nombre_original = escaneo.nombre_archivo if escaneo and escaneo.archivo.name == documento.archivo.name else ''
     return FileResponse(archivo, as_attachment=True, filename=nombre_original)

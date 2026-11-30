@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from inventory.models import Category, Product
 from platform_admin.models import EmpresaModulo, Modulo
@@ -22,6 +23,9 @@ from .models import Compra, EscaneoFactura
 
 class EscaneoFacturaTests(TestCase):
     def setUp(self):
+        entorno = patch.dict('os.environ', {'OPENAI_API_KEY': 'prueba-ocr'})
+        entorno.start()
+        self.addCleanup(entorno.stop)
         self.empresa = Empresa.objects.create(nombre_comercial='Compras OCR', nit='991001', estado='activa')
         self.usuario = get_user_model().objects.create_user(username='compras-ocr', empresa=self.empresa,
                                                            role='admin', es_dueno=True)
@@ -36,7 +40,7 @@ class EscaneoFacturaTests(TestCase):
         self.referencia = str(uuid.uuid4())
         self.factura = {
             'legible': True, 'proveedor': 'Suministros', 'nit': '900.101-1', 'numero_factura': 'OCR-01',
-            'fecha': '2025-01-12', 'descripcion': 'Útiles', 'total': 119, 'iva': 19, 'retencion': None,
+            'fecha': '2025-01-12', 'descripcion': 'Útiles', 'subtotal': 100, 'total': 119, 'iva': 19, 'retencion': None,
             'productos': [{
                 'nombre': 'Ratón de oficina', 'sku': 'MOUSE', 'codigo_barras': None, 'cantidad': 1,
                 'costo_unitario': 119, 'costo_unitario_sin_iva': 100, 'descuento': 0,
@@ -69,6 +73,7 @@ class EscaneoFacturaTests(TestCase):
             datos = respuesta.json()
             self.assertEqual(datos['productos'][0]['producto']['id'], self.producto.pk)
             self.assertEqual(datos['proveedor_existente']['id'], self.proveedor.pk)
+            self.assertEqual(datos['subtotal'], 100)
 
             url = reverse('purchases:purchase_create')
             sin_verificar = self.client.post(url, self.compra_post())
@@ -128,11 +133,11 @@ class EscaneoFacturaTests(TestCase):
             ('application/pdf', 'input_file', 'file_data'),
             ('image/webp', 'input_image', 'image_url'),
         ):
-            with self.subTest(mime=mime), patch.dict('os.environ', {'OPENAI_API_KEY': 'prueba-ocr'}), patch(
+            with self.subTest(mime=mime), patch(
                 'purchases.facturas_ocr.urlopen', return_value=BytesIO(json.dumps(salida).encode()),
             ) as llamada, patch('purchases.facturas_ocr._texto_de_apoyo', return_value='Factura de ejemplo'):
                 archivo = BytesIO(b'documento')
-                datos = extraer_factura(archivo, mime)
+                datos = extraer_factura(archivo, mime, token='prueba-ocr')
                 cuerpo = json.loads(llamada.call_args.args[0].data)
                 contenido = cuerpo['input'][0]['content'][0]
                 self.assertEqual(contenido['type'], tipo)
@@ -142,3 +147,39 @@ class EscaneoFacturaTests(TestCase):
                 self.assertEqual(cuerpo['text']['format']['type'], 'json_schema')
                 self.assertEqual(datos['productos'][0]['confianza'], 96)
                 self.assertEqual(archivo.tell(), 0)
+
+
+    def test_scan_requiere_llave_y_rechaza_otro_escaneo_activo(self):
+        with patch.dict('os.environ', {'OPENAI_API_KEY': ''}):
+            respuesta = self.escanear()
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json()['error'], 'Configura OPENAI_API_KEY para escanear facturas')
+        activo = EscaneoFactura.objects.create(empresa=self.empresa, usuario=self.usuario, estado='procesando')
+        self.assertEqual(self.escanear().status_code, 429)
+        EscaneoFactura.objects.filter(pk=activo.pk).update(creado=timezone.now() - timedelta(minutes=11))
+        self.assertEqual(self.escanear().status_code, 200)
+        activo.refresh_from_db()
+        self.assertEqual(activo.estado, 'error_servicio')
+
+
+    def test_archivo_grande_se_reune_y_escanea_una_sola_vez(self):
+        url = reverse('scan_factura')
+        carga_id = str(uuid.uuid4())
+        max_parte = 4 * 1024 * 1024
+        pdf = self.archivo.ljust(max_parte * 2 + 30, b' ')
+        base = {'carga_id': carga_id, 'referencia_compra': self.referencia}
+
+        def parte(offset, ultimo=False):
+            return self.client.post(url, {
+                **base, 'offset': str(offset), 'ultima': '1' if ultimo else '0',
+                'archivo': SimpleUploadedFile('factura-grande.pdf', pdf[offset:offset + max_parte]),
+            })
+
+        with patch('purchases.views_facturas.extraer_factura', return_value=self.factura) as extraer:
+            self.assertEqual(parte(0).status_code, 202)
+            self.assertEqual(self.escanear().status_code, 429)
+            self.assertEqual(parte(max_parte * 2, ultimo=True).status_code, 409)
+            self.assertEqual(parte(max_parte).status_code, 202)
+            self.assertEqual(parte(max_parte * 2, ultimo=True).status_code, 200)
+            extraer.assert_called_once()
+        self.assertEqual(bytes(EscaneoFactura.objects.get(pk=carga_id).contenido_archivo), pdf)

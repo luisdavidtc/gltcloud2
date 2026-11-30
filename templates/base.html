@@ -496,6 +496,17 @@
                         <i class="bi bi-people"></i> <span class="erp-nav-text">Usuario</span>
                     </a>
                     {% endif %}
+                    {% if request.rol_en_empresa == 'admin' %}
+                    <a href="#submenuIntegracionesIA" class="nav-link" data-bs-toggle="collapse" role="button"
+                       aria-controls="submenuIntegracionesIA" aria-expanded="{% if request.resolver_match.view_name == 'company:inteligencia_artificial' %}true{% else %}false{% endif %}">
+                        <i class="bi bi-plug"></i> <span class="erp-nav-text">Integraciones</span>
+                    </a>
+                    <div id="submenuIntegracionesIA" class="collapse erp-submenu{% if request.resolver_match.view_name == 'company:inteligencia_artificial' %} show{% endif %}">
+                        <a href="{% url 'company:inteligencia_artificial' %}" class="nav-link{% if request.resolver_match.view_name == 'company:inteligencia_artificial' %} active{% endif %}">
+                            <i class="bi bi-stars"></i> <span class="erp-nav-text">Inteligencia artificial</span>
+                        </a>
+                    </div>
+                    {% endif %}
                     {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-api' %}" class="nav-link">
                         <i class="bi bi-code-slash"></i> <span class="erp-nav-text">API</span>

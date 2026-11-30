@@ -588,3 +588,14 @@ class MigracionEmpresa(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['empresa', 'tipo', 'huella'], name='migracion_empresa_archivo_unico'),
         ]
+
+
+class ConfiguracionIA(models.Model):
+    empresa = models.OneToOneField('tenants.Empresa', on_delete=models.CASCADE)
+    openai_api_key = models.TextField(blank=True, editable=False)
+    escaneo_activo = models.BooleanField(default=True)
+    conexion_verificada = models.CharField(max_length=64, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = 'Configuración de IA'
+        verbose_name_plural = 'Configuraciones de IA'

@@ -41,6 +41,7 @@ from accounts.decorators import puede_compartir_catalogo, role_required
 from activos.models import Categoria
 from activos.services import validar_responsable
 from cashregister import services as cashregister_services
+from company.openai_config import CifradoNoDisponible, configuracion_ia, credencial_openai
 from core.modulos import requiere_modulo
 from inventory.cantidades import cantidad_decimal, cantidad_json
 from inventory.models import Category, Product, ProductoEmpresa, TipoIVA
@@ -597,7 +598,16 @@ def purchase_create(request, pk=None):
             'cupo_credito': str(prov.cupo_credito),
         }
 
+    estado_escaneo = 'desactivado'
+    if compra_existente is None:
+        config_ia = configuracion_ia(empresa)
+        if config_ia.escaneo_activo:
+            try:
+                estado_escaneo = 'listo' if credencial_openai(config_ia).llave else 'sin_llave'
+            except CifradoNoDisponible:
+                estado_escaneo = 'error_cifrado'
     contexto = {
+        'estado_escaneo': estado_escaneo,
         'form': form,
         'titulo': f'Editar compra {compra_existente.numero}' if compra_existente else 'Nueva compra',
         'seccion_activa': 'compras',

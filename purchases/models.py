@@ -826,5 +826,14 @@ class EscaneoFactura(models.Model):
     nombre_archivo = models.CharField(max_length=255)
     archivo = models.FileField(upload_to='compras/escaneos/%Y/%m/')
     estado = models.CharField(max_length=20, default='pendiente')
+    contenido_archivo = models.BinaryField(null=True, editable=False)
     extraccion = models.JSONField(default=dict)
     revisiones = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['usuario'], condition=models.Q(estado__in=('cargando', 'procesando')),
+                name='un_escaneo_ocr_procesando_por_usuario',
+            ),
+        ]
