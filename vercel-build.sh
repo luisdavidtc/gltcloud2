@@ -8,6 +8,7 @@ case "${VERCEL_ENV:-}" in
             exit 1
         fi
         PGSSLMODE=require python manage.py migrate accounting --noinput
+        PGSSLMODE=require python manage.py migrate purchases --noinput
         ;;
     preview|development)
         ;;

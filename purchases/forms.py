@@ -15,6 +15,7 @@ from inventory.forms import PrecioField
 from inventory.models import Category, Product, UnidadMedida
 from providers.models import Proveedor
 
+from .facturas_ocr import validar_archivo
 from .models import Compra
 
 
@@ -117,22 +118,8 @@ class CompraForm(forms.ModelForm):
 
     def clean_adjunto(self):
         archivo = self.cleaned_data['adjunto']
-        if archivo is None:
-            return None
-        if archivo.size > 5 * 1024 * 1024:
-            raise forms.ValidationError('El documento no puede superar 5 MB.')
-        cabecera = archivo.read(12)
-        archivo.seek(0)
-        extension = archivo.name.rsplit('.', 1)[-1].lower()
-        valido = {
-            'pdf': cabecera.startswith(b'%PDF-'),
-            'jpg': cabecera.startswith(b'\xff\xd8\xff'),
-            'jpeg': cabecera.startswith(b'\xff\xd8\xff'),
-            'png': cabecera.startswith(b'\x89PNG\r\n\x1a\n'),
-            'webp': cabecera[:4] == b'RIFF' and cabecera[8:12] == b'WEBP',
-        }
-        if not valido.get(extension):
-            raise forms.ValidationError('Adjunta un documento PDF, JPG, PNG o WEBP válido.')
+        if archivo is not None:
+            validar_archivo(archivo, limite=5 * 1024 * 1024)
         return archivo
 
     def clean_descuento_porcentaje(self):

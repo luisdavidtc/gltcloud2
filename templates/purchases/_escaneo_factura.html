@@ -1,0 +1,37 @@
+<div class="modal fade" id="facturaOCRModal" tabindex="-1" aria-labelledby="facturaOCRTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="facturaOCRTitulo">Escanear factura</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="facturaOCRZona" class="factura-ocr-zona p-3 text-center rounded mb-3">
+                    <p class="mb-2">Arrastra tu factura aquí. JPG, PNG, WEBP o PDF, hasta 10 MB.</p>
+                    <button type="button" class="btn btn-sm btn-outline-success" id="facturaOCRSeleccionar">
+                        Seleccionar archivo
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success d-inline-block d-lg-none" id="facturaOCRCamara">
+                        <i class="bi bi-camera" aria-hidden="true"></i> Tomar foto
+                    </button>
+                </div>
+                <input type="file" id="facturaOCRArchivo" accept=".jpg,.jpeg,.png,.webp,.pdf" hidden>
+                <input type="file" id="facturaOCRCaptura" accept="image/*" capture="environment" hidden>
+                <div id="facturaOCRVista" hidden>
+                    <div class="border rounded p-2 text-center mb-2">
+                        <img id="facturaOCRImagen" class="img-fluid factura-ocr-imagen" alt="Vista previa de la factura" hidden>
+                        <iframe id="facturaOCRPdf" class="w-100 factura-ocr-pdf" title="Vista previa de la factura PDF" hidden></iframe>
+                        <a id="facturaOCRPdfEnlace" class="small d-block" target="_blank" rel="noopener" hidden>Ver PDF</a>
+                    </div>
+                    <p id="facturaOCRNombre" class="small text-break fw-semibold"></p>
+                </div>
+                <div id="facturaOCREstado" role="status" aria-live="polite"></div>
+                <progress id="facturaOCRProgreso" class="factura-ocr-progreso w-100" aria-label="Progreso del escaneo" hidden></progress>
+                <div class="alert alert-danger mb-0" id="facturaOCRError" role="alert" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="facturaOCRCerrar">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -12,10 +12,12 @@
 
 {% block content %}
 <form method="post" enctype="multipart/form-data" id="compraForm" data-abre-comprobante
+      data-factura-ocr-url="{% url 'scan_factura' %}"
       data-proveedores-url="{% url 'purchases:provider_search' %}"
       data-productos-url="{% url 'purchases:product_search' %}"
       data-imagen-generica-url="{% static 'img/producto-generico.png' %}">
     {% csrf_token %}{{ form.referencia_compra }}
+    <input type="hidden" name="escaneo_factura" id="facturaOCRId">
     {% if form.errors %}<div class="alert alert-danger">{{ form.errors }}</div>{% endif %}
     {% if compra_existente %}
         <input type="hidden" name="costos_incluyen_iva" value="{{ costos_con_iva|yesno:'1,0' }}">
@@ -59,12 +61,17 @@
             <div class="erp-card p-3 p-md-4 erp-animate-in">
                 <div class="erp-pos-section-label"><i class="bi bi-box-seam"></i> Productos de la compra</div>
                 {% if not compra_existente %}
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold mb-1" for="id_costos_incluyen_iva">¿El precio incluye IVA?</label>
-                    <select class="form-select form-select-sm w-auto" name="costos_incluyen_iva" id="id_costos_incluyen_iva">
-                        <option value="1"{% if costos_con_iva %} selected{% endif %}>Sí</option>
-                        <option value="0"{% if not costos_con_iva %} selected{% endif %}>No</option>
-                    </select>
+                <div id="facturaOCRBarra" class="mb-3 d-flex align-items-end gap-3 flex-wrap rounded">
+                    <button type="button" id="facturaOCRSubir" class="btn factura-ocr-boton" aria-haspopup="dialog" aria-controls="facturaOCRModal">
+                        <i class="bi bi-camera me-1" aria-hidden="true"></i> Subir foto de factura (IA)
+                    </button>
+                    <div>
+                        <label class="form-label small fw-semibold mb-1" for="id_costos_incluyen_iva">¿El precio incluye IVA?</label>
+                        <select class="form-select form-select-sm w-auto" name="costos_incluyen_iva" id="id_costos_incluyen_iva">
+                            <option value="1"{% if costos_con_iva %} selected{% endif %}>Sí</option>
+                            <option value="0"{% if not costos_con_iva %} selected{% endif %}>No</option>
+                        </select>
+                    </div>
                 </div>
                 {% endif %}
                 <div class="position-relative mb-3">
@@ -74,6 +81,10 @@
                     <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
                 </div>
 
+                <div id="facturaOCRRevision" class="alert alert-info py-2 small" role="status" hidden>
+                    Revisa las filas detectadas y marca cada una como verificada antes de confirmar.
+                    <span id="facturaOCRPendientes" class="fw-semibold"></span>
+                </div>
                 <div class="table-responsive">
                     <table class="table erp-cart-table align-middle mb-0" id="itemsTabla">
                         <thead>
@@ -94,6 +105,11 @@
                         </tbody>
                     </table>
                 </div>
+                <nav id="facturaOCRPaginacion" aria-label="Páginas de productos" class="mt-3 text-end" hidden>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-pagina="-1">Anterior</button>
+                    <span class="small mx-2" aria-live="polite"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-pagina="1">Siguiente</button>
+                </nav>
             </div>
 
             {% if puede_repartir %}
@@ -123,6 +139,9 @@
                            placeholder="Buscar por nombre, NIT o teléfono (F3)">
                     <div id="proveedorResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
                 </div>
+                <button type="button" id="facturaOCRProveedorNuevo" class="btn btn-sm btn-outline-success mt-2" hidden>
+                    Crear proveedor rápido
+                </button>
                 {{ form.proveedor }}
                 {% for error in form.proveedor.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 <div id="proveedorSeleccionado" class="erp-cliente-chip d-none mt-2 flex-column align-items-start">
@@ -171,7 +190,11 @@
                         <div class="col-12"><label class="form-label" for="{{ form.tipo_documento.id_for_label }}">Tipo de documento</label>{{ form.tipo_documento }}</div>
                         <div class="col-md-6"><label class="form-label" for="{{ form.fecha_documento.id_for_label }}">Fecha del documento</label>{{ form.fecha_documento }}</div>
                         <div class="col-md-6"><label class="form-label" for="{{ form.vencimiento_documento.id_for_label }}">Vencimiento</label>{{ form.vencimiento_documento }}</div>
-                        <div class="col-12"><label class="form-label" for="{{ form.adjunto.id_for_label }}">Adjunto (máx. 5 MB)</label>{{ form.adjunto }}</div>
+                        <div class="col-12"><label class="form-label" for="{{ form.adjunto.id_for_label }}">Adjuntar otro documento (máx. 5 MB)</label>{{ form.adjunto }}
+                            <div id="facturaOCRAdjunto" class="small border rounded p-2 mt-2 text-break" hidden>
+                                <i class="bi bi-paperclip" aria-hidden="true"></i> <span></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -204,6 +227,11 @@
                     <dt class="col-7 fw-bold border-top pt-2">Total compra</dt>
                     <dd class="col-5 text-end fw-bold fs-4 border-top pt-2 erp-total-a-pagar" id="resumenTotal">$ 0</dd>
                 </dl>
+                <div id="facturaOCRTotales" class="small text-muted" hidden></div>
+                <div id="facturaOCRDiferencia" class="alert alert-warning mt-2 mb-0 small" role="alert" hidden>
+                    El total calculado no coincide con el total de la factura. Revisa los valores.
+                </div>
+                <div id="facturaOCRValidacion" class="alert alert-warning mt-2 mb-0 small" role="alert" tabindex="-1" hidden></div>
                 <button type="submit" name="accion" value="confirmar" class="btn erp-btn-confirmar w-100 mt-3">
                     <i class="bi bi-check-circle-fill"></i>
                     <span class="d-block">Confirmar compra</span>
@@ -218,14 +246,13 @@
             <div class="erp-card p-3 erp-animate-in">
                 <div class="erp-pos-section-label"><i class="bi bi-chat-left-text"></i> Observaciones</div>
                 {{ form.observaciones }}
-                <p class="text-muted small mt-2 mb-0">
-                    <i class="bi bi-paperclip"></i> Los adjuntos (PDF/imagen de la factura) se podrán
-                    subir desde el detalle de la compra una vez confirmada.
-                </p>
             </div>
         </div>
     </div>
 </form>
+
+{% include 'purchases/_escaneo_factura.html' %}
+{% include 'providers/_modal_nuevo_proveedor.html' %}
 
 <div class="modal fade" id="productoRapidoModal" tabindex="-1" aria-labelledby="productoRapidoTitulo" aria-hidden="true">
     <div class="modal-dialog">
@@ -244,6 +271,10 @@
                         {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
                     </div>
                 {% endfor %}
+                <div id="facturaOCRCostoRapido" class="mb-3" hidden>
+                    <label class="form-label" for="facturaOCRCostoProducto">Costo unitario de la compra</label>
+                    <input type="number" class="form-control" id="facturaOCRCostoProducto" min="0" step="0.01" disabled>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -268,6 +299,18 @@
                     </a>
                     {% endif %}
                     <input type="hidden" name="producto_id" class="prod-id">
+                    <input type="hidden" name="ocr_indice" value="">
+                    <div class="ocr-fila small mt-1" hidden>
+                        <small class="ocr-nombre d-block text-muted"></small>
+                        <span class="badge ocr-confianza"></span>
+                        <span class="badge text-bg-warning ocr-producto-nuevo" hidden>Producto nuevo</span>
+                        <label class="d-block mt-1 fw-semibold text-success">
+                            <input class="form-check-input ocr-verificado" type="checkbox" name="ocr_verificado"> Verificado
+                        </label>
+                        <button type="button" class="btn btn-sm btn-outline-success mt-1 ocr-crear" hidden>Crear producto rápido</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-1 ocr-vincular" hidden>Vincular existente</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-1 ocr-editar">Editar</button>
+                    </div>
                 </div>
             </div>
         </td>
@@ -307,6 +350,14 @@
 {% block extra_css %}
 <link href="{% static 'css/pos.css' %}" rel="stylesheet">
 <style>
+.factura-ocr-boton { background: #0F3D2E; color: white; }
+.factura-ocr-boton:hover, .factura-ocr-boton:focus-visible { background: #176047; color: white; }
+.factura-ocr-zona { border: 2px dashed #45806b; background: #f5faf7; color: #0F3D2E; }
+.factura-ocr-arrastrando { outline: 2px dashed #198754; outline-offset: 3px; }
+.factura-ocr-imagen { max-height: 44vh; object-fit: contain; }
+.factura-ocr-pdf { height: 40vh; border: 0; }
+.factura-ocr-progreso { accent-color: #198754; }
+#facturaOCRModal [hidden], #itemsBody tr[hidden], #itemsBody .item-fila [hidden] { display: none !important; }
 .compra-total-encabezado {
     position: absolute;
     top: 50%;
@@ -340,7 +391,9 @@
 
 {% block extra_js %}
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
-<script src="{% static 'js/purchase_form.js' %}?v=compras-iva-1"></script>
+<script src="{% static 'js/providers_modal.js' %}"></script>
+<script src="{% static 'js/purchase_invoice_scan.js' %}?v=1"></script>
+<script src="{% static 'js/purchase_form.js' %}?v=ocr-1"></script>
 <script src="{% static 'js/purchase_receipt.js' %}?v=1"></script>
 {% if puede_repartir %}<script src="{% static 'js/purchase_reparto.js' %}?v=unidades-1"></script>{% endif %}
 {% endblock %}
