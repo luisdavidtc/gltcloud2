@@ -35,7 +35,15 @@ class CajaConfigurada(models.Model):
     exigir_denominaciones = models.BooleanField('Exigir denominaciones al cerrar', default=True)
     apertura_desde = models.TimeField('Hora mínima de apertura', null=True, blank=True)
     cierre_a_las = models.TimeField('Hora de cierre automático', null=True, blank=True)
-    historial = AuditedHistoricalRecords(m2m_fields=['operadores', 'metodos'])
+    requiere_pin_eliminacion = models.BooleanField(
+        'Requerir clave para eliminar producto del carrito', default=True,
+    )
+    pin_eliminacion_intentos = models.PositiveSmallIntegerField(default=0, editable=False)
+    pin_eliminacion_bloqueado_hasta = models.DateTimeField(null=True, editable=False)
+    historial = AuditedHistoricalRecords(
+        m2m_fields=['operadores', 'metodos'],
+        excluded_fields=['pin_eliminacion_intentos', 'pin_eliminacion_bloqueado_hasta'],
+    )
 
     class Meta:
         ordering = ['nombre']
@@ -99,8 +107,13 @@ class CashSession(models.Model):
     motivo_cierre = models.CharField('Motivo del cierre', max_length=150, blank=True)
     cierre_automatico_detectado_en = models.DateTimeField('Detección del cierre automático', null=True, blank=True)
 
+    pin_eliminacion_intentos = models.PositiveSmallIntegerField(default=0, editable=False)
+    pin_eliminacion_bloqueado_hasta = models.DateTimeField(null=True, editable=False)
+
     # El arqueo, diferencia y motivo se incluyen en cada snapshot auditado.
-    historial = AuditedHistoricalRecords()
+    historial = AuditedHistoricalRecords(excluded_fields=[
+        'pin_eliminacion_intentos', 'pin_eliminacion_bloqueado_hasta',
+    ])
 
     class Meta:
         verbose_name = 'Sesión de caja'

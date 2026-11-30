@@ -4,6 +4,9 @@
 {% block page_title %}Dispositivos confiables{% endblock %}
 
 {% block content %}
+{% if user.es_dueno and es_dueno_actual %}
+<a class="btn btn-sm btn-outline-secondary mb-3" href="{% url 'accounts:seguridad_pin_pos' %}">Seguridad · PIN del POS</a>
+{% endif %}
 <div class="erp-card p-3 p-md-4 erp-animate-in">
     <div class="d-flex align-items-center justify-content-between mb-3">
         <p class="text-muted small mb-0">

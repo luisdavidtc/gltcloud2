@@ -8,8 +8,10 @@ from django.contrib import admin
 from django.urls import include, path
 
 from purchases.views_facturas import scan_factura
+from sales.pin_eliminacion import validar_pin_eliminacion
 
 urlpatterns = [
+    path('api/pos/validar-pin-eliminacion', validar_pin_eliminacion, name='validar_pin_eliminacion'),
     path('api/compras/scan-factura', scan_factura, name='scan_factura'),
     path("cotizaciones/", include("cotizaciones.urls", namespace="cotizaciones")),
     path('admin/', admin.site.urls),

@@ -13,6 +13,7 @@ urlpatterns = [
     path('<int:pk>/arqueo-pos/', arqueos.arqueo_pos, name='arqueo_pos'),
     path('arqueos/', arqueos.arqueos, name='arqueos'),
     path('configuracion/', arqueos.configuracion, name='configuracion'),
+    path('configuracion/<int:pk>/pin/', arqueos.configuracion_pin, name='configuracion_pin'),
     path('configuracion/<int:pk>/', arqueos.configuracion, name='configuracion_editar'),
     path('<int:pk>/arqueos/', arqueos.parcial, name='parcial'),
     path('<int:pk>/arqueos/<int:arqueo_pk>/ticket/', arqueos.parcial_ticket, name='parcial_ticket'),

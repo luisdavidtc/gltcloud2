@@ -13,6 +13,17 @@
     <div class="small text-muted">
         {% for metodo in caja.metodos.all %}{{ metodo.nombre }}{% if not metodo.activo %} (inactivo){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Sin métodos asignados{% endfor %}
     </div>
+    {% if puede_configurar_pin %}
+    <form method="post" action="{% url 'cashregister:configuracion_pin' caja.pk %}" class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% csrf_token %}
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" name="requiere_pin" value="1"
+                   id="pinCaja{{ caja.pk }}"{% if caja.requiere_pin_eliminacion %} checked{% endif %}>
+            <label class="form-check-label small" for="pinCaja{{ caja.pk }}">Requerir clave para eliminar producto del carrito</label>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Guardar protección</button>
+    </form>
+    {% endif %}
 </li>
 {% empty %}<li class="list-group-item">Esta sucursal todavía no tiene cajas configuradas.</li>{% endfor %}
 </ul>

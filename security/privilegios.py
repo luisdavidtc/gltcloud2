@@ -286,6 +286,7 @@ def restriccion_rol(rol, codigo):
 PERMISOS_AUXILIARES = {
     'sales:client_search': ('ventas.crear',),
     'sales:product_search': ('ventas.crear',),
+    'validar_pin_eliminacion': ('ventas.crear',),
     'purchases:product_search': (
         'compras.crear', 'compras.editar', 'compras.ordenes_crear', 'compras.recepciones_crear',
     ),

@@ -479,6 +479,8 @@ def sale_create(request):
                             cantidades[idx] if idx < len(cantidades) else 0, producto.unidad_medida,
                         )
                         if cantidad <= 0:
+                            if request.POST.get('origen') == 'pos':
+                                raise ValueError(f'Indica una cantidad mayor que cero para "{producto.nombre}".')
                             continue
 
                         # Validar stock disponible (stock real por empresa).

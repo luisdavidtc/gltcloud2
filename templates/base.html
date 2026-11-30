@@ -491,6 +491,11 @@
                         <i class="bi bi-cash-coin"></i> <span class="erp-nav-text">Caja</span>
                     </a>
                     {% endif %}
+                    {% if user.es_dueno and es_dueno_actual %}
+                    <a href="{% url 'accounts:seguridad_pin_pos' %}" class="nav-link">
+                        <i class="bi bi-shield-lock"></i> <span class="erp-nav-text">Mi perfil · Seguridad</span>
+                    </a>
+                    {% endif %}
                     {% if request|puede:'usuarios.ver' %}
                     <a href="{% url 'accounts:user_list' %}" class="nav-link">
                         <i class="bi bi-people"></i> <span class="erp-nav-text">Usuario</span>

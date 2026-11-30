@@ -1,0 +1,39 @@
+#ventaForm .pos-quitar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .125rem;
+    min-width: 2.25rem;
+    min-height: 2rem;
+    padding: .125rem .25rem;
+    border: 0;
+    background: transparent;
+    color: var(--bs-secondary-color);
+    opacity: 0;
+}
+
+#ventaForm .pos-quitar .bi-lock { font-size: .65rem; }
+#ventaForm .item-fila:hover .pos-quitar,
+#ventaForm .item-fila:focus-within .pos-quitar {
+    opacity: 1;
+}
+#ventaForm .pos-quitar:hover,
+#ventaForm .pos-quitar:focus-visible {
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+@media (any-pointer: coarse), (hover: none) {
+    #ventaForm .pos-quitar { opacity: .8; }
+}
+#posPinEliminacion .pos-pin-confirmar {
+    --bs-btn-bg: #0F3D2E;
+    --bs-btn-border-color: #0F3D2E;
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: #15533f;
+    --bs-btn-hover-border-color: #15533f;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #0F3D2E;
+    --bs-btn-active-color: #fff;
+    --bs-btn-disabled-bg: #0F3D2E;
+    --bs-btn-disabled-color: #fff;
+}
