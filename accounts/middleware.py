@@ -19,6 +19,7 @@ from django.shortcuts import redirect
 # loguearse ni ver el formulario que se le está pidiendo).
 RUTAS_SIEMPRE_PERMITIDAS = (
     '/cuentas/',
+    '/registro/',
     '/admin/',
     '/static/',
     '/media/',

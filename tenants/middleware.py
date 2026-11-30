@@ -89,6 +89,7 @@ RUTAS_SIEMPRE_PERMITIDAS = (
     '/superadmin/',
     '/admin/',
     '/cuentas/',
+    '/registro/',
     '/licencia/',
     '/tienda/',  # tienda pública: se decide por slug, no por la empresa del usuario ERP
     '/portal/',  # portal ciudadano (demo): público, no depende de la empresa del usuario ERP

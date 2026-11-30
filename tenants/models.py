@@ -33,6 +33,8 @@ en vez de fusionar ambos conceptos y arriesgar romper todo lo que ya lee
 `Company` como si fuera única.
 """
 
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -335,3 +337,25 @@ class Suscripcion(models.Model):
 
     def __str__(self):
         return f'{self.empresa} — {self.plan} ({self.get_estado_display()})'
+
+
+class RegistroEmpresaPendiente(models.Model):
+    """Solicitud de alta pública y constancia de verificación de correo."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    propietario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='registro_empresa',
+    )
+    empresa = models.OneToOneField(Empresa, on_delete=models.CASCADE, related_name='registro_publico')
+    correo = models.EmailField()
+    motivos = models.JSONField(default=list)
+    detalles = models.TextField(blank=True)
+    verificado_en = models.DateTimeField(null=True, blank=True)
+
+
+class IntentosRegistroEmpresa(models.Model):
+    """Límite de solicitudes compartido por los procesos del ERP."""
+
+    clave = models.CharField(max_length=96, primary_key=True)
+    ventana = models.BigIntegerField(db_index=True)
+    total = models.PositiveSmallIntegerField(default=0)
