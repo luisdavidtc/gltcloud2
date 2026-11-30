@@ -4,6 +4,7 @@ import logging
 import os
 from functools import partial
 from ipaddress import ip_address
+from smtplib import SMTPRecipientsRefused, SMTPResponseException
 from uuid import UUID
 
 from django.conf import settings
@@ -73,8 +74,18 @@ def _enviar_verificacion(correo, enlace):
             'El enlace vence en 48 horas. Si no solicitaste el registro, ignora este correo.',
             settings.DEFAULT_FROM_EMAIL, [correo],
         )
-    except OSError:
-        logger.warning('Falló el envío de un correo de verificación de registro.')
+    except SMTPResponseException as error:
+        logger.warning(
+            'Falló el envío de un correo de verificación de registro: %s (SMTP %d).',
+            type(error).__name__, error.smtp_code,
+        )
+    except SMTPRecipientsRefused:
+        logger.warning('Falló el envío de un correo de verificación de registro: destinatario rechazado.')
+    except OSError as error:
+        logger.warning(
+            'Falló el envío de un correo de verificación de registro: %s (errno=%s).',
+            type(error).__name__, error.errno,
+        )
 
 
 def _programar_verificacion(request, registro):
