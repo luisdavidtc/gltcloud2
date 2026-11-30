@@ -54,6 +54,10 @@
 {% url 'cotizaciones:pos_guardar' as pos_guardar_url %}
 {% url 'cotizaciones:pos_cliente' 0 as pos_cliente_url %}
 <form method="post" id="ventaForm"
+      data-validar-pin-url="{% url 'validar_pin_eliminacion' %}"
+      data-caja-pin="{{ sesion_caja_activa.caja_id|default_if_none:'' }}"
+      data-carrito-memoria="glt:pos:carrito:{{ request.empresa.pk }}:{{ user.pk }}:{{ sesion_caja_activa.pk }}"
+      {% if venta_exitosa %}data-carrito-vendido{% endif %}
       {% if request.empresa.pk %}data-responsable-memoria="glt:pos:responsable:{{ request.empresa.pk }}:{{ user.pk }}"{% endif %}
       {% if not form.is_bound %}data-restaurar-responsable{% endif %}
       data-cotizacion-guardar-url="{{ pos_guardar_url }}"
@@ -677,6 +681,8 @@
     </div>
 </div>
 
+{% include 'sales/_pin_eliminacion.html' %}
+
 <!-- Plantilla de fila de ítem -->
 <template id="filaItemTemplate">
     <tr class="item-fila">
@@ -709,7 +715,10 @@
             </label>
         </td>
         <td class="text-end fw-semibold subtotal-celda">$ 0</td>
-        <td><button type="button" class="btn btn-sm erp-btn-quitar quitar"><i class="bi bi-trash"></i></button></td>
+        <td><button type="button" class="btn pos-quitar quitar" aria-label="Quitar producto" title="Quitar producto">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+            {% if not sesion_caja_activa.caja_id or sesion_caja_activa.caja.requiere_pin_eliminacion %}<i class="bi bi-lock" aria-hidden="true"></i>{% endif %}
+        </button></td>
     </tr>
 </template>
 {% endif %}
@@ -817,6 +826,7 @@
 <link href="{% static 'css/pos.css' %}" rel="stylesheet">
 <link href="{% static 'css/pos_layout.css' %}" rel="stylesheet">
 <link href="{% static 'css/pos_documentos.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos_pin_eliminacion.css' %}" rel="stylesheet">
 <style>
 .pos-encabezado-caja { display: inline-flex; align-items: center; gap: .65rem; }
 .pos-selector-caja { display: inline-grid; place-items: center; width: 38px; height: 36px; padding: 0; background: #fff; }
@@ -939,7 +949,8 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/pos_offline.js' %}"></script>
 <script src="{% static 'js/clients_modal.js' %}"></script>
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
-<script src="{% static 'js/sale_form.js' %}?v=total-encabezado-pos"></script>
+<script src="{% static 'js/pos_pin_eliminacion.js' %}?v=1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=pin-eliminacion-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

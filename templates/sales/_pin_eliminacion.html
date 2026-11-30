@@ -1,0 +1,22 @@
+<div class="modal fade" id="posPinEliminacion" tabindex="-1" aria-labelledby="posPinTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <form class="modal-content" id="posPinFormulario">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6" id="posPinTitulo">Eliminación bloqueada</h2>
+            </div>
+            <div class="modal-body">
+                <p class="small" id="posPinDescripcion">Solo el administrador o dueño puede eliminar este producto.</p>
+                <label class="form-label small fw-semibold" for="posPinClave">Clave del administrador</label>
+                <input class="form-control" type="password" id="posPinClave" maxlength="4" required
+                       pattern="[0-9]{4}" inputmode="numeric" autocomplete="off" placeholder="••••"
+                       aria-describedby="posPinAyuda posPinError">
+                <div class="form-text" id="posPinAyuda">Llamar al administrador para autorizar</div>
+                <div class="small text-muted mt-2" id="posPinError" role="status" hidden></div>
+            </div>
+            <div class="modal-footer flex-nowrap">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-sm pos-pin-confirmar" type="submit">Autorizar y eliminar</button>
+            </div>
+        </form>
+    </div>
+</div>

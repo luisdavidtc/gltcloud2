@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block page_title %}Mi perfil · Seguridad{% endblock %}
+{% block content %}
+<div class="erp-card p-4" style="max-width: 32rem">
+    <h2 class="h5">PIN del POS</h2>
+    <p class="text-muted small">Usa este PIN de cuatro dígitos para autorizar la eliminación de productos en tus cajas.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Guardar PIN</button>
+    </form>
+</div>
+{% endblock %}

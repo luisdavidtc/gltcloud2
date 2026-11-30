@@ -11,8 +11,9 @@ from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from accounts.pin_pos import es_dueno_pos
 from company.models import PaymentMethod
 from company.utils import obtener_configuracion_empresa
 from core.modulos import requiere_modulo
@@ -100,7 +101,10 @@ def configuracion(request, pk=None):
         try:
             with transaction.atomic():
                 if caja:
-                    CajaConfigurada.objects.select_for_update().get(pk=caja.pk)
+                    caja_vigente = CajaConfigurada.objects.select_for_update().get(pk=caja.pk)
+                    caja.requiere_pin_eliminacion = caja_vigente.requiere_pin_eliminacion
+                    caja.pin_eliminacion_intentos = caja_vigente.pin_eliminacion_intentos
+                    caja.pin_eliminacion_bloqueado_hasta = caja_vigente.pin_eliminacion_bloqueado_hasta
                     if CashSession.objects.filter(caja=caja, estado=CashSession.Estado.ABIERTA).exists():
                         raise ValueError('Cierra la sesión de esta caja antes de cambiar su configuración.')
                 form.save()
@@ -112,7 +116,24 @@ def configuracion(request, pk=None):
     return render(request, 'cashregister/configuracion.html', {
         'cajas': cajas.select_related('responsable').prefetch_related('metodos'), 'empresa_caja': empresa, 'form': form,
         'caja_editada': caja, 'seccion_activa': 'configuracion_empresa',
+        'puede_configurar_pin': es_dueno_pos(request),
     })
+
+
+@login_required
+@requiere_modulo('caja')
+@require_POST
+def configuracion_pin(request, pk):
+    if not es_dueno_pos(request):
+        raise PermissionDenied
+    with transaction.atomic():
+        caja = get_object_or_404(
+            CajaConfigurada.objects.select_for_update(), empresa=obtener_empresa_actual(request), pk=pk,
+        )
+        caja.requiere_pin_eliminacion = request.POST.get('requiere_pin') == '1'
+        caja.save(update_fields=['requiere_pin_eliminacion'])
+    messages.success(request, 'Protección del carrito actualizada.')
+    return redirect('cashregister:configuracion')
 
 
 @login_required

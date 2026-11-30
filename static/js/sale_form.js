@@ -31,6 +31,60 @@
     const filaTemplate = document.getElementById('filaItemTemplate');
 
     const descPctInput = document.getElementById('id_descuento_porcentaje');
+    const claveCarrito = form.dataset.carritoMemoria;
+    const productosCarrito = new Map();
+    let restaurandoCarrito = true;
+    let cobroEnCurso = false;
+
+    function puedeQuitarProductos() {
+        return !cobroEnCurso && !enviandoVenta && !document.getElementById('modalConfirmarVenta')?.hasAttribute('data-venta-exitosa');
+    }
+
+    const solicitarEliminacion = window.iniciarPinEliminacionPOS({
+        form, puedeEliminar: puedeQuitarProductos,
+        eliminar(filas) {
+            for (const fila of filas) {
+                productosCarrito.delete(fila);
+                fila.remove();
+            }
+            toggleVacia();
+            recalcularTotales();
+        },
+    });
+
+    function guardarCarrito() {
+        if (restaurandoCarrito || !claveCarrito) return;
+        const lineas = Array.from(productosCarrito, ([fila, producto]) => ({
+            producto,
+            cantidad: fila.querySelector('.cantidad').value || fila.dataset.cantidadValida,
+            modo: fila.querySelector('.precio-tipo').value,
+            precio: fila.querySelector('.precio').value,
+            descuento: fila.querySelector('.descuento').value,
+        }));
+        try {
+            if (lineas.length) sessionStorage.setItem(claveCarrito, JSON.stringify({lineas, descuento: descPctInput.value}));
+            else sessionStorage.removeItem(claveCarrito);
+        } catch {
+            // En navegación con almacenamiento desactivado el carrito sigue en memoria.
+        }
+    }
+
+    function restaurarCarrito() {
+        if (!claveCarrito) return;
+        try {
+            if (form.hasAttribute('data-carrito-vendido')) {
+                sessionStorage.removeItem(claveCarrito);
+                return;
+            }
+            const guardado = JSON.parse(sessionStorage.getItem(claveCarrito));
+            if (!Array.isArray(guardado?.lineas)) return;
+            if (descPctInput) descPctInput.value = guardado.descuento ?? '0';
+            for (const linea of guardado.lineas) agregarProducto(linea.producto, linea);
+        } catch {
+            // El borrador puede faltar o haber sido creado con otra versión.
+        }
+    }
+
 
     const resSubtotal = document.getElementById('resumenSubtotal');
     const resDescuento = document.getElementById('resumenDescuento');
@@ -214,7 +268,8 @@
             });
     }
 
-    function agregarProducto(p) {
+    function agregarProducto(p, borrador) {
+        if (!borrador && !puedeQuitarProductos()) return;
         // Si ya existe la fila, solo incrementa cantidad
         const existente = itemsBody.querySelector('.item-fila .prod-id[value="' + p.id + '"]');
         if (existente) {
@@ -247,7 +302,7 @@
         tipoPrecio.add(new Option(precios.personalizado === undefined
             ? 'Personalizado' : 'Personalizado · ' + formatear(precios.personalizado), 'personalizado'));
         precioInput.value = p.precio_venta;
-        let personalizado = precios.personalizado ?? p.precio_venta;
+        let personalizado = borrador?.modo === 'personalizado' ? borrador.precio : precios.personalizado ?? p.precio_venta;
         precioInput.addEventListener('input', () => { personalizado = precioInput.value; });
         tipoPrecio.addEventListener('change', () => {
             const editable = tipoPrecio.value === 'personalizado';
@@ -270,16 +325,41 @@
         if (img && p.imagen) { img.src = p.imagen; }
 
         // Eventos de la fila
-        fila.querySelector('.cantidad').addEventListener('input', () => { validarStock(fila); recalcularFila(fila); recalcularTotales(); });
+        const calcularCantidad = () => {
+            validarStock(fila);
+            recalcularFila(fila);
+            recalcularTotales();
+        };
         fila.querySelector('.precio').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
         fila.querySelector('.descuento').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
-        fila.querySelector('.quitar').addEventListener('click', () => { fila.remove(); toggleVacia(); recalcularTotales(); });
+        const quitar = fila.querySelector('.quitar');
+        quitar.setAttribute('aria-label', 'Quitar ' + p.nombre);
+        quitar.addEventListener('click', () => solicitarEliminacion([fila], quitar));
 
         // Stepper +/- de cantidad: solo cambia el valor del mismo input
         // .cantidad y dispara 'input' para reutilizar el recálculo de siempre.
         const qtyInput = fila.querySelector('.cantidad');
         cantidadesInventario.configurar(qtyInput, p.unidad_medida);
-        qtyInput.value = p.inventariable === false ? 1 : Math.min(1, Number(p.stock));
+        qtyInput.value = borrador?.cantidad ?? (p.inventariable === false ? 1 : Math.max(Number(qtyInput.min), Math.min(1, Number(p.stock))));
+        fila.dataset.cantidadValida = qtyInput.value;
+        qtyInput.required = true;
+        qtyInput.addEventListener('input', calcularCantidad);
+        qtyInput.addEventListener('blur', () => {
+            if (!qtyInput.value) qtyInput.value = fila.dataset.cantidadValida;
+            calcularCantidad();
+        });
+        if (borrador) {
+            const modo = borrador.modo;
+            if ([...tipoPrecio.options].some(opcion => opcion.value === modo)) {
+                tipoPrecio.value = modo;
+                const editable = modo === 'personalizado';
+                precioInput.hidden = !editable;
+                precioInput.readOnly = !editable;
+                precioInput.required = editable;
+                precioInput.value = editable ? personalizado : precios[modo];
+            }
+            fila.querySelector('.descuento').value = borrador.descuento ?? '0';
+        }
         const qtyDec = fila.querySelector('.qty-dec');
         const qtyInc = fila.querySelector('.qty-inc');
         if (qtyDec) {
@@ -297,23 +377,30 @@
 
         if (filaVacia) filaVacia.style.display = 'none';
         itemsBody.appendChild(fila);
+        productosCarrito.set(fila, p);
         recalcularFila(fila);
-        recalcularTotales();
+        if (!borrador) recalcularTotales();
 
         productoResultados.style.display = 'none';
         productoBuscar.value = '';
     }
 
     function validarStock(fila) {
-        if (fila.dataset.inventariable === 'false') return;
-        const stock = Number(fila.dataset.stock) || 0;
         const cantInput = fila.querySelector('.cantidad');
-        const cant = Number(cantInput.value) || 0;
-        if (cant > stock) {
-            cantInput.value = stock;
-            cantInput.classList.add('is-invalid');
-            setTimeout(() => cantInput.classList.remove('is-invalid'), 1200);
+        if (!cantInput.value) return;
+        if (Number(cantInput.value) < Number(cantInput.min)) {
+            cantInput.value = fila.dataset.cantidadValida;
+            return;
         }
+        if (fila.dataset.inventariable !== 'false') {
+            const stock = Number(fila.dataset.stock) || 0;
+            if (Number(cantInput.value) > stock) {
+                cantInput.value = stock >= Number(cantInput.min) ? stock : fila.dataset.cantidadValida;
+                cantInput.classList.add('is-invalid');
+                setTimeout(() => cantInput.classList.remove('is-invalid'), 1200);
+            }
+        }
+        fila.dataset.cantidadValida = cantInput.value;
     }
 
     function toggleVacia() {
@@ -323,7 +410,7 @@
     }
 
     function recalcularFila(fila) {
-        const cant = parseFloat(fila.querySelector('.cantidad').value) || 0;
+        const cant = Number(fila.querySelector('.cantidad').value || fila.dataset.cantidadValida) || 0;
         const precio = parseFloat(fila.querySelector('.precio').value) || 0;
         const desc = parseFloat(fila.querySelector('.descuento').value) || 0;
         const subtotal = cantidadesInventario.importeLinea(cant, precio, desc);
@@ -340,7 +427,7 @@
         let subtotal = 0;
         let ivaBruto = 0; // IVA contenido en el subtotal, antes del descuento global
         itemsBody.querySelectorAll('.item-fila').forEach(fila => {
-            const cant = parseFloat(fila.querySelector('.cantidad').value) || 0;
+            const cant = Number(fila.querySelector('.cantidad').value || fila.dataset.cantidadValida) || 0;
             const precio = parseFloat(fila.querySelector('.precio').value) || 0;
             const desc = parseFloat(fila.querySelector('.descuento').value) || 0;
             const ivaPct = parseFloat(fila.dataset.ivaPct) || 0;
@@ -369,6 +456,7 @@
         resTotal.textContent = formatear(total);
         if (importeTotalBoton) importeTotalBoton.textContent = resTotal.textContent;
 
+        guardarCarrito();
         return { subtotal, descValor, ivaValor, total };
     }
 
@@ -1014,19 +1102,13 @@
         actualizarFaltante();
     }
 
-    // Guarda de re-entrada: esta función corre en 'show.bs.modal' y termina
-    // llamando a modalConfirmar.show(), que vuelve a disparar ese evento.
-    // Sin la guarda se re-ejecutaba sin fin (RangeError en consola) y, en
-    // venta a crédito, borraba el estado al volver del selector de cliente.
-    let abriendoModalPago = false;
-
     function abrirModalConfirmar(evento) {
-        if (abriendoModalPago || modalConfirmarEl.hasAttribute('data-venta-exitosa')) return;
+        if (modalConfirmarEl.hasAttribute('data-venta-exitosa')) return;
         if (!validarAntesDeConfirmar()) {
             evento?.preventDefault();
             return;
         }
-        abriendoModalPago = true;
+        cobroEnCurso = true;
         totalesActuales = recalcularTotales();
         mostrarBloqueoPorCosto(totalesActuales);
         confTotal.textContent = formatear(totalesActuales.total);
@@ -1066,12 +1148,6 @@
         avisoSinMetodo.classList.add('d-none');
         avisoPagoIncompleto.classList.add('d-none');
         renderLineasPago();
-
-        try {
-            modalConfirmar && modalConfirmar.show();
-        } finally {
-            abriendoModalPago = false;
-        }
     }
 
     if (btnGuardar) {
@@ -1086,6 +1162,7 @@
     }
     if (modalConfirmarEl) {
         modalConfirmarEl.addEventListener('show.bs.modal', abrirModalConfirmar);
+        modalConfirmarEl.addEventListener('hidden.bs.modal', () => { cobroEnCurso = restaurarPagoAlReabrir; });
     }
 
     if (metodoPagoSelector) {
@@ -1387,20 +1464,18 @@
     }
 
     // ================= Atajos de teclado =================
-    function ejecutarAtajo(nombre) {
+    function ejecutarAtajo(nombre, boton) {
         if (nombre === 'buscar' || nombre === 'codigo') {
             productoBuscar && productoBuscar.focus();
         } else if (nombre === 'cliente') {
             clienteBuscar && clienteBuscar.focus();
         } else if (nombre === 'limpiar') {
-            itemsBody.querySelectorAll('.item-fila').forEach(f => f.remove());
-            toggleVacia();
-            recalcularTotales();
+            solicitarEliminacion([...itemsBody.querySelectorAll('.item-fila')], boton);
         }
     }
 
     document.querySelectorAll('[data-atajo]').forEach(btn => {
-        btn.addEventListener('click', () => ejecutarAtajo(btn.dataset.atajo));
+        btn.addEventListener('click', () => ejecutarAtajo(btn.dataset.atajo, btn));
     });
 
     document.addEventListener('keydown', function (e) {
@@ -1411,7 +1486,11 @@
         else if (e.key === 'F3') { e.preventDefault(); ejecutarAtajo('cliente'); }
         else if (e.key === 'F4') { e.preventDefault(); ejecutarAtajo('codigo'); }
         else if (e.key === 'F10') { e.preventDefault(); ejecutarAtajo('limpiar'); }
-        else if (e.key === 'F9') { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.submit(); }
+        else if (e.key === 'F9') {
+            e.preventDefault();
+            if (!documentoTipo || documentoTipo.value === 'pos') btnGuardar?.click();
+            else form.requestSubmit();
+        }
         else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
             e.preventDefault();
             form.requestSubmit ? form.requestSubmit() : form.submit();
@@ -1421,5 +1500,7 @@
         void enCampoTexto;
     });
 
+    restaurarCarrito();
+    restaurandoCarrito = false;
     recalcularTotales();
 })();
