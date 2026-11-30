@@ -50,6 +50,9 @@ from . import services as purchases_services
 from .forms import CompraForm, ProductoRapidoForm
 from .models import AdjuntoCompra, Compra, CompraReparto, ItemCompra
 from .tenant_utils import obtener_empresa_actual
+from .views_facturas import (
+    buscar_escaneo, datos_escaneo, datos_fila_ocr, registrar_revision, revisar_lineas,
+)
 
 # Roles que pueden gestionar compras (mismos que ya reservó
 # providers/views.py como ROLES_COMPRAS para este propósito).
@@ -309,9 +312,12 @@ def purchase_create(request, pk=None):
         if compra_existente is None:
             costos_con_iva = modo_iva == '1'
         form = CompraForm(request.POST, request.FILES, instance=compra_existente, empresa=empresa)
+        escaneo = buscar_escaneo(request, empresa, compra_existente)
         accion = request.POST.get('accion', 'confirmar')  # 'borrador' o 'confirmar'
 
         producto_ids = request.POST.getlist('producto_id')
+        indices_ocr = request.POST.getlist('ocr_indice')
+        verificados_ocr = set(request.POST.getlist('ocr_verificado'))
         cantidades = request.POST.getlist('cantidad')
         costos = request.POST.getlist('costo_unitario')
         descuentos = request.POST.getlist('descuento_item')
@@ -327,13 +333,7 @@ def purchase_create(request, pk=None):
 
         if not producto_ids:
             messages.error(request, 'Debes agregar al menos un producto a la compra.')
-            return render(request, 'purchases/purchase_form.html', {
-                'form': form, 'titulo': 'Nueva compra', 'seccion_activa': 'compras',
-                'compra_existente': compra_existente, 'costos_con_iva': costos_con_iva,
-                'producto_rapido_form': ProductoRapidoForm(empresa=empresa, auto_id='rapido_%s'),
-            })
-
-        if form.is_valid():
+        elif form.is_valid():
             try:
                 with transaction.atomic():
                     if compra_existente is None and modo_iva not in (None, '0', '1'):
@@ -350,6 +350,8 @@ def purchase_create(request, pk=None):
                         pk=pk, empresa=empresa, estado=Compra.Estado.BORRADOR,
                     ).exists():
                         raise ValueError('La compra ya no está en borrador.')
+                    escaneo = buscar_escaneo(request, empresa, compra_existente, bloquear=True)
+                    lineas_ocr = revisar_lineas(request, escaneo, producto_ids, accion != 'borrador')
                     compra = form.save(commit=False)
                     compra.empresa = empresa
                     if compra_existente is None:
@@ -367,7 +369,20 @@ def purchase_create(request, pk=None):
                     if compra_existente is not None:
                         compra.items.all().delete()
 
+                    revision = []
                     for idx, prod_id in enumerate(producto_ids):
+                        metadatos = None
+                        if idx in lineas_ocr:
+                            indice, verificado = lineas_ocr[idx]
+                            metadatos = datos_fila_ocr(escaneo, indice, verificado)
+                            if not prod_id:
+                                revision.append({
+                                    **metadatos, 'posicion': idx,
+                                    'cantidad': cantidades[idx] if idx < len(cantidades) else '',
+                                    'costo_unitario': costos[idx] if idx < len(costos) else '',
+                                    'descuento': descuentos[idx] if idx < len(descuentos) else '',
+                                    'iva_compra': tasas_iva[idx] if idx < len(tasas_iva) else '',
+                                })
                         if not prod_id:
                             continue
                         # Filtrado por empresa: evita que se pueda armar una
@@ -382,7 +397,11 @@ def purchase_create(request, pk=None):
                             cantidades[idx] if idx < len(cantidades) else 0, producto.unidad_medida,
                         )
                         if cantidad <= 0:
+                            if metadatos:
+                                raise ValueError(f'Revisa la cantidad de {producto.nombre}.')
                             continue
+                        if metadatos and (idx >= len(costos) or not costos[idx]):
+                            raise ValueError(f'Indica el costo unitario de {producto.nombre}.')
 
                         if idx < len(costos):
                             costo = _to_decimal(costos[idx])
@@ -438,8 +457,9 @@ def purchase_create(request, pk=None):
                                 validar_responsable(empresa, responsable)
                             opciones = dict(categoria_activo=categoria, serie_activo=serie,
                                             ubicacion_activo=ubicacion, responsable_activo=responsable)
-                        ItemCompra.objects.create(
+                        item = ItemCompra.objects.create(
                             compra=compra,
+                            confianza_ocr=metadatos['confianza_ocr'] if metadatos else None,
                             producto=producto,
                             cantidad=cantidad,
                             costo_unitario=costo,
@@ -447,6 +467,13 @@ def purchase_create(request, pk=None):
                             iva_porcentaje=iva, otro_impuesto_porcentaje=otro,
                             es_activo_fijo=destino == '1', es_gasto=destino == '2', **opciones,
                         )
+                        if metadatos:
+                            revision.append({
+                                **metadatos, 'posicion': idx, 'item_id': item.pk, 'producto_id': producto.pk,
+                                'cantidad': str(cantidad), 'costo_unitario': str(costo),
+                                'descuento': str(desc), 'iva_compra': str(iva) if iva is not None else '',
+                                'otro_impuesto': str(otro),
+                            })
 
                     compra.recalcular()
                     _guardar_repartos(request, compra, empresa)
@@ -472,6 +499,8 @@ def purchase_create(request, pk=None):
                                 f'Se enviaron {n_traslados} traslado(s) pendientes a tus sucursales; '
                                 'el stock entra a cada una cuando confirme la recepción.',
                             )
+                    if escaneo:
+                        registrar_revision(request, escaneo, compra, revision)
                     archivo = form.cleaned_data['adjunto']
                     if archivo:
                         AdjuntoCompra.objects.create(
@@ -489,6 +518,7 @@ def purchase_create(request, pk=None):
             messages.error(request, 'Corrige los errores del formulario.')
     else:
         form = CompraForm(instance=compra_existente, empresa=empresa)
+        escaneo = buscar_escaneo(request, empresa, compra_existente)
 
     # Datos iniciales para hidratar el carrito y el proveedor seleccionado
     # en el JS cuando se está editando un borrador (en creación, van vacíos).
@@ -498,34 +528,44 @@ def purchase_create(request, pk=None):
     if request.method == 'POST' and producto_ids:
         ids = {int(pk) for pk in producto_ids if pk.isascii() and pk.isdigit() and len(pk) < 19}
         productos = Product.objects.filter(empresa=empresa, pk__in=ids).in_bulk()
+        por_id = {str(pk): producto for pk, producto in productos.items()}
+        indices_validos = {str(i) for i in range(len(escaneo.extraccion['productos']))} if escaneo else set()
         for idx, pk in enumerate(producto_ids):
-            if not (pk.isascii() and pk.isdigit() and len(pk) < 19) or int(pk) not in productos:
+            producto = por_id.get(pk)
+            metadatos = {}
+            if escaneo and idx < len(indices_ocr):
+                indice = indices_ocr[idx]
+                if indice in indices_validos:
+                    metadatos = datos_fila_ocr(escaneo, int(indice), indice in verificados_ocr)
+            if not producto and not metadatos:
                 continue
-            producto = productos[int(pk)]
-            datos_producto = _producto_resultado(producto, None)
+            datos_producto = _producto_resultado(producto, None) if producto else {}
             usa_tarifas_producto = compra_existente is None and modo_iva is not None
             items_iniciales.append({
-                **datos_producto,
+                **datos_producto, **metadatos,
                 'cantidad': cantidades[idx] if idx < len(cantidades) else '1',
                 'costo_unitario': costos[idx] if idx < len(costos) else '0',
                 'descuento': descuentos[idx] if idx < len(descuentos) else '0',
                 'iva_compra': tasas_iva[idx] if idx < len(tasas_iva) else (
-                    datos_producto['iva_compra'] if usa_tarifas_producto else ''
+                    datos_producto.get('iva_compra', '') if usa_tarifas_producto else ''
                 ),
                 'otro_impuesto': tasas_otro[idx] if idx < len(tasas_otro) else (
-                    datos_producto['otro_impuesto'] if usa_tarifas_producto else '0'
+                    datos_producto.get('otro_impuesto', '0') if usa_tarifas_producto else '0'
                 ),
                 'es_activo_fijo': idx < len(destinos_activo) and destinos_activo[idx] == '1',
                 'es_gasto': idx < len(destinos_activo) and destinos_activo[idx] == '2',
                 **datos_de_activo(idx),
-                'imagen': producto.imagen.url if producto.imagen else None,
+                'imagen': producto.imagen.url if producto and producto.imagen else None,
             })
         proveedor_id = request.POST.get('proveedor', '')
         if proveedor_id.isascii() and proveedor_id.isdigit() and len(proveedor_id) < 19:
             proveedor_elegido = Proveedor.objects.filter(empresa=empresa, pk=proveedor_id).first()
     elif compra_existente is not None:
-        for item in compra_existente.items.select_related('producto', 'responsable_activo'):
+        revision = escaneo.revisiones[-1]['productos'] if escaneo and escaneo.revisiones else []
+        revisados = {fila['item_id']: fila for fila in revision if 'item_id' in fila}
+        for item in compra_existente.items.select_related('producto', 'responsable_activo').order_by('pk'):
             items_iniciales.append({
+                **revisados.get(item.pk, {}),
                 'id': item.producto_id,
                 'nombre': item.producto.nombre,
                 'codigo': item.producto.codigo,
@@ -544,6 +584,9 @@ def purchase_create(request, pk=None):
                 'responsable_activo': item.responsable_activo.username if item.responsable_activo_id else '',
                 'imagen': item.producto.imagen.url if item.producto.imagen else None,
             })
+        for fila in revision:
+            if 'item_id' not in fila:
+                items_iniciales.insert(fila['posicion'], fila)
     if proveedor_elegido:
         prov = proveedor_elegido
         proveedor_inicial = {
@@ -561,7 +604,8 @@ def purchase_create(request, pk=None):
         'compra_existente': compra_existente,
         'costos_con_iva': costos_con_iva,
         'producto_rapido_form': ProductoRapidoForm(empresa=empresa, auto_id='rapido_%s'),
-        'compra_inicial': {'items': items_iniciales, 'proveedor': proveedor_inicial},
+        'compra_inicial': {'items': items_iniciales, 'proveedor': proveedor_inicial,
+                           'escaneo': datos_escaneo(escaneo)},
         'categorias_activos': Categoria.objects.filter(empresa=empresa),
     }
     sucursales = list(empresa.sucursales.order_by('nombre_comercial'))

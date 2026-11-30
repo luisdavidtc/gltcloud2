@@ -231,9 +231,14 @@ def activos(request):
 @requiere_modulo('compras')
 @require_safe
 def adjunto(request, pk):
-    documento = get_object_or_404(AdjuntoCompra, pk=pk, compra__empresa=obtener_empresa_actual(request))
+    documento = get_object_or_404(
+        AdjuntoCompra.objects.select_related('compra__escaneo_factura'),
+        pk=pk, compra__empresa=obtener_empresa_actual(request),
+    )
     try:
         archivo = documento.archivo.open('rb')
     except (FileNotFoundError, ValueError) as error:
         raise Http404 from error
-    return FileResponse(archivo, as_attachment=True)
+    escaneo = getattr(documento.compra, 'escaneo_factura', None)
+    nombre_original = escaneo.nombre_archivo if escaneo and escaneo.archivo.name == documento.archivo.name else ''
+    return FileResponse(archivo, as_attachment=True, filename=nombre_original)

@@ -285,3 +285,6 @@ DOMICILIOS_WHATSAPP_IDIOMA = os.getenv('DOMICILIOS_WHATSAPP_IDIOMA', 'es')
 DOMICILIOS_GOOGLE_MAPS_KEY = os.getenv('DOMICILIOS_GOOGLE_MAPS_KEY', '').strip()
 
 DOMICILIOS_GEOCODER_URL = os.getenv('DOMICILIOS_GEOCODER_URL', '').strip()
+
+# El formulario de compras envía hasta 150 líneas de factura con sus impuestos.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 4000

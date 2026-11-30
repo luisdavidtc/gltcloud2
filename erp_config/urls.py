@@ -7,7 +7,10 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from purchases.views_facturas import scan_factura
+
 urlpatterns = [
+    path('api/compras/scan-factura', scan_factura, name='scan_factura'),
     path("cotizaciones/", include("cotizaciones.urls", namespace="cotizaciones")),
     path('admin/', admin.site.urls),
     path('', include('dashboard.urls')),

@@ -38,6 +38,8 @@ a cuentas por pagar.
 
 from decimal import Decimal, ROUND_HALF_UP
 
+import uuid
+
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -276,6 +278,7 @@ class ItemCompra(models.Model):
         Product, on_delete=models.PROTECT, related_name='compras_items', verbose_name='Producto',
     )
     cantidad = models.DecimalField('Cantidad', default=1, max_digits=12, decimal_places=3, validators=[MinValueValidator(0)])
+    confianza_ocr = models.PositiveSmallIntegerField(null=True, blank=True)
     costo_unitario = models.DecimalField('Costo unitario', max_digits=12, decimal_places=2, default=0)
     descuento = models.DecimalField('Descuento ($)', max_digits=12, decimal_places=2, default=0)
     subtotal = models.DecimalField('Subtotal', max_digits=14, decimal_places=2, default=0)
@@ -808,3 +811,20 @@ class EventoCompra(models.Model):
 
     def __str__(self):
         return f'{self.orden.numero}: {self.accion}'
+
+
+class EscaneoFactura(models.Model):
+    """Extracción original y revisiones realizadas desde el formulario de compra."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    compra = models.OneToOneField(Compra, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name='escaneo_factura')
+    referencia = models.UUIDField(null=True, db_index=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    nombre_archivo = models.CharField(max_length=255)
+    archivo = models.FileField(upload_to='compras/escaneos/%Y/%m/')
+    estado = models.CharField(max_length=20, default='pendiente')
+    extraccion = models.JSONField(default=dict)
+    revisiones = models.JSONField(default=list)

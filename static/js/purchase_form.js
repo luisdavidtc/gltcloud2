@@ -16,6 +16,7 @@
     const proveedoresUrl = form.dataset.proveedoresUrl;
     const productosUrl = form.dataset.productosUrl;
     const productoGenericoUrl = form.dataset.imagenGenericaUrl;
+    let facturaOCR;
 
     function debounce(fn, espera) {
         let temporizador;
@@ -49,8 +50,10 @@
                     const item = document.createElement('button');
                     item.type = 'button';
                     item.className = 'list-group-item list-group-item-action';
-                    item.innerHTML = '<strong>' + p.nombre + '</strong><br><small class="text-muted">' +
-                        (p.documento || '') + (p.ciudad ? ' · ' + p.ciudad : '') + '</small>';
+                    item.innerHTML = '<strong></strong><br><small class="text-muted"></small>';
+                    item.querySelector('strong').textContent = p.nombre;
+                    item.querySelector('small').textContent =
+                        (p.documento || '') + (p.ciudad ? ' · ' + p.ciudad : '');
                     item.addEventListener('click', () => seleccionarProveedor(p));
                     proveedorResultados.appendChild(item);
                 });
@@ -59,7 +62,11 @@
     }, 300);
 
     function seleccionarProveedor(p) {
+        if (proveedorSelect.options && !Array.from(proveedorSelect.options).some(opcion => opcion.value === String(p.id))) {
+            proveedorSelect.add(new Option(p.nombre, p.id));
+        }
         proveedorSelect.value = p.id;
+        facturaOCR?.actualizarProveedor();
         proveedorBuscar.value = '';
         proveedorResultados.style.display = 'none';
 
@@ -185,6 +192,8 @@
         document.getElementById('resumenTotal').textContent = fmt(total);
         const destacado = document.getElementById('compraTotalDestacado');
         if (destacado) destacado.textContent = '$ ' + formatearMoneda(total, 2);
+        facturaOCR?.actualizarTotal(total);
+        facturaOCR?.paginar();
     }
 
     function vincularImpuestos(fila, producto) {
@@ -232,14 +241,24 @@
         }
     });
 
+    let elegirParaFactura = null;
+
     function agregarProducto(p) {
+        if (elegirParaFactura) {
+            const {fila, alVincular} = elegirParaFactura;
+            cerrarProductos();
+            productoBuscar.value = '';
+            asignarProductoOCR(fila, p);
+            alVincular(p);
+            return;
+        }
         const existente = [...itemsBody.querySelectorAll('.item-fila .prod-id[value="' + p.id + '"]')]
             .find(campo => campo.closest('tr').querySelector('.destino-item').value !== '1');
         if (existente) {
             const fila = existente.closest('tr');
             const cant = fila.querySelector('.cantidad');
             cantidadesInventario.mover(cant, 1);
-            cant.dispatchEvent(new Event('input'));
+            cant.dispatchEvent(new Event('input', {bubbles: true}));
             cerrarProductos();
             productoBuscar.value = '';
             return;
@@ -259,11 +278,11 @@
         cantidadesInventario.configurar(qtyInput, p.unidad_medida);
         fila.querySelector('.qty-dec').addEventListener('click', () => {
             cantidadesInventario.mover(qtyInput, -1);
-            qtyInput.dispatchEvent(new Event('input'));
+            qtyInput.dispatchEvent(new Event('input', {bubbles: true}));
         });
         fila.querySelector('.qty-inc').addEventListener('click', () => {
             cantidadesInventario.mover(qtyInput, 1);
-            qtyInput.dispatchEvent(new Event('input'));
+            qtyInput.dispatchEvent(new Event('input', {bubbles: true}));
         });
 
         qtyInput.addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
@@ -280,10 +299,13 @@
         productoBuscar.value = '';
     }
 
+    const placeholderProductos = productoBuscar?.placeholder;
     let productosAbiertos = false;
     let versionProductos = 0;
 
     function cerrarProductos() {
+        elegirParaFactura = null;
+        if (productoBuscar) productoBuscar.placeholder = placeholderProductos;
         productosAbiertos = false;
         ++versionProductos;
         productoResultados.style.display = 'none';
@@ -362,25 +384,77 @@
             if (e.key === 'Escape') cerrarProductos();
         });
         document.addEventListener('click', e => {
-            if (!productoResultados.contains(e.target) && e.target !== productoBuscar) cerrarProductos();
+            if (!productoResultados.contains(e.target) && e.target !== productoBuscar &&
+                    !e.target.closest('.ocr-vincular')) cerrarProductos();
         });
     }
 
     const abrirProductoRapido = document.getElementById('abrirProductoRapido');
     const modalRapido = document.getElementById('productoRapidoModal');
+    function asignarProductoOCR(fila, producto) {
+        informarProducto(fila, producto);
+        fila.querySelector('.prod-id').value = producto.id;
+        const editar = fila.querySelector('.editar-prod');
+        if (editar) editar.hidden = false;
+        cantidadesInventario.configurar(fila.querySelector('.cantidad'), producto.unidad_medida);
+        recalcularTotales();
+    }
+
+    function vincularProductoOCR(fila, datos, alVincular) {
+        cerrarProductos();
+        elegirParaFactura = {fila, alVincular};
+        productoBuscar.placeholder = 'Selecciona un producto existente para la fila de la factura';
+        productoBuscar.value = datos.sku_detectado || datos.nombre_detectado;
+        productoBuscar.focus();
+        productoBuscar.select();
+    }
+
+    let crearProductoOCR;
     if (modalRapido) {
         const formRapido = document.getElementById('productoRapidoForm');
         const erroresRapido = document.getElementById('productoRapidoErrores');
         const guardarRapido = formRapido.querySelector('button[type="submit"]');
         const modal = new bootstrap.Modal(modalRapido);
         let productoNuevo = null;
+        let destinoOCR = null;
+        const bloqueCosto = document.getElementById('facturaOCRCostoRapido');
+        const costoOCR = document.getElementById('facturaOCRCostoProducto');
 
         abrirProductoRapido.addEventListener('click', () => modal.show());
+        if (bloqueCosto) crearProductoOCR = (fila, datos, alCrear) => {
+            destinoOCR = {fila, alCrear};
+            formRapido.elements.nombre.value = datos.nombre_detectado.slice(0, formRapido.elements.nombre.maxLength);
+            formRapido.elements.codigo.value = datos.sku_detectado.slice(0, formRapido.elements.codigo.maxLength);
+            formRapido.elements.precio_venta.value = '0';
+            costoOCR.value = fila.querySelector('.costo').value;
+            costoOCR.disabled = false;
+            costoOCR.required = true;
+            bloqueCosto.hidden = false;
+            modal.show(fila.querySelector('.ocr-crear'));
+        };
         modalRapido.addEventListener('shown.bs.modal', () => formRapido.elements.nombre.focus());
         modalRapido.addEventListener('hide.bs.modal', e => {
             if (guardarRapido.disabled) e.preventDefault();
         });
         modalRapido.addEventListener('hidden.bs.modal', () => {
+            erroresRapido.hidden = true;
+            if (destinoOCR) {
+                const {fila, alCrear} = destinoOCR;
+                if (productoNuevo) {
+                    const producto = productoNuevo;
+                    productoNuevo = null;
+                    fila.querySelector('.costo').value = costoOCR.value;
+                    asignarProductoOCR(fila, producto);
+                    alCrear(producto);
+                } else {
+                    fila.querySelector('.ocr-crear').focus();
+                }
+                destinoOCR = null;
+                formRapido.reset();
+                costoOCR.disabled = true;
+                bloqueCosto.hidden = true;
+                return;
+            }
             if (!productoNuevo) {
                 abrirProductoRapido.focus();
                 return;
@@ -413,7 +487,7 @@
                 }
                 if (!datos.producto) throw new Error();
                 productoNuevo = datos.producto;
-                formRapido.reset();
+                if (!destinoOCR) formRapido.reset();
             } catch {
                 erroresRapido.textContent = 'No se pudo guardar el producto.';
                 erroresRapido.hidden = false;
@@ -439,7 +513,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-        if (modalRapido?.classList.contains('show') && ['F2', 'F3', 'F8', 'F9'].includes(e.key)) {
+        if ((modalRapido?.classList.contains('show') || facturaOCR?.modalAbierto()) && ['F2', 'F3', 'F8', 'F9'].includes(e.key)) {
             e.preventDefault();
             return;
         }
@@ -462,9 +536,14 @@
     function hidratarFila(itemGuardado) {
         const clon = filaTemplate.content.cloneNode(true);
         const fila = clon.querySelector('tr');
-        fila.querySelector('.nombre-prod').textContent = itemGuardado.nombre;
-        informarProducto(fila, itemGuardado);
-        fila.querySelector('.prod-id').value = itemGuardado.id;
+        if (itemGuardado.id) {
+            informarProducto(fila, itemGuardado);
+            fila.querySelector('.prod-id').value = itemGuardado.id;
+        } else {
+            fila.querySelector('.nombre-prod').textContent = itemGuardado.nombre_detectado;
+            const editar = fila.querySelector('.editar-prod');
+            if (editar) editar.hidden = true;
+        }
         fila.querySelector('.cantidad').value = itemGuardado.cantidad;
         fila.querySelector('.costo').value = itemGuardado.costo_unitario;
         fila.querySelector('.descuento').value = itemGuardado.descuento;
@@ -480,23 +559,31 @@
         if (img && itemGuardado.imagen) { img.src = itemGuardado.imagen; }
 
         const qtyInput = fila.querySelector('.cantidad');
-        cantidadesInventario.configurar(qtyInput, itemGuardado.unidad_medida);
+        if (itemGuardado.id) cantidadesInventario.configurar(qtyInput, itemGuardado.unidad_medida);
+        else Object.assign(qtyInput, {min: '0.001', step: '0.001'});
         fila.querySelector('.qty-dec').addEventListener('click', () => {
             cantidadesInventario.mover(qtyInput, -1);
-            qtyInput.dispatchEvent(new Event('input'));
+            qtyInput.dispatchEvent(new Event('input', {bubbles: true}));
         });
         fila.querySelector('.qty-inc').addEventListener('click', () => {
             cantidadesInventario.mover(qtyInput, 1);
-            qtyInput.dispatchEvent(new Event('input'));
+            qtyInput.dispatchEvent(new Event('input', {bubbles: true}));
         });
         qtyInput.addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
         fila.querySelector('.costo').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
         fila.querySelector('.descuento').addEventListener('input', () => { recalcularFila(fila); recalcularTotales(); });
         fila.querySelector('.quitar').addEventListener('click', () => { fila.remove(); toggleVacia(); recalcularTotales(); });
 
+        if (itemGuardado.ocr_indice != null) facturaOCR?.prepararFila(fila, itemGuardado);
         itemsBody.appendChild(fila);
         recalcularFila(fila);
     }
+
+    facturaOCR = window.iniciarFacturaOCR?.({
+        form, itemsBody, seleccionarProveedor, hidratarFila, recalcularTotales, selectorIva,
+        crearProducto: crearProductoOCR, vincularProducto: vincularProductoOCR,
+        mostrarFila: fila => fila.scrollIntoView({block: 'nearest'}),
+    });
 
     const datosInicialesEl = document.getElementById('datosInicialesCompra');
     itemsBody.addEventListener('change', event => {
@@ -507,6 +594,10 @@
         try {
             const datos = JSON.parse(datosInicialesEl.textContent);
             if (datos.proveedor) { seleccionarProveedor(datos.proveedor); }
+            if (datos.escaneo) {
+                facturaOCR?.activar(datos.escaneo);
+                if (!datos.proveedor) proveedorBuscar.value = datos.escaneo.proveedor || datos.escaneo.nit;
+            }
             if (Array.isArray(datos.items) && datos.items.length) {
                 datos.items.forEach(hidratarFila);
                 if (filaVacia) filaVacia.style.display = 'none';
