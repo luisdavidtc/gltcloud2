@@ -36,6 +36,16 @@ ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0').split(
 #   CSRF_TRUSTED_ORIGINS=https://tienda.com,https://www.tienda.com
 #   USE_HTTPS=True  (solo detrás de un servidor/proxy que envíe X-Forwarded-Proto)
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+# Vercel asigna un dominio al despliegue y otro a su rama en Preview.
+if os.getenv('VERCEL_ENV') == 'preview':
+    for variable in ('VERCEL_URL', 'VERCEL_BRANCH_URL'):
+        host = os.getenv(variable, '').strip().lower()
+        if host.endswith('.vercel.app'):
+            if host not in ALLOWED_HOSTS:
+                ALLOWED_HOSTS.append(host)
+            origen = f'https://{host}'
+            if origen not in CSRF_TRUSTED_ORIGINS:
+                CSRF_TRUSTED_ORIGINS.append(origen)
 if env_bool('USE_HTTPS', 'False'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
