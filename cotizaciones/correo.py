@@ -1,6 +1,7 @@
 """Envío compartido: conserva el backend EMAIL_* y registra cada intento."""
 import logging
 import os
+from smtplib import SMTPAuthenticationError, SMTPRecipientsRefused, SMTPSenderRefused
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
@@ -25,6 +26,7 @@ def enviar_cotizacion(request, cot):
                                            destinatario=destinatario)
     envio.enviado = False
     envio.error = ''
+    etapa = 'configuración de correo'
     try:
         if settings.EMAIL_BACKEND in {
             'django.core.mail.backends.console.EmailBackend',
@@ -32,9 +34,13 @@ def enviar_cotizacion(request, cot):
             'django.core.mail.backends.filebased.EmailBackend',
         }:
             raise RuntimeError('Backend sin entrega de correo')
-        remitente = os.getenv('COTIZACIONES_FROM_EMAIL', '').strip() or settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
+        etapa = 'remitente'
+        remitente = (os.getenv('COTIZACIONES_FROM_EMAIL', '').strip()
+                     or settings.EMAIL_HOST_USER.strip() or settings.DEFAULT_FROM_EMAIL.strip())
         validate_email(remitente)
+        etapa = 'PDF'
         contenido = generar_pdf(cot)
+        etapa = 'SMTP'
         correo = EmailMultiAlternatives(
             subject=f'{cot.empresa.nombre_comercial} · {cot.codigo}',
             body=f'Adjuntamos la cotización {cot.codigo}. Válida hasta {cot.fecha_validez:%d/%m/%Y}.',
@@ -45,12 +51,27 @@ def enviar_cotizacion(request, cot):
             envio.error = 'El backend de correo no confirmó el envío.'
     except Exception as exc:
         # La cotización ya está guardada. No devolver credenciales ni respuesta SMTP.
-        envio.error = type(exc).__name__[:150]
-        logger.warning('Fallo al enviar cotizacion id=%s tipo=%s', cot.pk, type(exc).__name__)
+        envio.error = f'{etapa}: {type(exc).__name__}'[:150]
+        logger.warning('Fallo al enviar cotizacion id=%s etapa=%s tipo=%s', cot.pk, etapa, type(exc).__name__)
+        if etapa == 'configuración de correo':
+            mensaje = 'El despliegue no tiene un servicio de correo activo. Verifica EMAIL_HOST en Vercel Production.'
+        elif etapa == 'remitente':
+            mensaje = 'La dirección remitente no es válida. Revisa COTIZACIONES_FROM_EMAIL en Vercel Production.'
+        elif etapa == 'PDF':
+            mensaje = 'No se pudo generar el PDF adjunto. Prueba Descargar PDF y revisa el error de la cotización.'
+        elif isinstance(exc, SMTPAuthenticationError):
+            mensaje = 'El servidor de correo rechazó el usuario o la contraseña SMTP.'
+        elif isinstance(exc, SMTPSenderRefused):
+            mensaje = 'El servidor de correo rechazó el remitente. Verifica que la cuenta SMTP pueda enviar desde esa dirección.'
+        elif isinstance(exc, SMTPRecipientsRefused):
+            mensaje = 'El servidor de correo rechazó el destinatario. Verifica el correo registrado en el cliente.'
+        else:
+            mensaje = 'No se pudo conectar o completar el envío SMTP. Revisa el servicio de correo.'
+    else:
+        mensaje = envio.error
     envio.save(update_fields=['enviado', 'error'])
     return {'correo_enviado': envio.enviado, 'correo_destinatario': destinatario,
-            'correo_error': '' if envio.enviado else
-                'No se pudo enviar el correo. Revisa el servicio de correo y reintenta el envío del documento guardado.'}
+            'correo_error': '' if envio.enviado else mensaje}
 
 def intentar_envio(request, cot):
     try:
