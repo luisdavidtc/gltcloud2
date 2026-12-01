@@ -217,6 +217,16 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Archivos de medios (imágenes subidas por el usuario)
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRODUCTO_IA_R2 = {
+    'endpoint_url': os.getenv('PRODUCTO_IA_R2_ENDPOINT', '').strip(),
+    'bucket_name': os.getenv('PRODUCTO_IA_R2_BUCKET', '').strip(),
+    'access_key': os.getenv('PRODUCTO_IA_R2_ACCESS_KEY_ID', '').strip(),
+    'secret_key': os.getenv('PRODUCTO_IA_R2_SECRET_ACCESS_KEY', '').strip(),
+}
+STORAGES = {
+    'default': {'BACKEND': 'inventory.ia.almacenamiento.AlmacenamientoProductoIA'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 
 # Tipo de campo de clave primaria por defecto
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
