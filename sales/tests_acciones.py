@@ -29,6 +29,10 @@ class AccionesFacturaTests(BaseKardex):
         antes = Sale.objects.filter(pk=self.venta.pk).values().first()
         r = self.client.get(reverse('sales:sale_pdf', args=[self.venta.pk]))
         self.assertEqual((r.status_code, r['Content-Type'], r.content[:4]), (200, 'application/pdf', b'%PDF'))
+        self.assertIn(b'/MediaBox [ 0 0 595.2756 841.8898 ]', r.content)
+        self.assertTrue(r['Content-Disposition'].startswith('attachment'))
+        vista = self.client.get(reverse('sales:sale_pdf', args=[self.venta.pk]), {'vista': '1'})
+        self.assertTrue(vista['Content-Disposition'].startswith('inline'))
         self.assertIn('attachment', r['Content-Disposition'])
         self.assertEqual(Sale.objects.filter(pk=self.venta.pk).values().first(), antes)
 

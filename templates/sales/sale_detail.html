@@ -21,7 +21,7 @@
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                 <li><h6 class="dropdown-header text-uppercase small">Imprimir</h6></li>
                 <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=80mm" target="_blank"><i class="bi bi-receipt"></i> Ticket</a></li>
-                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=carta" target="_blank"><i class="bi bi-printer"></i> Carta</a></li>
+                <li><a class="dropdown-item" href="{% url 'sales:sale_pdf' venta.pk %}?vista=1" target="_blank"><i class="bi bi-printer"></i> A4</a></li>
                 <li><a class="dropdown-item" href="{% url 'sales:sale_pdf' venta.pk %}"><i class="bi bi-file-earmark-pdf text-danger"></i> PDF</a></li>
                 <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalCorreoVenta"><i class="bi bi-envelope"></i> Correo PDF</button></li>
                 <li><hr class="dropdown-divider"></li>
@@ -60,7 +60,7 @@
                 <span class="visually-hidden">Elegir formato de impresión</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=carta" target="_blank">
+                <li><a class="dropdown-item" href="{% url 'sales:sale_pdf' venta.pk %}?vista=1" target="_blank">
                     <i class="bi bi-file-earmark-text"></i> Factura tamaño carta
                 </a></li>
                 <li><a class="dropdown-item" href="{% url 'sales:sale_print' venta.pk %}?formato=80mm" target="_blank">

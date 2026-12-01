@@ -286,12 +286,11 @@ def _contexto_impresion(request, empresa):
 @requiere_modulo('compras')
 def orden_print(request, pk):
     orden = _orden_para(request, pk)
-    contexto = _contexto_impresion(request, orden.empresa)
-    contexto.update({
-        'tipo': 'orden', 'doc': orden, 'items': orden.items.select_related('producto'),
-        'qr_data_uri': generar_qr_data_uri(f'{orden.numero} | {orden.proveedor} | Total: {orden.total}'),
-    })
-    return render(request, 'purchases/documento_print.html', contexto)
+    from company.pdf_a4 import respuesta_pdf
+    from .pdf_orden import generar_pdf_orden
+
+    config = obtener_configuracion_empresa(orden.empresa)
+    return respuesta_pdf(generar_pdf_orden(orden, config), f'Orden_{orden.numero}')
 
 
 # ======================================================== RECEPCIONES

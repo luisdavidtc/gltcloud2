@@ -462,7 +462,7 @@
                 <p class="pos-venta-exito-total">{{ venta_exitosa.numero }} · $ {{ venta_exitosa.total|floatformat:"-2g" }}</p>
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     {% if request|puede:'ventas.ver' %}
-                    <a class="btn btn-outline-secondary" href="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=carta" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir carta</a>
+                    <a class="btn btn-outline-secondary" href="{% url 'sales:sale_pdf' venta_exitosa.pk %}?vista=1" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir A4</a>
                     <a class="btn btn-outline-secondary" href="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=ticket" target="_blank" rel="noopener"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Imprimir ticket</a>
                     {% if imprimir_pos %}
                     <iframe title="Impresión del ticket" src="{% url 'sales:sale_print' venta_exitosa.pk %}?formato=ticket&amp;imprimir=1" class="position-fixed border-0" style="left:-10000px; width:320px; height:1px;" tabindex="-1" aria-hidden="true"></iframe>

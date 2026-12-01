@@ -25,82 +25,62 @@ def _num(valor):
 
 
 def pdf_factura(venta):
-    """Factura tamaño carta en PDF (bytes), con los datos de la empresa de la venta."""
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    """Factura POS en PDF A4 con la identidad de la empresa de la venta."""
+    from company.pdf_a4 import cantidad, datos_cliente, fecha, generar_a4, moneda
 
     cfg = obtener_configuracion_empresa(venta.empresa)
-    emp, fac = cfg['empresa'], cfg['facturacion']
+    emp, facturacion = cfg['empresa'], cfg['facturacion']
     simbolo = emp.simbolo_moneda or '$'
-    ref = referencia_venta(venta, fac)
-    estilos = getSampleStyleSheet()
-    normal = estilos['Normal']
-    chico = normal.clone('chico', fontSize=8, leading=10)
-
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=letter, leftMargin=1.6 * cm, rightMargin=1.6 * cm,
-                            topMargin=1.5 * cm, bottomMargin=1.5 * cm, title=f'Factura {ref}')
-    f = [Paragraph(f'<b>{emp.nombre_comercial or emp.razon_social}</b>', estilos['Title'])]
-    ident = ' · '.join(x for x in (
-        emp.razon_social if emp.nombre_comercial and emp.razon_social != emp.nombre_comercial else '',
-        f'NIT {emp.nit}' if emp.nit else '', emp.direccion, emp.municipio, f'Tel. {emp.telefono}' if emp.telefono else '',
-        emp.correo) if x)
-    if ident:
-        f.append(Paragraph(ident, chico))
-    f.append(Spacer(1, 8))
-    titulo = 'FACTURA DE VENTA' if venta.estado != 'anulada' else 'FACTURA DE VENTA — ANULADA'
-    f.append(Paragraph(f'<b>{titulo} {ref}</b>', estilos['Heading3']))
-    cli = venta.cliente
-    f.append(Paragraph(
-        f'Fecha: {timezone.localtime(venta.fecha):%d/%m/%Y %H:%M}<br/>'
-        f'Cliente: {cli.nombre_completo} · Doc. {cli.documento}'
-        + (f'<br/>Teléfono: {cli.celular or cli.telefono}' if (cli.celular or cli.telefono) else '')
-        + (f'<br/>Atendió: {venta.vendedor}' if venta.vendedor_id else ''), normal))
-    f.append(Spacer(1, 8))
-
-    filas = [['Producto', 'Cant.', 'Precio unit.', 'Desc.', 'Subtotal']]
-    for it in venta.items.select_related('producto'):
-        filas.append([Paragraph(it.producto.nombre, chico), it.cantidad, f'{simbolo}{_num(it.precio_unitario)}',
-                      f'{simbolo}{_num(it.descuento)}' if it.descuento else '', f'{simbolo}{_num(it.subtotal)}'])
-    t = Table(filas, repeatRows=1, colWidths=[8.2 * cm, 1.6 * cm, 3 * cm, 2.2 * cm, 3 * cm])
-    t.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1f2937')), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('FONTSIZE', (0, 0), (-1, -1), 8), ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f3f4f6')]),
-        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#d1d5db')), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-    ]))
-    f.append(t)
-    f.append(Spacer(1, 8))
-
-    base = venta.total - venta.iva_valor
-    tot = [['Base gravable', f'{simbolo}{_num(base)}'], [f'IVA ({_num(venta.iva_porcentaje)}%)', f'{simbolo}{_num(venta.iva_valor)}']]
+    items = list(venta.items.select_related('producto'))
+    totales = [('Subtotal', moneda(venta.subtotal, simbolo))]
     if venta.descuento_valor:
-        tot.insert(0, ['Descuento', f'-{simbolo}{_num(venta.descuento_valor)}'])
-    tot.append(['TOTAL', f'{simbolo}{_num(venta.total)}'])
-    tt = Table(tot, colWidths=[4 * cm, 3.6 * cm], hAlign='RIGHT')
-    tt.setStyle(TableStyle([('FONTSIZE', (0, 0), (-1, -1), 9), ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-                            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'), ('LINEABOVE', (0, -1), (-1, -1), 0.8, colors.black)]))
-    f.append(tt)
-
-    pagos = list(venta.pagos.select_related('metodo_pago'))
-    if pagos:
-        f.append(Spacer(1, 6))
-        f.append(Paragraph('<b>Pagos:</b> ' + ' · '.join(f'{p.metodo_pago.nombre} {simbolo}{_num(p.valor)}' for p in pagos), chico))
+        totales.append(('Descuento', f'-{moneda(venta.descuento_valor, simbolo)}'))
+    totales += [
+        ('Base gravable', moneda(venta.total - venta.iva_valor, simbolo)),
+        ('IVA incluido', moneda(venta.iva_valor, simbolo)), ('Total', moneda(venta.total, simbolo)),
+    ]
+    pagos = ' · '.join(
+        f'{p.metodo_pago.nombre} {moneda(p.valor, simbolo)}'
+        for p in venta.pagos.select_related('metodo_pago')
+    )
     credito = getattr(venta, 'credito', None)
-    if credito is not None:
-        f.append(Paragraph(f'<b>Venta a crédito.</b> Saldo pendiente: {simbolo}{_num(credito.saldo_pendiente)}'
-                           + (f' · vence {credito.fecha_vencimiento:%d/%m/%Y}' if credito.fecha_vencimiento else ''), chico))
-    if venta.observaciones:
-        f.append(Spacer(1, 4))
-        f.append(Paragraph(f'Observaciones: {venta.observaciones}', chico))
-    if getattr(cfg['facturacion'], 'mensaje_agradecimiento', ''):
-        f.append(Spacer(1, 8))
-        f.append(Paragraph(cfg['facturacion'].mensaje_agradecimiento, chico))
-    doc.build(f)
-    return buffer.getvalue()
+    saldo = moneda(credito.saldo_pendiente, simbolo) if credito else ''
+    condiciones = [
+        ('Cambios y devoluciones', facturacion.politica_devolucion),
+        ('Información legal', facturacion.nota_legal),
+    ]
+    if facturacion.resolucion_dian:
+        condiciones.append(('Resolución DIAN', ' · '.join(filter(None, (
+            facturacion.resolucion_dian,
+            f'Fecha: {fecha(facturacion.fecha_resolucion)}' if facturacion.fecha_resolucion else '',
+            f'Vigente hasta: {fecha(facturacion.fecha_vencimiento_resolucion)}' if facturacion.fecha_vencimiento_resolucion else '',
+        )))))
+    if getattr(venta, 'cufe', ''):
+        condiciones.append(('CUFE', venta.cufe))
+    return generar_a4(
+        empresa=venta.empresa, config=cfg, titulo='FACTURA DE VENTA',
+        referencia=referencia_venta(venta, facturacion), contraparte='DATOS DEL CLIENTE',
+        datos_contraparte=datos_cliente(venta.cliente),
+        datos_documento=[
+            ('Fecha', fecha(venta.fecha, hora=True)), ('Forma de pago', venta.forma_pago_display),
+            ('Vendedor', venta.responsable_display), ('Estado', venta.get_estado_display()),
+        ],
+        columnas=['Referencia', 'Descripción', 'Cant.', 'Precio unitario', 'Descuento', 'Importe'],
+        pesos=[72, 164, 40, 80, 70, 85],
+        filas=[
+            (item.producto.codigo, item.producto.nombre, cantidad(item.cantidad), moneda(item.precio_unitario, simbolo),
+             moneda(item.descuento, simbolo) if item.descuento else '—', moneda(item.subtotal, simbolo))
+            for item in items
+        ],
+        unidades=sum(item.cantidad for item in items), totales=totales,
+        observaciones=[
+            ('Pagos', pagos), ('Saldo pendiente', saldo),
+            ('Vencimiento', fecha(credito.fecha_vencimiento) if credito else ''),
+            ('Observaciones', venta.observaciones),
+            ('', facturacion.mensaje_agradecimiento),
+        ],
+        condiciones=[(etiqueta, valor) for etiqueta, valor in condiciones if valor],
+    )
 
 
 # --- Texto y enlaces de comunicación -------------------------------------------------
