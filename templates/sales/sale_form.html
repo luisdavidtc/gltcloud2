@@ -64,6 +64,7 @@
       data-cotizacion-cliente-url="{{ pos_cliente_url }}"
       data-clientes-url="{% url 'sales:client_search' %}"
       data-clientes-modal-url="{% url 'clients:client_modal_list' %}"
+      data-voz-url="{% url 'sales:comando_pos' %}"
       data-productos-url="{% url 'sales:product_search' %}"
       data-cupon-url="{% url 'sales:validar_cupon_pos' %}"
       data-imagen-generica-url="{% static 'img/producto-generico.png' %}"
@@ -96,6 +97,12 @@
                 <div id="clienteSeleccionado" class="btn pos-document-toggle d-none">
                     <i class="bi bi-person-check-fill"></i>
                     <span id="clienteNombre"></span>
+                    {% if request|puede:'clientes.editar' %}
+                    <button type="button" class="btn btn-sm pos-editar-cliente ms-auto" id="posEditarCliente"
+                            data-url="{% url 'clients:client_update_ajax' 0 %}" title="Editar cliente" aria-label="Editar cliente">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
                     <button type="button" class="btn-close ms-auto" id="clienteLimpiar" aria-label="Quitar"></button>
                 </div>
                     </div>
@@ -153,7 +160,14 @@
                     <i class="bi bi-search erp-input-icon"></i>
                     <input type="text" id="productoBuscar" class="form-control erp-input-search" autofocus
                            placeholder="Buscar productos por nombre, código o barra...">
-                    <i class="bi bi-upc-scan erp-input-icon-end" title="Lector de código de barras"></i>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="posEscanearProducto">
+                            <i class="bi bi-upc-scan" aria-hidden="true"></i> Escanear producto
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#posVoz">
+                            <i class="bi bi-mic" aria-hidden="true"></i> Comando de voz
+                        </button>
+                    </div>
                     <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados"
                          style="display: none;"></div>
                 </div>
@@ -340,6 +354,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
+                <div id="posBuscarClientesModal">
                 <!-- Buscador + lista de clientes existentes -->
                 <div class="position-relative mb-2">
                     <i class="bi bi-search erp-input-icon"></i>
@@ -361,7 +376,8 @@
                 </div>
 
                 <hr>
-                <h6 class="fw-semibold mb-3"><i class="bi bi-person-vcard"></i> Crear cliente nuevo</h6>
+                </div>
+                <h6 class="fw-semibold mb-3" id="posClienteAccion">Crear cliente nuevo</h6>
                 <form id="formNuevoCliente" novalidate
                       data-crear-url="{% url 'clients:client_create_ajax' %}">
                     {% csrf_token %}
@@ -682,6 +698,7 @@
 </div>
 
 {% include 'sales/_pin_eliminacion.html' %}
+{% include 'sales/_asistentes_pos.html' %}
 
 <!-- Plantilla de fila de ítem -->
 <template id="filaItemTemplate">
@@ -858,6 +875,14 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 .pos-cliente-barra #clienteBuscar::placeholder { color: inherit; opacity: 1; }
 .pos-cliente-barra #clienteSeleccionado { display: flex; align-items: center; gap: .45rem; }
 .pos-cliente-barra #clienteNombre { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pos-editar-cliente { color: inherit; }
+.pos-editar-cliente:hover, .pos-editar-cliente:focus-visible { color: inherit; border-color: currentColor; }
+@media (hover: hover) {
+    .pos-editar-cliente { opacity: 0; }
+    #clienteSeleccionado:hover .pos-editar-cliente, #clienteSeleccionado:focus-within .pos-editar-cliente {
+        opacity: 1;
+    }
+}
 .pos-cliente-barra #clienteLimpiar { flex-shrink: 0; padding: 0; filter: brightness(0) invert(1); }
 .pos-cliente-barra .btn.pos-document-toggle:hover { transform: none; }
 .pos-topbar-selectores {
@@ -949,8 +974,9 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/pos_offline.js' %}"></script>
 <script src="{% static 'js/clients_modal.js' %}"></script>
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
-<script src="{% static 'js/pos_pin_eliminacion.js' %}?v=1"></script>
-<script src="{% static 'js/sale_form.js' %}?v=pin-eliminacion-1"></script>
+<script src="{% static 'js/pos_asistentes.js' %}"></script>
+<script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
+<script src="{% static 'js/sale_form.js' %}?v=asistentes-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

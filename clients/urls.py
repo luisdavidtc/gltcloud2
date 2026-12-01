@@ -16,4 +16,5 @@ urlpatterns = [
     # Endpoints AJAX del modal "Nuevo cliente" en el POS de Ventas.
     path('modal/buscar/', views.client_modal_list, name='client_modal_list'),
     path('modal/crear/', views.client_create_ajax, name='client_create_ajax'),
+    path('modal/<int:pk>/editar/', views.client_update_ajax, name='client_update_ajax'),
 ]

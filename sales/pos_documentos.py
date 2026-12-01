@@ -66,9 +66,7 @@ def guardar_documento_pos(request):
             return JsonResponse({'error':' '.join(errores) or 'Corrige los datos del documento.'}, status=400)
         cot = guardar(request, form, detalles)
         from cotizaciones.correo import intentar_envio
-        accion = request.POST.get('accion_documento', 'guardar')
-        resultado_correo = (intentar_envio(request, cot) if accion in ('guardar', 'correo') else
-            {'correo_enviado': False, 'correo_destinatario': '', 'correo_error': '', 'correo_omitido': True})
+        resultado_correo = intentar_envio(request, cot)
         return JsonResponse({'id':cot.pk, 'codigo':cot.codigo, 'total':str(cot.total),
             'fecha_validez':str(cot.fecha_validez), 'cliente_id':cot.cliente_id,
             'detalle_url':reverse('cotizaciones:detalle', kwargs={'pk':cot.pk}),

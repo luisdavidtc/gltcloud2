@@ -31,7 +31,7 @@
   }
   function addRow(product) {
     const index=Number(count.value);
-    if (index>=100) { alert('Máximo 100 líneas.'); return; }
+    if (index>=100) { window.erpToast('Puedes agregar hasta 100 líneas.', 'warning'); return; }
     const markup=document.getElementById('lineaVacia').innerHTML.replaceAll('__prefix__',String(index));
     const template=document.createElement('template'); template.innerHTML=markup;
     const row=template.content.querySelector('tr'); body.append(row); count.value=index+1;

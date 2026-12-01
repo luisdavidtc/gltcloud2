@@ -70,7 +70,7 @@ MODULOS = [
         _p('ventas.documentos', 'Descargar PDF, enviar por correo y compartir por WhatsApp', ('vendedor',),
            ('sales:sale_pdf', 'sales:sale_email', 'sales:sale_whatsapp', 'sales:envio_reintentar')),
         _p('ventas.cambiar_pago', 'Cambiar la forma de pago de una venta', ('gerente',), ('sales:sale_cambiar_pago',)),
-        _p('ventas.crear', 'Crear ventas en el POS', ('vendedor',), ('sales:sale_create', 'sales:validar_cupon_pos')),
+        _p('ventas.crear', 'Crear ventas en el POS', ('vendedor',), ('sales:sale_create', 'sales:validar_cupon_pos', 'sales:comando_pos')),
         _p('ventas.anular', 'Anular ventas', ('vendedor',), ('sales:sale_void',)),
     ]},
     {'clave': 'cotizaciones', 'nombre': 'Cotizaciones', 'icono': 'bi-file-earmark-text', 'permisos': [
@@ -158,7 +158,7 @@ MODULOS = [
     {'clave': 'clientes', 'nombre': 'Clientes', 'icono': 'bi-people', 'permisos': [
         _p('clientes.ver', 'Ver clientes', TODOS, ('clients:client_list', 'clients:client_modal_list')),
         _p('clientes.crear', 'Crear clientes', ('vendedor',), ('clients:client_create', 'clients:client_create_ajax')),
-        _p('clientes.editar', 'Editar clientes', ('vendedor',), ('clients:client_update',)),
+        _p('clientes.editar', 'Editar clientes', ('vendedor',), ('clients:client_update', 'clients:client_update_ajax')),
         _p('clientes.eliminar', 'Eliminar clientes', ('vendedor',), ('clients:client_delete',)),
     ]},
     {'clave': 'proveedores', 'nombre': 'Proveedores', 'icono': 'bi-truck', 'permisos': [

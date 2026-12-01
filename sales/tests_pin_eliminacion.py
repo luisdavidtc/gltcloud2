@@ -81,3 +81,40 @@ class PinEliminacionTests(TestCase):
         self.client.force_login(self.operador)
         self.assertFalse(self.validar(None, None).json()['valido'])
         self.assertTrue(self.validar('0482', None).json()['valido'])
+
+    def test_codigo_del_dueno_funciona_y_se_puede_revocar_sin_cambiar_pin(self):
+        from unittest.mock import patch
+
+        self.fijar_pin()
+        perfil = reverse('accounts:seguridad_pin_pos')
+        with patch('accounts.pin_pos.token_hex', return_value='a' * 24):
+            clave = 'GLTPOS-' + 'A' * 24
+            r = self.client.post(perfil, {'accion': 'generar_codigo', 'contrasena': 'Contraseña de prueba'})
+        self.assertContains(r, 'Descargar QR')
+        self.assertContains(r, 'Descargar barras')
+        self.dueno.refresh_from_db()
+        self.assertNotIn(clave, self.dueno.codigo_pos_hash)
+        self.client.force_login(self.operador)
+        self.assertTrue(self.validar(None, self.caja.pk).json()['codigo_disponible'])
+        self.assertTrue(self.client.post(reverse('validar_pin_eliminacion'), {
+            'codigo': clave, 'caja_id': self.caja.pk,
+        }, content_type='application/json').json()['valido'])
+        self.client.force_login(self.dueno)
+        self.assertEqual(self.client.post(perfil, {
+            'accion': 'revocar_codigo', 'contrasena': 'Contraseña de prueba',
+        }).status_code, 302)
+        self.client.force_login(self.operador)
+        self.assertFalse(self.client.post(reverse('validar_pin_eliminacion'), {
+            'codigo': clave, 'caja_id': self.caja.pk,
+        }, content_type='application/json').json()['valido'])
+        self.assertTrue(self.validar('0482', self.caja.pk).json()['valido'])
+
+    def test_pos_muestra_controles_y_conserva_formulario_de_caja(self):
+        self.client.force_login(self.operador)
+        modulo, _ = Modulo.objects.get_or_create(codigo='ventas', defaults={'nombre': 'Ventas'})
+        EmpresaModulo.objects.get_or_create(empresa=self.empresa, modulo=modulo)
+        respuesta = self.client.get(reverse('sales:sale_create'))
+        self.assertContains(respuesta, 'id="posEditarCliente"')
+        self.assertContains(respuesta, 'id="posEscanearProducto"')
+        self.assertContains(respuesta, 'id="posVoz"')
+        self.assertContains(respuesta, 'id="posPinClave"')
