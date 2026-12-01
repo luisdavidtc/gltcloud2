@@ -13,6 +13,7 @@ case "${VERCEL_ENV:-}" in
         PGSSLMODE=require python manage.py migrate accounts --noinput
         PGSSLMODE=require python manage.py migrate cashregister --noinput
         PGSSLMODE=require python manage.py migrate tenants --noinput
+        PGSSLMODE=require python manage.py migrate inventory --noinput
         ;;
     preview|development)
         ;;
