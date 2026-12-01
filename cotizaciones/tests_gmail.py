@@ -1,0 +1,39 @@
+import base64
+import json
+from email import policy
+from email.parser import BytesParser
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+from django.core.mail import EmailMultiAlternatives
+from django.test import SimpleTestCase
+
+from .gmail import ErrorGmail, enviar_gmail
+
+
+@patch.dict('os.environ', {
+    'COTIZACIONES_GMAIL_CLIENT_ID': 'id-ficticio',
+    'COTIZACIONES_GMAIL_CLIENT_SECRET': 'secreto-ficticio',
+    'COTIZACIONES_GMAIL_REFRESH_TOKEN': 'refresh-ficticio',
+})
+class GmailCotizacionTests(SimpleTestCase):
+    @patch('cotizaciones.gmail._json_post', side_effect=[{'access_token': 'token'}, {'id': 'mensaje'}])
+    def test_envia_con_pdf_al_destinatario_registrado(self, enviar):
+        correo = EmailMultiAlternatives(
+            'Cotización', 'Adjuntamos el documento', 'info@example.com', ['cliente@example.com'],
+        )
+        correo.attach('Cotizacion.pdf', b'%PDF-1.4', 'application/pdf')
+        self.assertTrue(enviar_gmail(correo))
+        url, datos, _ = enviar.call_args.args
+        self.assertEqual(url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send')
+        mensaje = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(json.loads(datos)['raw']))
+        self.assertEqual(mensaje['To'], 'cliente@example.com')
+        self.assertEqual(mensaje['From'], 'info@example.com')
+        self.assertEqual(next(mensaje.iter_attachments()).get_filename(), 'Cotizacion.pdf')
+
+    @patch('cotizaciones.gmail._json_post')
+    def test_no_reenvia_si_gmail_rechaza(self, enviar):
+        enviar.side_effect = [{'access_token': 'token'}, HTTPError('', 403, 'detalle privado', None, None)]
+        with self.assertRaisesMessage(ErrorGmail, 'HTTP 403'):
+            enviar_gmail(EmailMultiAlternatives('Cotización', 'PDF', 'info@example.com', ['cliente@example.com']))
+        self.assertEqual(enviar.call_count, 2)

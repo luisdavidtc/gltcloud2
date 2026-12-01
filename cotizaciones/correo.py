@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives, get_connection
 from .access import exigir
+from .gmail import ErrorGmail, enviar_gmail
 from .models import EnvioCotizacion
 from .pdf import generar_pdf
 
@@ -26,9 +27,10 @@ def enviar_cotizacion(request, cot):
                                            destinatario=destinatario)
     envio.enviado = False
     envio.error = ''
+    usa_gmail = os.getenv('COTIZACIONES_CORREO_TRANSPORTE', '').strip().lower() == 'gmail_api'
     etapa = 'configuración de correo'
     try:
-        if settings.EMAIL_BACKEND in {
+        if not usa_gmail and settings.EMAIL_BACKEND in {
             'django.core.mail.backends.console.EmailBackend',
             'django.core.mail.backends.dummy.EmailBackend',
             'django.core.mail.backends.filebased.EmailBackend',
@@ -40,13 +42,13 @@ def enviar_cotizacion(request, cot):
         validate_email(remitente)
         etapa = 'PDF'
         contenido = generar_pdf(cot)
-        etapa = 'SMTP'
+        etapa = 'Gmail API' if usa_gmail else 'SMTP'
         correo = EmailMultiAlternatives(
             subject=f'{cot.empresa.nombre_comercial} · {cot.codigo}',
             body=f'Adjuntamos la cotización {cot.codigo}. Válida hasta {cot.fecha_validez:%d/%m/%Y}.',
-            from_email=remitente, to=[destinatario], connection=get_connection(timeout=15))
+            from_email=remitente, to=[destinatario], connection=None if usa_gmail else get_connection(timeout=15))
         correo.attach(f'{cot.codigo}.pdf', contenido, 'application/pdf')
-        envio.enviado = correo.send(fail_silently=False) == 1
+        envio.enviado = enviar_gmail(correo) if usa_gmail else correo.send(fail_silently=False) == 1
         if not envio.enviado:
             envio.error = 'El backend de correo no confirmó el envío.'
     except Exception as exc:
@@ -59,6 +61,8 @@ def enviar_cotizacion(request, cot):
             mensaje = 'La dirección remitente no es válida. Revisa COTIZACIONES_FROM_EMAIL en Vercel Production.'
         elif etapa == 'PDF':
             mensaje = 'No se pudo generar el PDF adjunto. Prueba Descargar PDF y revisa el error de la cotización.'
+        elif isinstance(exc, ErrorGmail):
+            mensaje = str(exc)
         elif isinstance(exc, SMTPAuthenticationError):
             mensaje = 'El servidor de correo rechazó el usuario o la contraseña SMTP.'
         elif isinstance(exc, SMTPSenderRefused):
