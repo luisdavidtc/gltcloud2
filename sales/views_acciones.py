@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import EmailMessage, get_connection
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
@@ -38,13 +38,13 @@ def _volver(venta):
 @login_required
 @role_required(*ROLES_VENTAS)
 def sale_pdf(request, pk):
-    """Descarga la factura en PDF (tamaño carta)."""
+    """Descarga la factura A4 o la abre en el visor PDF para imprimir."""
+    from company.pdf_a4 import respuesta_pdf
+
     venta = _venta(request, pk)
     cfg = obtener_configuracion_empresa(venta.empresa)
     ref = documentos.referencia_venta(venta, cfg['facturacion'])
-    r = HttpResponse(documentos.pdf_factura(venta), content_type='application/pdf')
-    r['Content-Disposition'] = f'attachment; filename="Factura_{ref}.pdf"'
-    return r
+    return respuesta_pdf(documentos.pdf_factura(venta), f'Factura_{ref}', descargar=request.GET.get('vista') != '1')
 
 
 def _enviar_correo(envio, *, requiere_entrega=False):

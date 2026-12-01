@@ -358,6 +358,10 @@ class VistasTests(Base):
                 continue          # aprobada: ya no es editable (se prueba aparte)
             resp = self.client.get(reverse(f'purchases:{nombre}', args=args))
             self.assertEqual(resp.status_code, 200, nombre)
+            if nombre == 'orden_print':
+                self.assertEqual(resp['Content-Type'], 'application/pdf')
+                self.assertTrue(resp['Content-Disposition'].startswith('inline'))
+                self.assertIn(b'/MediaBox [ 0 0 595.2756 841.8898 ]', resp.content)
         self.assertEqual(self.client.get(reverse('purchases:orden_edit', args=[orden.pk])).status_code, 404)
 
     def test_filtros_y_buscador(self):
