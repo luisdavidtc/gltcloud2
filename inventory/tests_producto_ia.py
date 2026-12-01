@@ -189,6 +189,24 @@ class ProductoIATests(TestCase):
         EmpresaModulo.objects.filter(empresa=self.empresa, modulo__codigo='inventario').update(activo=False)
         self.assertEqual(self.client.get(self.inicio).status_code, 403)
 
+    def test_uso_mensual_muestra_la_cuota_de_la_empresa_activa(self):
+        self.assertContains(self.client.get(reverse('inventory:product_list')), 'aria-label="Uso de IA"')
+        UsoProductoIA.objects.create(empresa=self.otra, usuario=self.otro, tipo='imagen')
+        rutas = self.preparar()
+        self.generar(rutas)
+        anterior = UsoProductoIA.objects.create(empresa=self.empresa, usuario=self.dueno, tipo='imagen')
+        from datetime import timedelta
+        from django.utils import timezone
+        inicio_mes = timezone.localtime(timezone.now()).replace(day=1, hour=0, minute=0, second=0)
+        UsoProductoIA.objects.filter(pk=anterior.pk).update(fecha=inicio_mes - timedelta(days=1))
+        url = reverse('inventory:ia_uso')
+        with patch.dict('os.environ', {'PRODUCTO_IA_CUOTAS_EMPRESA': '{"%s": 5}' % self.empresa.pk}):
+            respuesta = self.client.get(url)
+        for nombre, valor in {'consumidas': 2, 'limite': 5, 'disponibles': 3, 'analisis': 1, 'imagenes': 1}.items():
+            self.assertEqual(respuesta.context[nombre], valor)
+        self.client.force_login(self.vendedor)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
     def test_aviso_sin_credenciales(self):
         self.proveedor_de.side_effect = ErrorIA('Configura la clave de OpenAI.')
         self.assertContains(self.client.get(self.inicio), 'Configura la clave de OpenAI.')

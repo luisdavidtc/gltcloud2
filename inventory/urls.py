@@ -16,6 +16,7 @@ urlpatterns = [
     path('', views.product_list, name='product_list'),
     path('productos/nuevo/', views.product_create, name='product_create'),
     path('productos/ia/', views_ia.inicio, name='ia_inicio'),
+    path('productos/ia/uso/', views_ia.uso, name='ia_uso'),
     path('productos/ia/<uuid:pk>/subir/', views_ia.subir, name='ia_subir'),
     path('productos/ia/<uuid:pk>/', views_ia.revision, name='ia_revision'),
     path('productos/ia/<uuid:pk>/foto/<str:clave>/', views_ia.foto, name='ia_foto'),

@@ -698,6 +698,12 @@
                     title="Cambiar a modo oscuro" aria-label="Cambiar a modo oscuro">
                 <i class="bi bi-moon-stars"></i>
             </button>
+            {% if request.empresa and 'inventario' in modulos_activos_codigos and request|puede:'inventario.crear' %}
+            <a href="{% url 'inventory:ia_uso' %}" class="btn btn-light erp-uso-ia-button"
+               title="Uso de IA" aria-label="Uso de IA"{% if request.resolver_match.url_name == 'ia_uso' %} aria-current="page"{% endif %}>
+                <i class="bi bi-stars" aria-hidden="true"></i>
+            </a>
+            {% endif %}
             {% if mostrar_accesos_rapidos %}
             {% include 'accounts/_menu_accesos_rapidos.html' %}
             {% endif %}
