@@ -11,6 +11,7 @@
         <a href="{% url 'inventory:category_list' %}" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
         {% endif %}
         {% if request|puede:'inventario.crear' %}
+        {% if 'inventario' in modulos_activos_codigos %}{% include 'inventory/_ia_boton.html' %}{% endif %}
         <a href="{% url 'inventory:product_import' %}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> Importar Excel</a>
         <a href="{% url 'inventory:product_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo producto</a>
         {% endif %}

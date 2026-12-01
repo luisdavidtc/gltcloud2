@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Revisar producto con IA - GLT Cloud{% endblock %}
+{% block page_title %}Revisar producto con IA{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+    <section class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5">Fotos originales</h2>
+                <div class="row g-2">
+                    {% for foto in originales %}
+                    <div class="col-6">
+                        <img class="img-thumbnail w-100" src="{% url 'inventory:ia_foto' borrador.pk foto.clave %}"
+                             alt="Foto original {{ forloop.counter }}">
+                    </div>
+                    {% empty %}
+                    <p>Este borrador todavía no tiene fotos completas.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5">Imágenes generadas</h2>
+                <div class="row g-2 mb-3">
+                    {% for clave, nombre in formatos.items %}
+                    {% if clave in generadas %}
+                    <figure class="col-6 mb-0">
+                        <img class="img-thumbnail w-100" src="{% url 'inventory:ia_foto' borrador.pk clave %}"
+                             alt="Imagen generada {{ nombre }}">
+                        <figcaption class="small my-1">{{ nombre }}</figcaption>
+                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'inventory:ia_foto' borrador.pk clave %}?descargar=1">Descargar imagen</a>
+                    </figure>
+                    {% endif %}
+                    {% endfor %}
+                    {% if not generadas %}<p class="mb-0">Aún no hay imágenes generadas.</p>{% endif %}
+                </div>
+                {% if form and not borrador.guardado %}
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                        <label class="form-label" for="ia-original">Foto de referencia</label>
+                        <select class="form-select" id="ia-original" name="original" required>
+                            {% for foto in originales %}<option value="{{ foto.clave }}">Foto {{ forloop.counter }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="ia-estilo">Fondo</label>
+                            <select class="form-select" id="ia-estilo" name="estilo">
+                                {% for clave, nombre in estilos.items %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="ia-formato">Formato</label>
+                            <select class="form-select" id="ia-formato" name="formato">
+                                {% for clave, nombre in formatos.items %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" type="submit" name="accion" value="generar">
+                        {% if generadas %}Generar o regenerar{% else %}Generar imagen{% endif %}
+                    </button>
+                    <p class="form-text mb-0">Compara la imagen con el original y revisa la forma, el color, el logotipo y el texto antes de usarla.</p>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+{% if borrador.guardado %}
+<div class="alert alert-success" role="status">Producto guardado. Las fotos de este borrador siguen disponibles.</div>
+{% elif form %}
+<section class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">Texto del producto</h2>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for campo in form %}
+            <div class="mb-3">
+                <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}
+                {% for error in campo.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            <button class="btn btn-primary" name="accion" value="continuar" {% if not generadas %}disabled{% endif %}>Continuar al formulario de producto</button>
+        </form>
+    </div>
+</section>
+{% elif originales %}
+<form method="post" class="mb-3">
+    {% csrf_token %}
+    <button class="btn btn-primary" name="accion" value="analizar">Analizar fotos</button>
+</form>
+{% endif %}
+<a class="btn btn-outline-secondary" href="{% url 'inventory:ia_inicio' %}">Volver al asistente</a>
+{% endblock %}

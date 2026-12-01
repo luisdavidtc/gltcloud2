@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static privilegios %}
 {% block title %}{{ titulo }} - GLT Cloud{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
 
@@ -8,6 +8,16 @@
     <div class="col-lg-10">
         <div class="card">
             <div class="card-body p-4">
+                {% if request|puede:'inventario.crear' and 'inventario' in modulos_activos_codigos %}
+                <div class="mb-3">{% include 'inventory/_ia_boton.html' %}</div>
+                {% endif %}
+                {% if request.producto_ia %}
+                <div class="mb-3">
+                    <img class="img-thumbnail" width="160" alt="Foto principal sugerida"
+                         src="{% url 'inventory:ia_foto' request.producto_ia.pk request.producto_ia.formato %}">
+                    <p class="small mt-2 mb-0">Esta foto se usará al guardar. Puedes seleccionar otra en el campo Imagen.</p>
+                </div>
+                {% endif %}
                 <form method="post" enctype="multipart/form-data" novalidate id="productoForm"{% if not form.instance.pk %} data-producto-nuevo{% endif %}>
                     {% csrf_token %}
                     {{ form.non_field_errors }}
