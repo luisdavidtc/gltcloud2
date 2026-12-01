@@ -35,7 +35,7 @@ La cuota se renueva por mes calendario según la zona horaria de Django. El aná
 | --- | --- |
 | `PRODUCTO_IA_PROVEEDOR` | `openai` |
 | `PRODUCTO_IA_MODELO_TEXTO` | `gpt-4o-mini`, modelo con visión y salida estructurada |
-| `PRODUCTO_IA_MODELO_IMAGEN` | `gpt-image-1`, modelo compatible con edición de imágenes y alta fidelidad |
+| `PRODUCTO_IA_MODELO_IMAGEN` | `gpt-image-2.5-sunburst`, modelo de edición de imágenes. El valor anterior `gpt-image-1` se convierte automáticamente al modelo vigente |
 | `PRODUCTO_IA_CUOTA_MENSUAL` | `30` operaciones por empresa, o `0` para bloquear llamadas |
 | `PRODUCTO_IA_CUOTAS_EMPRESA` | `{}`. Para asignar 60 operaciones a la empresa 12, usa `{"12":60}`. |
 
