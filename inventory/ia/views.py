@@ -3,8 +3,11 @@ import os
 from difflib import get_close_matches
 from functools import wraps
 from io import BytesIO
+from pathlib import PurePath
+from uuid import uuid4
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -275,10 +278,16 @@ def producto(request, pk, formato):
     if request.method == 'POST':
         if not request.FILES.get('imagen'):
             request.FILES['imagen'] = SimpleUploadedFile(f'producto-{formato}.jpg', bytes(imagen.datos), content_type=imagen.mime)
+        medios_r2 = settings.PRODUCTO_IA_R2
+        if any(medios_r2.values()) or os.getenv('VERCEL_ENV') == 'production':
+            archivo = request.FILES['imagen']
+            extension = PurePath(archivo.name).suffix.lower()
+            if extension and extension[1:].isascii() and extension[1:].isalnum() and len(extension) <= 11:
+                archivo.name = f'ia-{uuid4().hex}{extension}'
         try:
             respuesta = product_create(request)
         except OSError:
-            messages.error(request, 'No se pudo guardar la imagen en el almacenamiento del ERP. El borrador sigue disponible.')
+            messages.error(request, 'No se pudo guardar la imagen. Verifica la configuración y los permisos de R2. El borrador sigue disponible.')
         else:
             if respuesta.status_code == 302 and respuesta.url == reverse('inventory:product_list'):
                 borrador.guardado = True

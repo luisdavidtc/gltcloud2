@@ -123,6 +123,28 @@ class ProductoIATests(TestCase):
             self.assertEqual(Product.objects.count(), 1)
         self.assertEqual(bytes(borrador.fotos.get(clave='original-0').datos), imagen())
 
+    def test_guardado_envia_la_foto_del_asistente_a_r2(self):
+        from unittest.mock import Mock
+
+        rutas = self.preparar()
+        self.assertRedirects(self.generar(rutas), rutas['revision'])
+        borrador = BorradorProductoIA.objects.get()
+        formulario = reverse('inventory:ia_producto', args=[borrador.pk, 'cuadrada'])
+        backend = Mock()
+        backend.get_available_name.side_effect = lambda name, **kwargs: name
+        backend._save.side_effect = lambda name, contenido: name
+        backend.url.return_value = 'https://r2.example.com/foto-firmada'
+        with self.settings(PRODUCTO_IA_R2={'bucket_name': 'gltcloud-productos'}), patch(
+            'inventory.ia.almacenamiento.AlmacenamientoProductoIA.r2', backend,
+        ):
+            respuesta = self.client.post(formulario, {'nombre': 'Producto R2', 'codigo': 'R2-1'})
+            self.assertRedirects(respuesta, reverse('inventory:product_list'))
+            foto = Product.objects.get(codigo='R2-1').imagen
+            self.assertRegex(foto.name, r'^productos/ia-[0-9a-f]{32}[.]jpg$')
+            self.assertEqual(backend._save.call_args.args[0], foto.name)
+            self.assertEqual(foto.url, 'https://r2.example.com/foto-firmada')
+            self.assertTrue(bytes(borrador.fotos.get(clave='original-0').datos))
+
     def test_validacion_tipos_tamano_cantidad_y_bloques(self):
         rutas = self.iniciar()
         self.assertEqual(self.subir(rutas, b'<script>falso</script>').status_code, 400)
