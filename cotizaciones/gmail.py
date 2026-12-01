@@ -1,0 +1,61 @@
+"""Envío HTTPS de cotizaciones mediante una cuenta Gmail autorizada."""
+
+import base64
+import json
+import os
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from django.views.decorators.debug import sensitive_variables
+
+
+class ErrorGmail(Exception):
+    pass
+
+
+@sensitive_variables()
+def _json_post(url, cuerpo, cabeceras):
+    solicitud = Request(url, data=cuerpo, headers=cabeceras, method='POST')
+    with urlopen(solicitud, timeout=12) as respuesta:
+        return json.loads(respuesta.read(65536))
+
+
+@sensitive_variables()
+def enviar_gmail(correo):
+    credenciales = {
+        campo: os.getenv(variable, '').strip()
+        for campo, variable in (
+            ('client_id', 'COTIZACIONES_GMAIL_CLIENT_ID'),
+            ('client_secret', 'COTIZACIONES_GMAIL_CLIENT_SECRET'),
+            ('refresh_token', 'COTIZACIONES_GMAIL_REFRESH_TOKEN'),
+        )
+    }
+    if not all(credenciales.values()):
+        raise ErrorGmail('Faltan credenciales de Gmail API en Vercel Production.')
+    try:
+        credenciales['grant_type'] = 'refresh_token'
+        respuesta = _json_post(
+            'https://oauth2.googleapis.com/token', urlencode(credenciales).encode(),
+            {'Content-Type': 'application/x-www-form-urlencoded'},
+        )
+        token = respuesta['access_token']
+    except HTTPError as error:
+        raise ErrorGmail(f'Google no pudo renovar la autorización de Gmail (HTTP {error.code}).') from None
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ErrorGmail('No se pudo obtener una autorización de Gmail. Revisa la conexión y las credenciales.') from None
+
+    try:
+        bruto = base64.urlsafe_b64encode(correo.message().as_bytes()).decode('ascii')
+        enviado = _json_post(
+            'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+            json.dumps({'raw': bruto}).encode(),
+            {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+        )
+    except HTTPError as error:
+        raise ErrorGmail(f'Gmail API rechazó el envío (HTTP {error.code}). Revisa el acceso gmail.send.') from None
+    except (OSError, ValueError, TypeError):
+        raise ErrorGmail('Gmail no confirmó el envío. Revisa Enviados antes de reintentar.') from None
+    if not isinstance(enviado, dict) or not enviado.get('id'):
+        raise ErrorGmail('Gmail no confirmó el envío. Revisa Enviados antes de reintentar.')
+    return True
