@@ -213,7 +213,9 @@ def product_search(request):
     productos = Product.objects.filter(
         pk__in=ProductoEmpresa.objects.filter(empresa=empresa, activo=True).values('producto_id'),
     ).select_related('categoria')
-    if q:
+    if request.GET.get('exacto') == '1':
+        productos = productos.filter(Q(codigo__iexact=q) | Q(codigo_barras__iexact=q)) if q else productos.none()
+    elif q:
         productos = productos.filter(
             Q(nombre__icontains=q)
             | Q(codigo__icontains=q)
@@ -249,6 +251,7 @@ def product_search(request):
             'id': p.id,
             'nombre': p.nombre,
             'codigo': p.codigo,
+            'codigo_barras': p.codigo_barras,
             'precio_venta': str(pe.precio_venta),
             'precios_configurados': {
                 nombre: str(valor) for nombre, valor in (

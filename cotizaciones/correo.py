@@ -1,10 +1,10 @@
 """Envío compartido: conserva el backend EMAIL_* y registra cada intento."""
 import logging
-import smtplib
+import os
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from .access import exigir
 from .models import EnvioCotizacion
 from .pdf import generar_pdf
@@ -26,11 +26,19 @@ def enviar_cotizacion(request, cot):
     envio.enviado = False
     envio.error = ''
     try:
+        if settings.EMAIL_BACKEND in {
+            'django.core.mail.backends.console.EmailBackend',
+            'django.core.mail.backends.dummy.EmailBackend',
+            'django.core.mail.backends.filebased.EmailBackend',
+        }:
+            raise RuntimeError('Backend sin entrega de correo')
+        remitente = os.getenv('COTIZACIONES_FROM_EMAIL', '').strip() or settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
+        validate_email(remitente)
         contenido = generar_pdf(cot)
         correo = EmailMultiAlternatives(
             subject=f'{cot.empresa.nombre_comercial} · {cot.codigo}',
             body=f'Adjuntamos la cotización {cot.codigo}. Válida hasta {cot.fecha_validez:%d/%m/%Y}.',
-            from_email=settings.DEFAULT_FROM_EMAIL, to=[destinatario])
+            from_email=remitente, to=[destinatario], connection=get_connection(timeout=15))
         correo.attach(f'{cot.codigo}.pdf', contenido, 'application/pdf')
         envio.enviado = correo.send(fail_silently=False) == 1
         if not envio.enviado:

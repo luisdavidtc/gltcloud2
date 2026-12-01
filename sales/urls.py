@@ -6,9 +6,12 @@ from django.urls import path
 
 from . import views, views_acciones, views_garantias, views_notas, views_responsables
 
+from .pos_voz import comando_pos
+
 app_name = 'sales'
 
 urlpatterns = [
+    path('pos/comando/', comando_pos, name='comando_pos'),
     path('', views.sale_list, name='sale_list'),
     path('nueva/', views.sale_create, name='sale_create'),
     path('responsables/', views_responsables.responsables, name='responsables'),

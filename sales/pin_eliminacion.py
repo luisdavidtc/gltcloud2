@@ -13,7 +13,7 @@ from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
-from accounts.pin_pos import dueno_del_pin, pin_valido
+from accounts.pin_pos import codigo_valido, dueno_del_pin, pin_valido
 from cashregister.models import CajaConfigurada, CashSession
 from cashregister.services import caja_abierta_de
 
@@ -25,7 +25,7 @@ from .views import ROLES_VENTAS
 @role_required(*ROLES_VENTAS)
 @require_POST
 @never_cache
-@sensitive_variables('datos', 'pin')
+@sensitive_variables('datos', 'pin', 'codigo')
 def validar_pin_eliminacion(request):
     try:
         datos = json.loads(request.body)
@@ -51,18 +51,23 @@ def validar_pin_eliminacion(request):
             if not estado.requiere_pin_eliminacion:
                 return JsonResponse({'valido': True})
 
+        dueño = dueno_del_pin(empresa)
+        disponible = bool(dueño and dueño.codigo_pos_hash)
         ahora = timezone.now()
         if estado.pin_eliminacion_bloqueado_hasta and estado.pin_eliminacion_bloqueado_hasta > ahora:
             segundos = ceil((estado.pin_eliminacion_bloqueado_hasta - ahora).total_seconds())
-            return JsonResponse({'valido': False, 'requiere_pin': True, 'segundos': segundos}, status=429)
+            return JsonResponse({'valido': False, 'requiere_pin': True, 'segundos': segundos,
+                                 **({'codigo_disponible': True} if disponible else {})}, status=429)
         pin = datos.get('pin')
-        if pin is None:
-            return JsonResponse({'valido': False, 'requiere_pin': True})
-
-        dueño = dueno_del_pin(empresa)
-        if not dueño or not dueño.pin_pos_hash:
+        codigo = datos.get('codigo')
+        if pin is None and codigo is None:
+            datos = {'valido': False, 'requiere_pin': True}
+            if disponible:
+                datos['codigo_disponible'] = True
+            return JsonResponse(datos)
+        if not dueño or not (dueño.pin_pos_hash or disponible):
             return JsonResponse({'valido': False, 'requiere_pin': True, 'sin_pin': True}, status=409)
-        valido = pin_valido(pin, dueño)
+        valido = codigo_valido(codigo, dueño) if codigo is not None else pin_valido(pin, dueño)
         intentos = 0 if valido else estado.pin_eliminacion_intentos + 1
         bloqueo = 30 if intentos >= 3 else 0
         # Actualiza solo el estado operativo del bloqueo, sin crear historial.

@@ -1,0 +1,30 @@
+<dialog id="posCamara" class="erp-card border p-3 w-100" style="max-width: 27rem">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 mb-0">Escanear código</h2>
+        <button class="btn-close" type="button" id="posCamaraCerrar" aria-label="Cerrar cámara"></button>
+    </div>
+    <video class="w-100 rounded bg-dark" playsinline muted></video>
+    <p class="small mb-0 mt-2" aria-live="polite">Apunta la cámara al código.</p>
+</dialog>
+<div class="modal fade" id="posVoz" tabindex="-1" aria-labelledby="posVozTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="posVozFormulario">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="posVozTitulo">Comando de voz</h2>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="posVozTexto">Dicta o escribe el comando</label>
+                <textarea id="posVozTexto" rows="2" class="form-control" maxlength="300" required
+                    placeholder="Agrega un Onn TV en 180 mil al cliente Moisés Saavedra"></textarea>
+                <button class="btn btn-outline-primary btn-sm mt-2" type="button" id="posVozGrabar">
+                    <i class="bi bi-mic" aria-hidden="true"></i> Dictar
+                </button>
+                <p class="small mt-2 mb-0" id="posVozEstado" aria-live="polite"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" type="submit">Aplicar al carrito</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -14,6 +14,7 @@ elegidas, sin duplicar el maestro.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import JsonResponse
@@ -22,6 +23,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.decorators import puede_compartir_catalogo, role_required
 from core.modulos import requiere_modulo
 from tenants.models import Alcance, Empresa
+from django.views.decorators.http import require_http_methods
+from security.privilegios import tiene_permiso
 
 from .forms import ClientForm
 from .models import Client, ClienteEmpresa
@@ -237,3 +240,44 @@ def client_delete(request, pk):
         return redirect('clients:client_list')
     contexto = {'cliente': cliente, 'seccion_activa': 'clientes'}
     return render(request, 'clients/client_confirm_delete.html', contexto)
+
+
+@login_required
+@role_required(*ROLES_EDITAR_CLIENTES)
+@require_http_methods(['GET', 'POST'])
+def client_update_ajax(request, pk):
+    """Edita los datos de contacto sin cambiar disponibilidad ni cartera."""
+    if not tiene_permiso(request, 'clientes.editar'):
+        raise PermissionDenied
+    empresa = obtener_empresa_actual(request)
+    cliente = get_object_or_404(
+        Client, pk=pk, empresa=empresa, disponibilidad__empresa=empresa,
+        disponibilidad__activo=True,
+    )
+    if cliente.documento == 'CF-000000':
+        raise PermissionDenied
+    campos = (
+        'tipo_persona', 'tipo_identificacion', 'documento', 'digito_verificacion',
+        'nombre', 'apellido', 'email', 'telefono', 'celular', 'ciudad',
+        'direccion', 'observaciones',
+    )
+    if request.method == 'GET':
+        return JsonResponse({'campos': {campo: getattr(cliente, campo) for campo in campos}})
+
+    form = ClientForm(request.POST, instance=cliente, empresa=empresa)
+    for campo in list(form.fields):
+        if campo not in campos:
+            form.fields.pop(campo)
+    if not form.is_valid():
+        return JsonResponse({'ok': False, 'errores': dict(form.errors)}, status=400)
+
+    cliente = form.save(commit=False)
+    cliente.save(update_fields=campos)
+    from ingresos_egresos.services import saldo_favor
+    return JsonResponse({'ok': True, 'cliente': {
+        'id': cliente.pk, 'nombre': cliente.nombre_completo, 'documento': cliente.documento,
+        'telefono': cliente.celular or cliente.telefono,
+        'cupo_disponible': str(cliente.cupo_disponible_en(empresa)),
+        'limite_credito': str(cliente.para_empresa(empresa).limite_credito),
+        'saldo_favor': str(saldo_favor(empresa, cliente)),
+    }})

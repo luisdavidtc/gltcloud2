@@ -39,16 +39,8 @@
         }
         function notice(text, success, toast) {
             if (mensaje) mensaje.textContent = text;
-            if (!toast) return;
-            if (typeof window.CotizacionToast === 'function') window.CotizacionToast(text, !!success);
-            else {
-                // Un fallo al cargar el helper nunca debe detener un guardado ya realizado.
-                const box = document.createElement('div'); box.setAttribute('role', success ? 'status' : 'alert');
-                box.className = 'alert shadow ' + (success ? 'alert-success' : 'alert-warning');
-                box.textContent = (success ? '✓ ' : '⚠ ') + text;
-                Object.assign(box.style, {position:'fixed', bottom:'1rem', right:'1rem', zIndex:'1090', maxWidth:'90vw'});
-                box.addEventListener('click', () => box.remove()); document.body.append(box);
-                setTimeout(() => box.remove(), success ? 10000 : 20000);
+            if (toast && typeof window.erpToast === 'function') {
+                window.erpToast(text, success ? 'success' : 'warning');
             }
         }
         function localURL(value) {
@@ -125,6 +117,7 @@
         function update() {
             if (nombre) nombre.textContent = labels[tipo.value] || 'POS';
             tipo.disabled = tipo.value === 'pos';
+            form.dispatchEvent(new Event('pos:documento-cambiado'));
             guardar.textContent = tipo.value === 'pos' ? 'Seleccionar método de pago' : 'Guardar ' + (labels[tipo.value] || 'documento').toLowerCase();
             if (panel) panel.hidden = !['cotizacion','orden_venta'].includes(tipo.value);
             const wrap = document.getElementById('posValidezWrap'); if (wrap) wrap.hidden = tipo.value !== 'cotizacion';
@@ -201,7 +194,7 @@
                         headers:{'X-Requested-With':'XMLHttpRequest', 'X-CSRFToken':csrf()}});
                     Object.assign(saved, result);
                 }
-                if (action === 'correo' || (created && action === 'guardar')) {
+                if (action === 'correo' || created) {
                     success = !!saved.correo_enviado;
                     text = saved.correo_enviado ? 'Cotización ' + saved.codigo + ' guardada y enviada con éxito al correo del cliente ' + saved.correo_destinatario :
                         'Cotización ' + saved.codigo + ' guardada. ' + (saved.correo_error || 'No se confirmó el envío. Reintenta con Enviar por Correo.');
@@ -220,7 +213,7 @@
                     if (popup) popup.location.replace(dest);
                     else if (mensaje) {
                         const a = document.createElement('a'); a.href = dest; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir WhatsApp';
-                        notice(text, true, true); mensaje.append(a); links(); return;
+                        notice(text, success, true); mensaje.append(a); links(); return;
                     }
                     text += ' Adjunta el PDF manualmente en WhatsApp; el enlace abre un mensaje, no envía archivos.';
                 }

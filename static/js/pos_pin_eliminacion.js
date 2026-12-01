@@ -4,6 +4,9 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
     const modal = bootstrap.Modal.getOrCreateInstance(vista);
     const formulario = document.getElementById('posPinFormulario');
     const clave = document.getElementById('posPinClave');
+    const opcionesCodigo = document.getElementById('posPinCodigoOpciones');
+    const entradaCodigo = document.getElementById('posPinCodigo');
+    const botonEscanear = document.getElementById('posPinEscanear');
     const descripcion = document.getElementById('posPinDescripcion');
     const error = document.getElementById('posPinError');
     const autorizar = formulario.querySelector('[type=submit]');
@@ -19,6 +22,8 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
     function bloquear(segundos, mensaje) {
         const fin = Date.now() + segundos * 1000;
         clave.disabled = true;
+        entradaCodigo.disabled = true;
+        botonEscanear.disabled = true;
         autorizar.disabled = true;
         const actualizar = () => {
             const restantes = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
@@ -28,6 +33,8 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
             }
             clearInterval(bloqueo);
             clave.disabled = false;
+            entradaCodigo.disabled = false;
+            botonEscanear.disabled = false;
             autorizar.disabled = false;
             mostrarError('');
             if (vista.classList.contains('show')) clave.focus();
@@ -37,11 +44,11 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
         actualizar();
     }
 
-    async function consultar(pin) {
+    async function consultar(pin, codigo = null) {
         const respuesta = await fetch(form.dataset.validarPinUrl, {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
-            body: JSON.stringify({caja_id: caja, pin}),
+            body: JSON.stringify({caja_id: caja, pin, codigo}),
         });
         const datos = await respuesta.json();
         if (!respuesta.ok && !datos.segundos && !datos.sin_pin) throw new Error('Caja no disponible');
@@ -72,6 +79,7 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
             descripcion.textContent = filas.length > 1
                 ? 'Solo el administrador o dueño puede eliminar estos productos.'
                 : 'Solo el administrador o dueño puede eliminar este producto.';
+            opcionesCodigo.hidden = !datos.codigo_disponible;
             if (datos.segundos) bloquear(datos.segundos, 'Caja bloqueada temporalmente.');
             modal.show(boton);
         } catch {
@@ -84,15 +92,29 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
         clave.value = clave.value.replace(/[^0-9]/g, '').slice(0, 4);
         mostrarError('');
     });
+    botonEscanear.addEventListener('click', () => {
+        window.posAbrirCamara(botonEscanear, codigo => {
+            if (!pendiente) return;
+            entradaCodigo.value = codigo.trim();
+            clave.value = '';
+            formulario.requestSubmit();
+        });
+    });
     formulario.addEventListener('submit', async evento => {
         evento.preventDefault();
-        if (!pendiente || autorizar.disabled || !puedeEliminar() || !/^[0-9]{4}$/.test(clave.value)) return;
+        if (!pendiente || autorizar.disabled || !puedeEliminar()) return;
+        const codigo = opcionesCodigo.hidden || !opcionesCodigo.open ? '' : entradaCodigo.value.trim();
+        if (codigo ? !/^GLTPOS-[0-9A-F]{24}$/.test(codigo) : !/^[0-9]{4}$/.test(clave.value)) {
+            mostrarError(codigo ? 'Código de autorización no válido.' : 'Ingresa el PIN de cuatro dígitos.');
+            return;
+        }
         const solicitud = pendiente;
         autorizar.disabled = true;
-        const pin = clave.value;
+        const pin = codigo ? null : clave.value;
         clave.value = '';
+        entradaCodigo.value = '';
         try {
-            const datos = await consultar(pin);
+            const datos = await consultar(pin, codigo || null);
             if (pendiente !== solicitud) return;
             if (datos.valido) {
                 aplicar(solicitud);
@@ -123,8 +145,12 @@ window.iniciarPinEliminacionPOS = function ({form, puedeEliminar, eliminar}) {
         restaurarFoco = pendiente?.boton;
         pendiente = null;
         clave.value = '';
+        entradaCodigo.value = '';
+        opcionesCodigo.open = false;
         clearInterval(bloqueo);
         clave.disabled = false;
+        entradaCodigo.disabled = false;
+        botonEscanear.disabled = false;
         autorizar.disabled = false;
         mostrarError('');
     });

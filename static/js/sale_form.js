@@ -20,6 +20,7 @@
     const clienteResultados = document.getElementById('clienteResultados');
     const clienteSelect = document.getElementById('id_cliente');
     const clienteSeleccionado = document.getElementById('clienteSeleccionado');
+    const editarCliente = document.getElementById('posEditarCliente');
     const clienteNombre = document.getElementById('clienteNombre');
     const clienteLimpiar = document.getElementById('clienteLimpiar');
 
@@ -127,8 +128,12 @@
                         const item = document.createElement('button');
                         item.type = 'button';
                         item.className = 'list-group-item list-group-item-action';
-                        item.innerHTML = '<strong>' + c.nombre + '</strong> <small class="text-muted">' +
-                            c.documento + (c.telefono ? ' · ' + c.telefono : '') + '</small>';
+                        const nombre = document.createElement('strong');
+                        nombre.textContent = c.nombre;
+                        const datos = document.createElement('small');
+                        datos.className = 'text-muted';
+                        datos.textContent = ' ' + c.documento + (c.telefono ? ' · ' + c.telefono : '');
+                        item.append(nombre, datos);
                         item.addEventListener('click', () => seleccionarCliente(c));
                         clienteResultados.appendChild(item);
                     });
@@ -144,8 +149,10 @@
             option = new Option(c.nombre + ' (' + c.documento + ')', String(c.id));
             clienteSelect.add(option);
         }
+        option.textContent = c.nombre + ' (' + c.documento + ')';
         clienteSelect.value = String(c.id);
         clienteNombre.textContent = c.nombre;
+        if (editarCliente) editarCliente.hidden = c.documento === 'CF-000000';
         clienteSeleccionado.classList.remove('d-none');
         clienteBuscar.classList.add('d-none');
         clienteResultados.style.display = 'none';
@@ -190,6 +197,14 @@
         });
     }
 
+    function esCotizacion() {
+        return documentoTipo?.value === 'cotizacion';
+    }
+
+    function productoAgotado(p) {
+        return !esCotizacion() && p.inventariable !== false && Number(p.stock) <= 0;
+    }
+
     // ================= Autocompletado de productos =================
     const buscarProductos = debounce(function () {
         const q = productoBuscar.value.trim();
@@ -205,11 +220,19 @@
                         const item = document.createElement('button');
                         item.type = 'button';
                         item.className = 'list-group-item list-group-item-action d-flex justify-content-between';
-                        const agotado = p.inventariable !== false && p.stock <= 0;
-                        item.innerHTML = '<span><strong>' + p.nombre + '</strong> <small class="text-muted">' +
-                            p.codigo + '</small></span>' +
-                            '<span class="' + (agotado ? 'text-danger' : 'text-muted') + ' small">Stock: ' + p.stock + ' ' + (p.unidad_medida || 'UND') +
-                            ' · ' + formatear(p.precio_venta) + '</span>';
+                        const agotado = productoAgotado(p);
+                        const descripcion = document.createElement('span');
+                        const nombre = document.createElement('strong');
+                        nombre.textContent = p.nombre;
+                        const referencia = document.createElement('small');
+                        referencia.className = 'text-muted';
+                        referencia.textContent = ' ' + p.codigo;
+                        descripcion.append(nombre, referencia);
+                        const importe = document.createElement('span');
+                        importe.className = (agotado ? 'text-danger' : 'text-muted') + ' small';
+                        importe.textContent = 'Stock: ' + p.stock + ' ' + (p.unidad_medida || 'UND') +
+                            ' · ' + formatear(p.precio_venta);
+                        item.append(descripcion, importe);
                         if (agotado) {
                             item.classList.add('disabled');
                         } else {
@@ -235,41 +258,50 @@
     // tenga que hacer clic en el resultado. Si no hay coincidencia exacta
     // (por ejemplo, el usuario escribió un nombre a mano y presionó Enter),
     // se deja el comportamiento normal del buscador (mostrar resultados).
+    async function buscarCodigo(codigo) {
+        const params = new URLSearchParams({q: codigo, exacto: '1'});
+        const respuesta = await fetch(productosUrl + '?' + params);
+        if (!respuesta.ok) throw new Error('No se pudo consultar el catálogo.');
+        return (await respuesta.json()).resultados || [];
+    }
+
+    async function agregarEscaneado(codigo, esCamara = false) {
+        if (!codigo || !puedeQuitarProductos()) return;
+        try {
+            let productos = await buscarCodigo(codigo);
+            if (!productos.length && !esCamara) {
+                const respuesta = await fetch(productosUrl + '?q=' + encodeURIComponent(codigo));
+                if (!respuesta.ok) throw new Error('No se pudo consultar el catálogo.');
+                productos = (await respuesta.json()).resultados || [];
+            }
+            if (productos.length !== 1) {
+                window.erpToast(productos.length ? 'Hay varios productos con ese código.' :
+                    'El código no coincide con un producto de esta empresa.', 'warning');
+                return;
+            }
+            if (productoAgotado(productos[0])) {
+                window.erpToast('Este producto está agotado.', 'warning');
+                return;
+            }
+            agregarProducto(productos[0]);
+            productoBuscar.focus();
+        } catch {
+            window.erpToast('No se pudo consultar el código. Intenta de nuevo.', 'warning');
+        }
+    }
+
     function manejarEscaneo(evento) {
         if (evento.key !== 'Enter') return;
         evento.preventDefault();
-        const codigo = productoBuscar.value.trim();
-        if (!codigo) return;
-
-        fetch(productosUrl + '?q=' + encodeURIComponent(codigo))
-            .then(r => r.json())
-            .then(data => {
-                if (seq !== modalBusquedaSeq || !modalClienteEl.classList.contains('show')) return;
-                const resultados = data.resultados || [];
-                const coincidenciaExacta = resultados.find(
-                    p => p.codigo.toLowerCase() === codigo.toLowerCase()
-                );
-                if (coincidenciaExacta) {
-                    if (coincidenciaExacta.inventariable !== false && coincidenciaExacta.stock <= 0) {
-                        productoBuscar.classList.add('is-invalid');
-                        setTimeout(() => productoBuscar.classList.remove('is-invalid'), 1200);
-                        return;
-                    }
-                    agregarProducto(coincidenciaExacta);
-                    productoBuscar.focus(); // listo para el siguiente escaneo
-                } else if (resultados.length === 1) {
-                    // Un solo resultado aunque no sea código exacto (ej. buscó por nombre): lo agrega igual.
-                    agregarProducto(resultados[0]);
-                    productoBuscar.focus();
-                }
-                // Si hay 0 o varios resultados sin coincidencia exacta, se
-                // deja la lista de `buscarProductos` (ya se está mostrando
-                // por el evento 'input') para que el usuario elija a mano.
-            });
+        agregarEscaneado(productoBuscar.value.trim());
     }
 
+    document.getElementById('posEscanearProducto')?.addEventListener('click', evento => {
+        window.posAbrirCamara(evento.currentTarget, codigo => agregarEscaneado(codigo.trim(), true));
+    });
+
     function agregarProducto(p, borrador) {
-        if (!borrador && !puedeQuitarProductos()) return;
+        if (!borrador && (!puedeQuitarProductos() || productoAgotado(p))) return;
         // Si ya existe la fila, solo incrementa cantidad
         const existente = itemsBody.querySelector('.item-fila .prod-id[value="' + p.id + '"]');
         if (existente) {
@@ -340,7 +372,7 @@
         // .cantidad y dispara 'input' para reutilizar el recálculo de siempre.
         const qtyInput = fila.querySelector('.cantidad');
         cantidadesInventario.configurar(qtyInput, p.unidad_medida);
-        qtyInput.value = borrador?.cantidad ?? (p.inventariable === false ? 1 : Math.max(Number(qtyInput.min), Math.min(1, Number(p.stock))));
+        qtyInput.value = borrador?.cantidad ?? (esCotizacion() || p.inventariable === false ? 1 : Math.max(Number(qtyInput.min), Math.min(1, Number(p.stock))));
         fila.dataset.cantidadValida = qtyInput.value;
         qtyInput.required = true;
         qtyInput.addEventListener('input', calcularCantidad);
@@ -392,7 +424,7 @@
             cantInput.value = fila.dataset.cantidadValida;
             return;
         }
-        if (fila.dataset.inventariable !== 'false') {
+        if (!esCotizacion() && fila.dataset.inventariable !== 'false') {
             const stock = Number(fila.dataset.stock) || 0;
             if (Number(cantInput.value) > stock) {
                 cantInput.value = stock >= Number(cantInput.min) ? stock : fila.dataset.cantidadValida;
@@ -639,6 +671,12 @@
     });
 
     function validarAntesDeConfirmar() {
+        if ([...itemsBody.querySelectorAll('.item-fila')].some(fila =>
+            fila.dataset.inventariable !== 'false' &&
+            Number(fila.querySelector('.cantidad').value) > Number(fila.dataset.stock))) {
+            window.erpToast('Revisa las cantidades: hay productos sin stock suficiente para vender.', 'warning');
+            return false;
+        }
         if (cuponEntrada?.value.trim() && !cuponCodigo.value && (!documentoTipo || documentoTipo.value === 'pos')) {
             cuponMensaje.textContent = 'Aplica el cupón o borra el código antes de cobrar.';
             cuponEntrada.focus();
@@ -662,6 +700,37 @@
     const modalClienteTabla = document.getElementById('modalClienteTabla');
     const formNuevoCliente = document.getElementById('formNuevoCliente');
     const modalClienteErrores = document.getElementById('modalClienteErrores');
+    const modalClienteAccion = document.getElementById('posClienteAccion');
+    const panelBusquedaCliente = document.getElementById('posBuscarClientesModal');
+    let urlClienteEditado = '';
+
+    editarCliente?.addEventListener('click', async () => {
+        if (!clienteActual || editarCliente.disabled) return;
+        const id = clienteActual.id;
+        const url = editarCliente.dataset.url.replace('/0/', '/' + id + '/');
+        editarCliente.disabled = true;
+        try {
+            const respuesta = await fetch(url);
+            if (!respuesta.ok) throw new Error();
+            const {campos} = await respuesta.json();
+            if (String(clienteActual?.id) !== String(id)) return;
+            formNuevoCliente.reset();
+            for (const control of formNuevoCliente.elements) {
+                if (!Object.hasOwn(campos, control.name)) continue;
+                if (control.type === 'radio') control.checked = control.value === campos[control.name];
+                else control.value = campos[control.name] || '';
+            }
+            formNuevoCliente.querySelector('[name="tipo_persona"]:checked')?.dispatchEvent(new Event('change'));
+            urlClienteEditado = url;
+            panelBusquedaCliente.hidden = true;
+            modalClienteAccion.textContent = 'Editar cliente';
+            modalCliente.show(editarCliente);
+        } catch {
+            window.erpToast('Este cliente no se puede editar desde la empresa activa.', 'warning');
+        } finally {
+            editarCliente.disabled = false;
+        }
+    });
     const clientesModalUrl = form.dataset.clientesModalUrl;
 
     function renderFilaVaciaModal(mensaje) {
@@ -714,7 +783,8 @@
             if (clienteResultados) clienteResultados.style.display = 'none';
             modalClienteBuscar.value = '';
             renderFilaVaciaModal('Escribe para buscar…');
-            modalClienteBuscar.focus();
+            if (urlClienteEditado) formNuevoCliente.elements.nombre.focus();
+            else modalClienteBuscar.focus();
             actualizarDigitoVerificacionModal();
         });
     }
@@ -724,6 +794,9 @@
         modalClienteEl.addEventListener('hidden.bs.modal', () => {
             ++modalBusquedaSeq;
             if (modalBusquedaController) modalBusquedaController.abort();
+            urlClienteEditado = '';
+            panelBusquedaCliente.hidden = false;
+            modalClienteAccion.textContent = 'Crear cliente nuevo';
             formNuevoCliente.reset(); modalClienteErrores.textContent = '';
             modalClienteBuscar.value = ''; renderFilaVaciaModal('Escribe para buscar…');
             modalApellidoWrap.classList.remove('d-none');
@@ -779,14 +852,15 @@
             modalClienteErrores.innerHTML = '';
             window.ClientesModal.enviarClienteAjax({
                 form: formNuevoCliente,
-                url: formNuevoCliente.dataset.crearUrl,
+                url: urlClienteEditado || formNuevoCliente.dataset.crearUrl,
                 onSuccess: function (cliente) {
+                    const editado = Boolean(urlClienteEditado);
                     liberar();
                     seleccionarCliente(cliente);
                     formNuevoCliente.reset();
                     actualizarDigitoVerificacionModal();
                     modalCliente && modalCliente.hide();
-                    if (window.erpToast) window.erpToast('Cliente creado correctamente.', 'success');
+                    if (window.erpToast) window.erpToast(editado ? 'Cliente actualizado correctamente.' : 'Cliente creado correctamente.', 'success');
                 },
                 onError: function (errores) {
                     liberar();
@@ -1352,7 +1426,7 @@
             return;
         }
         resultados.forEach(p => {
-            const agotado = p.inventariable !== false && p.stock <= 0;
+            const agotado = productoAgotado(p);
             const card = document.createElement('article');
             card.className = 'erp-product-card';
             card.innerHTML =
@@ -1462,6 +1536,108 @@
     if (productoGrid) {
         cargarGrid(1);
     }
+
+    form.addEventListener('pos:documento-cambiado', () => {
+        cargarGrid(1);
+        if (productoBuscar.value) buscarProductos();
+    });
+
+    const vozFormulario = document.getElementById('posVozFormulario');
+    const vozTexto = document.getElementById('posVozTexto');
+    const vozEstado = document.getElementById('posVozEstado');
+    const vozBoton = document.getElementById('posVozGrabar');
+    let reconocimiento;
+    vozBoton?.addEventListener('click', () => {
+        const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Reconocer) {
+            vozEstado.textContent = 'Tu navegador no ofrece dictado directo. Puedes escribir el comando o usar el micrófono del teclado.';
+            vozTexto.focus();
+            return;
+        }
+        if (reconocimiento) return;
+        reconocimiento = new Reconocer();
+        reconocimiento.lang = 'es-CO';
+        reconocimiento.onresult = evento => {
+            vozTexto.value = evento.results[0][0].transcript;
+            vozFormulario.requestSubmit();
+        };
+        reconocimiento.onerror = () => {
+            vozEstado.textContent = 'No se pudo usar el micrófono. Prueba escribir el comando.';
+        };
+        reconocimiento.onend = () => { reconocimiento = null; };
+        try {
+            reconocimiento.start();
+            vozEstado.textContent = 'Escuchando…';
+        } catch {
+            reconocimiento = null;
+            vozEstado.textContent = 'No se pudo iniciar el micrófono.';
+        }
+    });
+    const vozModal = document.getElementById('posVoz');
+    vozModal?.addEventListener('hide.bs.modal', () => reconocimiento?.abort());
+    vozFormulario?.addEventListener('submit', async evento => {
+        evento.preventDefault();
+        const aplicar = vozFormulario.querySelector('[type="submit"]');
+        if (!puedeQuitarProductos() || aplicar.disabled) return;
+        const tipoOriginal = documentoTipo?.value;
+        const clienteOriginal = clienteSelect.value;
+        aplicar.disabled = true;
+        vozBoton.disabled = true;
+        vozEstado.textContent = 'Interpretando…';
+        try {
+            const respuesta = await fetch(form.dataset.vozUrl, {
+                method: 'POST', headers: {
+                    'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value,
+                }, body: JSON.stringify({comando: vozTexto.value}),
+            });
+            if (!(respuesta.headers.get('content-type') || '').includes('application/json')) {
+                throw new Error('No se pudo abrir el asistente. Revisa la sesión y los permisos.');
+            }
+            const datos = await respuesta.json();
+            if (!respuesta.ok) throw new Error(datos.error);
+            const producto = (await buscarCodigo(datos.codigo)).find(p => p.id === datos.producto_id);
+            if (!vozModal.classList.contains('show')) return;
+            if (!puedeQuitarProductos() || documentoTipo?.value !== tipoOriginal || clienteSelect.value !== clienteOriginal) {
+                throw new Error('El POS cambió mientras se interpretaba el comando. Intenta de nuevo.');
+            }
+            if (!producto || productoAgotado(producto)) throw new Error('El producto no está disponible para esta venta.');
+            const fila = itemsBody.querySelector('.prod-id[value="' + producto.id + '"]')?.closest('tr');
+            const cantidad = Number(datos.cantidad);
+            const anterior = Number(fila?.querySelector('.cantidad').value || 0);
+            const nueva = Number((anterior + cantidad).toFixed(3));
+            if ((esCotizacion() || producto.unidad_medida === 'UND') && !Number.isInteger(cantidad)) {
+                throw new Error('Este documento o producto requiere cantidades enteras.');
+            }
+            if (!esCotizacion() && producto.inventariable !== false && nueva > Number(producto.stock)) {
+                throw new Error('No hay stock suficiente para esa cantidad.');
+            }
+            if (fila && datos.precio !== null && Number(fila.querySelector('.precio').value) !== Number(datos.precio)) {
+                throw new Error('El producto ya está en el carrito con otro precio. Ajusta la fila antes de agregar más.');
+            }
+            if (!fila) {
+                agregarProducto(producto, {
+                    cantidad: nueva, modo: datos.precio === null ? 'venta' : 'personalizado', precio: datos.precio,
+                });
+            } else {
+                const entrada = fila.querySelector('.cantidad');
+                entrada.value = nueva;
+                entrada.dispatchEvent(new Event('input'));
+            }
+            if (datos.cliente) seleccionarCliente(datos.cliente);
+            recalcularTotales();
+            vozTexto.value = '';
+            vozEstado.textContent = '';
+            bootstrap.Modal.getInstance(vozModal)?.hide();
+            window.erpToast('Comando aplicado al carrito.', 'success');
+        } catch (error) {
+            if (!vozModal.classList.contains('show')) return;
+            vozEstado.textContent = error.message || 'No se pudo aplicar el comando.';
+            window.erpToast(vozEstado.textContent, 'warning');
+        } finally {
+            aplicar.disabled = false;
+            vozBoton.disabled = false;
+        }
+    });
 
     // ================= Atajos de teclado =================
     function ejecutarAtajo(nombre, boton) {

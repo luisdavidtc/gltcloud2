@@ -7,11 +7,21 @@
             <div class="modal-body">
                 <p class="small" id="posPinDescripcion">Solo el administrador o dueño puede eliminar este producto.</p>
                 <label class="form-label small fw-semibold" for="posPinClave">Clave del administrador</label>
-                <input class="form-control" type="password" id="posPinClave" maxlength="4" required
+                <input class="form-control" type="password" id="posPinClave" maxlength="4"
                        pattern="[0-9]{4}" inputmode="numeric" autocomplete="off" placeholder="••••"
                        aria-describedby="posPinAyuda posPinError">
                 <div class="form-text" id="posPinAyuda">Llamar al administrador para autorizar</div>
                 <div class="small text-muted mt-2" id="posPinError" role="status" hidden></div>
+                <details class="mt-3" id="posPinCodigoOpciones" hidden>
+                    <summary class="small fw-semibold">Usar código del administrador</summary>
+                    <div class="input-group input-group-sm mt-2">
+                        <input class="form-control" type="password" id="posPinCodigo" maxlength="31"
+                               autocomplete="off" aria-label="Código de autorización del administrador">
+                        <button class="btn btn-outline-primary" type="button" id="posPinEscanear" aria-label="Escanear código">
+                            <i class="bi bi-upc-scan" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </details>
             </div>
             <div class="modal-footer flex-nowrap">
                 <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>

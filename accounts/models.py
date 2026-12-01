@@ -75,6 +75,7 @@ class CustomUser(AbstractUser):
     )
 
     pin_pos_hash = models.CharField(max_length=128, blank=True, editable=False)
+    codigo_pos_hash = models.CharField(max_length=128, blank=True, editable=False)
 
     debe_cambiar_password = models.BooleanField(
         'Debe cambiar la contraseña', default=False,

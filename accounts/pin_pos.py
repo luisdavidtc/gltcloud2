@@ -1,6 +1,7 @@
 """PIN maestro del dueño para autorizaciones del POS."""
 
 import re
+from secrets import token_hex
 
 from django import forms
 from django.contrib import messages
@@ -10,12 +11,14 @@ from django.contrib.auth.hashers import BCryptSHA256PasswordHasher
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 
+from company.utils import generar_codigo_barras_data_uri, generar_qr_data_uri
 from security.privilegios import es_dueno
 
 PATRON_PIN = r'[0-9]{4}'
+PATRON_CODIGO = r'GLTPOS-[0-9A-F]{24}'
 
 
 def es_dueno_pos(request):
@@ -67,6 +70,21 @@ class PinPosForm(forms.Form):
         return datos
 
 
+class CodigoPosForm(forms.Form):
+    contrasena = forms.CharField(
+        label='Contraseña actual', strip=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'autocomplete': 'current-password'}),
+    )
+
+
+def codigo_valido(codigo, dueño):
+    return bool(
+        dueño and dueño.codigo_pos_hash and isinstance(codigo, str)
+        and re.fullmatch(PATRON_CODIGO, codigo)
+        and BCryptSHA256PasswordHasher().verify(codigo, dueño.codigo_pos_hash)
+    )
+
+
 def pin_valido(pin, dueño):
     if not dueño or not dueño.pin_pos_hash or not isinstance(pin, str) or not re.fullmatch(PATRON_PIN, pin):
         return False
@@ -74,19 +92,43 @@ def pin_valido(pin, dueño):
 
 
 @sensitive_post_parameters('contrasena', 'pin', 'confirmar_pin')
+@sensitive_variables('codigo', 'imagenes')
 @login_required
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def seguridad_pin(request):
     if not es_dueno_pos(request):
         raise PermissionDenied
-    form = PinPosForm(request.POST if request.method == 'POST' else None, usuario=request.user)
-    if request.method == 'POST' and form.is_valid():
+    accion = request.POST.get('accion')
+    usa_codigo = request.method == 'POST' and accion in ('generar_codigo', 'revocar_codigo')
+    form = PinPosForm(request.POST if request.method == 'POST' and not usa_codigo else None, usuario=request.user)
+    codigo_form = CodigoPosForm(request.POST if usa_codigo else None, auto_id="codigo_%s")
+    imagenes = None
+    if usa_codigo and codigo_form.is_valid():
+        if not request.user.check_password(codigo_form.cleaned_data['contrasena']):
+            codigo_form.add_error('contrasena', 'La contraseña actual es incorrecta.')
+        elif accion == 'revocar_codigo':
+            request.user.codigo_pos_hash = ''
+            request.user.save(update_fields=['codigo_pos_hash'])
+            messages.success(request, 'Código de autorización revocado.')
+            return redirect('accounts:seguridad_pin_pos')
+        else:
+            codigo = 'GLTPOS-' + token_hex(12).upper()
+            hasher = BCryptSHA256PasswordHasher()
+            request.user.codigo_pos_hash = hasher.encode(codigo, hasher.salt())
+            request.user.save(update_fields=['codigo_pos_hash'])
+            imagenes = {
+                'qr': generar_qr_data_uri(codigo),
+                'barras': generar_codigo_barras_data_uri(codigo),
+            }
+            codigo_form = CodigoPosForm(auto_id="codigo_%s")
+    if request.method == 'POST' and not usa_codigo and form.is_valid():
         hasher = BCryptSHA256PasswordHasher()
         request.user.pin_pos_hash = hasher.encode(form.cleaned_data['pin'], hasher.salt())
         request.user.save(update_fields=['pin_pos_hash'])
         messages.success(request, 'PIN del POS actualizado.')
         return redirect('accounts:seguridad_pin_pos')
     return render(request, 'accounts/pin_pos.html', {
-        'form': form, 'seccion_activa': 'configuracion_empresa',
+        'form': form, 'codigo_form': codigo_form, 'imagenes': imagenes,
+        'codigo_activo': bool(request.user.codigo_pos_hash), 'seccion_activa': 'configuracion_empresa',
     })
