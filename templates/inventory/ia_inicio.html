@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Crear producto con IA - GLT Cloud{% endblock %}
+{% block page_title %}Crear producto con IA{% endblock %}
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body">
+        {% if aviso %}
+        <div class="alert alert-warning mb-0" role="status">{{ aviso }}</div>
+        {% else %}
+        <form method="post" id="producto-ia-subir">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="ia-fotos">Fotos del producto</label>
+                <input id="ia-fotos" type="file" class="form-control" multiple required
+                       accept="image/jpeg,image/png,image/webp" aria-describedby="ia-fotos-ayuda">
+                <div class="form-text" id="ia-fotos-ayuda">De 1 a 5 fotos JPG, PNG o WebP. Hasta 8 MB por foto.</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="ia-contexto">Contexto opcional</label>
+                <textarea class="form-control" id="ia-contexto" name="contexto" rows="2" maxlength="600"
+                          placeholder="Marca, modelo o para qué se usa"></textarea>
+                <div class="form-text">Incluye solo datos del producto.</div>
+            </div>
+            <div id="ia-subida-estado" class="mb-3" aria-live="polite"></div>
+            <button class="btn btn-primary" type="submit">Analizar fotos</button>
+            <noscript><p class="mt-2">Activa JavaScript para subir fotos.</p></noscript>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% if borradores %}
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h6">Borradores recientes</h2>
+        <ul class="list-group list-group-flush">
+            {% for borrador in borradores %}
+            <li class="list-group-item px-0">
+                <a href="{% url 'inventory:ia_revision' borrador.pk %}">{{ borrador.titulo|default:'Fotos de producto' }}</a>
+                <span class="small text-body-secondary ms-2">{{ borrador.fecha|date:'d/m/Y H:i' }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if borradores.has_other_pages %}
+        <nav class="d-flex justify-content-between mt-3" aria-label="Borradores">
+            {% if borradores.has_previous %}<a href="?pagina={{ borradores.previous_page_number }}">Anterior</a>{% endif %}
+            {% if borradores.has_next %}<a href="?pagina={{ borradores.next_page_number }}">Siguiente</a>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+<a class="btn btn-outline-secondary" href="{% url 'inventory:product_list' %}">Volver a productos</a>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/producto-ia-subir.js' %}" defer></script>
+{% endblock %}

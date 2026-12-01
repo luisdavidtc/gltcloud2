@@ -22,6 +22,8 @@ from django.db import models
 
 from tenants.models import Alcance
 
+from .ia.models import BorradorProductoIA, FotoProductoIA, UsoProductoIA  # noqa: F401
+
 
 class Category(models.Model):
     """Categoría de productos — catálogo maestro compartido (Fase N,

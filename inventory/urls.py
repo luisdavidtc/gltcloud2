@@ -6,6 +6,8 @@ from django.urls import path
 
 from . import views, views_ajustes, views_bodegas, views_configuracion, views_conteo, views_kardex, views_traslados
 
+from .ia import views as views_ia
+
 app_name = 'inventory'
 
 urlpatterns = [
@@ -13,6 +15,11 @@ urlpatterns = [
     # Productos
     path('', views.product_list, name='product_list'),
     path('productos/nuevo/', views.product_create, name='product_create'),
+    path('productos/ia/', views_ia.inicio, name='ia_inicio'),
+    path('productos/ia/<uuid:pk>/subir/', views_ia.subir, name='ia_subir'),
+    path('productos/ia/<uuid:pk>/', views_ia.revision, name='ia_revision'),
+    path('productos/ia/<uuid:pk>/foto/<str:clave>/', views_ia.foto, name='ia_foto'),
+    path('productos/ia/<uuid:pk>/producto/<str:formato>/', views_ia.producto, name='ia_producto'),
     path('productos/importar/', views.product_import, name='product_import'),
     path('productos/importar/plantilla/', views.product_import_template, name='product_import_template'),
     path('productos/<int:pk>/editar/', views.product_update, name='product_update'),
