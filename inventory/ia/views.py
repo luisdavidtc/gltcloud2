@@ -14,6 +14,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -84,16 +85,40 @@ def _cuota(empresa):
     return valor if type(valor) is int and valor >= 0 else general
 
 
+def _usos_del_mes(empresa):
+    ahora = timezone.localtime(timezone.now())
+    inicio = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return UsoProductoIA.objects.filter(empresa=empresa, fecha__gte=inicio)
+
+
 def _reservar(request, tipo):
     with transaction.atomic():
         # El bloqueo serializa las reservas incluso cuando todavía no hay consumos.
         Empresa.objects.select_for_update().get(pk=request.empresa.pk)
-        ahora = timezone.localtime(timezone.now())
-        inicio = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        usos = UsoProductoIA.objects.filter(empresa=request.empresa, fecha__gte=inicio).count()
+        usos = _usos_del_mes(request.empresa).count()
         if usos >= _cuota(request.empresa):
             raise ErrorIA('La empresa alcanzó su cuota mensual de operaciones de IA.')
         return UsoProductoIA.objects.create(empresa=request.empresa, usuario=request.user, tipo=tipo)
+
+
+@acceso_ia
+@require_http_methods(['GET'])
+def uso(request):
+    por_tipo = {
+        fila['tipo']: fila['total']
+        for fila in _usos_del_mes(request.empresa).values('tipo').annotate(total=Count('pk'))
+    }
+    consumidas = sum(por_tipo.values())
+    limite = _cuota(request.empresa)
+    return render(request, 'inventory/ia_uso.html', {
+        'consumidas': consumidas,
+        'limite': limite,
+        'disponibles': max(0, limite - consumidas),
+        'analisis': por_tipo.get('analisis', 0),
+        'imagenes': por_tipo.get('imagen', 0),
+        'periodo': timezone.localtime(timezone.now()),
+        'seccion_activa': 'inventario',
+    })
 
 
 @acceso_ia

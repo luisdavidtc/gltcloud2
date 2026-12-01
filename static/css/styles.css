@@ -485,6 +485,7 @@ body {
    reemplaza ni interfiere con ningún control existente). */
 .erp-theme-toggle,
 .erp-help-button,
+.erp-uso-ia-button,
 .erp-quick-access-button {
     width: 40px;
     height: 40px;
