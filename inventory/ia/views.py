@@ -30,6 +30,7 @@ from tenants.models import Empresa
 from ..forms import ProductForm
 from ..models import Category
 from ..views import _contexto_variantes, product_create
+from .almacenamiento import ErrorAlmacenamientoIA
 from .fotos import MAX_BLOQUE, MAX_BYTES, MAX_FOTOS, MEDIDAS, abrir_foto, foto_para_proveedor, normalizar_generada
 from .models import BorradorProductoIA, FotoProductoIA, UsoProductoIA
 from .proveedor import ESTILOS, ErrorIA, proveedor_de
@@ -286,6 +287,8 @@ def producto(request, pk, formato):
                 archivo.name = f'ia-{uuid4().hex}{extension}'
         try:
             respuesta = product_create(request)
+        except ErrorAlmacenamientoIA as error:
+            messages.error(request, f'{error} El borrador sigue disponible.')
         except OSError:
             messages.error(request, 'No se pudo guardar la imagen. Verifica la configuración y los permisos de R2. El borrador sigue disponible.')
         else:
