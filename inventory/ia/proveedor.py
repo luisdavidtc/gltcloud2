@@ -16,6 +16,7 @@ from company.openai_config import CifradoNoDisponible, configuracion_ia, credenc
 
 logger = logging.getLogger(__name__)
 BASE = 'https://api.openai.com/v1/'
+MODELO_IMAGEN = 'gpt-image-2.5-sunburst'
 ESTILOS = {
     'blanco': 'Fondo blanco limpio de catálogo con sombra suave.',
     'degradado': 'Fondo de estudio con degradado neutro y sombra suave.',
@@ -62,6 +63,8 @@ class OpenAIProducto:
                     return json.loads(datos)
             except HTTPError as error:
                 logger.warning('IA de productos: respuesta HTTP %s del proveedor.', error.code)
+                if error.code == 400 and ruta == 'images/edits':
+                    raise ErrorIA('OpenAI rechazó la solicitud de edición de imagen (HTTP 400). Revisa el modelo configurado y el acceso del proyecto de OpenAI.') from None
                 if error.code in (401, 403):
                     raise ErrorIA('OpenAI rechazó la clave o el modelo. Revisa la configuración de IA.') from None
                 if error.code not in (408, 429, 500, 502, 503, 504) or intento:
@@ -113,10 +116,12 @@ class OpenAIProducto:
 
     def generar_imagen(self, foto, estilo, formato):
         borde = uuid4().hex
+        modelo = os.getenv('PRODUCTO_IA_MODELO_IMAGEN', '').strip()
+        if modelo in ('', 'gpt-image-1'):
+            modelo = MODELO_IMAGEN
         campos = {
-            'model': os.getenv('PRODUCTO_IA_MODELO_IMAGEN', 'gpt-image-1'),
+            'model': modelo,
             'size': '1024x1024' if formato == 'cuadrada' else '1024x1536',
-            'input_fidelity': 'high',
             'quality': 'medium',
             'output_format': 'jpeg',
             'prompt': (
@@ -127,12 +132,14 @@ class OpenAIProducto:
                 + ESTILOS[estilo]
             ),
         }
+        if modelo == 'gpt-image-1.5':
+            campos['input_fidelity'] = 'high'
         cuerpo = b''.join(
             f'--{borde}\r\nContent-Disposition: form-data; name="{campo}"\r\n\r\n{valor}\r\n'.encode()
             for campo, valor in campos.items()
         )
         cuerpo += (
-            f'--{borde}\r\nContent-Disposition: form-data; name="image"; filename="producto.jpg"\r\n'
+            f'--{borde}\r\nContent-Disposition: form-data; name="image[]"; filename="producto.jpg"\r\n'
             'Content-Type: image/jpeg\r\n\r\n'
         ).encode() + foto + f'\r\n--{borde}--\r\n'.encode()
         datos = self._enviar('images/edits', cuerpo, f'multipart/form-data; boundary={borde}', 45)
