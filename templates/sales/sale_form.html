@@ -31,14 +31,6 @@
 </span>
 {% endblock %}
 
-{% block sidebar_pos_links %}
-    {% if 'cotizaciones' in modulos_activos_codigos and request|puede:'cotizaciones.ver' %}
-    <a href="{% url 'cotizaciones:listado' %}" class="nav-link">
-        <i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="erp-nav-text">Cotizaciones</span>
-    </a>
-    {% endif %}
-{% endblock %}
-
 {% block content %}
 <div class="pos-intro"><div><span class="pos-eyebrow">PUNTO DE VENTA</span><h1>Crea una nueva venta</h1></div></div>
 <div class="pos-layout tw-grid tw-grid-cols-1 tw-gap-4 md:tw-grid-cols-pos">
