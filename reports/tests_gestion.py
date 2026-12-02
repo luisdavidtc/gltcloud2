@@ -1,11 +1,14 @@
 from decimal import Decimal
 from io import BytesIO
+from unittest.mock import Mock, patch
 
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
 from cashregister.models import CashMovement, CashSession
+from cashregister.notificaciones import notificar_cierre
 from ingresos_egresos.models import CategoriaGasto, Gasto
 from platform_admin.models import EmpresaModulo, Modulo
 from providers.models import Proveedor
@@ -93,3 +96,35 @@ class ReportesGestionTests(BaseNotas):
         self.assertEqual(kpi['neta'], Decimal(-100))
         self.assertEqual(kpi['cierres'], 1)
         self.assertEqual(kpi['diferencias'], Decimal(-50))
+
+    def test_vendedor_excluye_caja_de_otro_usuario_y_totales_de_sucursal(self):
+        vendedor = get_user_model().objects.create_user('moises-reportes', empresa=self.matriz, role='vendedor')
+        CashMovement.objects.create(
+            sesion=self.sesion, usuario=self.dueno, tipo=CashMovement.Tipo.INGRESO, concepto='Otro turno', valor=100,
+        )
+        CashSession.objects.filter(pk=self.sesion.pk).update(estado=CashSession.Estado.CERRADA, fecha_cierre=timezone.now())
+        respuesta = self.client.get(self.url, {'periodo': 'dia', 'desde': self.hoy, 'usuario': vendedor.pk, 'detalle': 'caja'})
+        self.assertNotContains(respuesta, 'Otro turno')
+        self.assertNotIn('compras', dict(respuesta.context['secciones']))
+        self.assertNotIn('inventario', dict(respuesta.context['secciones']))
+        self.assertEqual(respuesta.context['kpi'].get('caja_ingresos', 0), 0)
+        self.assertEqual(respuesta.context['kpi'].get('cierres', 0), 0)
+
+    @patch.dict('os.environ', {'WHATSAPP_CLOUD_CASH_CLOSE_TEMPLATE': 'cierre_caja', 'WHATSAPP_CLOUD_CASH_CLOSE_LANGUAGE': 'es_CO'})
+    @patch('cashregister.notificaciones.whatsapp.disponible', return_value=True)
+    def test_resumen_cierre_envia_al_dueno_en_orden(self, disponible):
+        self.dueno.email = 'dueno@example.com'
+        self.dueno.telefono = '3001234567'
+        self.dueno.es_dueno = True
+        self.dueno.save(update_fields=['email', 'telefono', 'es_dueno'])
+        self.vender_como_dueno(2)
+        CashSession.objects.filter(pk=self.sesion.pk).update(estado=CashSession.Estado.CERRADA, fecha_cierre=timezone.now())
+        avisos = Mock()
+        with patch('cashregister.notificaciones._correo', avisos.correo), patch(
+            'cashregister.notificaciones.whatsapp.enviar_plantilla_texto', avisos.whatsapp,
+        ):
+            notificar_cierre(self.sesion.pk)
+        self.assertEqual([llamada[0] for llamada in avisos.mock_calls], ['correo', 'whatsapp'])
+        self.assertEqual(avisos.correo.call_args.args[0], 'dueno@example.com')
+        self.assertIn('Total de ventas: $4.000,00', avisos.correo.call_args.args[2])
+        self.assertEqual(avisos.whatsapp.call_args.args[:3], ('573001234567', 'cierre_caja', 'es_CO'))

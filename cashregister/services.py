@@ -430,6 +430,9 @@ def cerrar_caja(sesion, cantidades, *, usuario, total_directo=None):
             'fecha_cierre', 'saldo_final', 'estado', 'cierre_denominaciones',
             'efectivo_esperado', 'efectivo_contado', 'diferencia', 'motivo_cierre',
         ])
+        from .notificaciones import notificar_cierre
+
+        transaction.on_commit(lambda: notificar_cierre(sesion_bloqueada.pk), robust=True)
 
     sesion.refresh_from_db()
     return generar_datos_cierre(sesion)

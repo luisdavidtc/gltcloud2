@@ -246,7 +246,7 @@ def consultar(empresas, filtros, seccion):
             cobro(dia, sucursal, nota.numero, nota.metodo_pago, nota.get_tipo_display(),
                   signo * (nota.valor - nota.valor_a_cartera))
 
-    _operacion(empresas, periodo, filas, kpi)
+    _operacion(empresas, periodo, filas, kpi, vendedor=vendedor)
     for (codigo, nombre), (unidades, importe) in sorted(productos.items(), key=lambda par: -par[1][0]):
         _fila(filas, 'productos', (codigo, nombre, unidades, importe.quantize(CENTAVO)))
     if seccion in ('ventas', 'cobros', 'iva', 'ganancias'):
@@ -261,32 +261,41 @@ def consultar(empresas, filtros, seccion):
     return filas, dict(kpi), series, metodos
 
 
-def _operacion(empresas, periodo, filas, kpi):
-    compras = Compra.objects.filter(empresa__in=empresas, estado=Compra.Estado.CONFIRMADA).annotate(
-        fecha_reporte=Coalesce('fecha_documento', 'fecha_confirmacion__date', 'fecha__date'),
-    ).filter(fecha_reporte__range=periodo).select_related('proveedor', 'empresa').order_by('-fecha_reporte', '-pk')
-    for compra in compras.iterator(chunk_size=500):
-        dia, sucursal = compra.fecha_reporte, compra.empresa.nombre_comercial
-        documento = compra.numero_factura_proveedor or f'Compra #{compra.pk}'
-        kpi['compras'] += compra.total
-        kpi['iva_compras'] += compra.iva_valor
-        _fila(filas, 'compras', (dia, sucursal, documento, str(compra.proveedor), compra.iva_valor, compra.total),
-              'purchases:purchase_detail', compra.pk)
-        if compra.iva_valor:
-            _fila(filas, 'iva', (dia, sucursal, documento, 'Compra', None, None, compra.iva_valor),
+def _operacion(empresas, periodo, filas, kpi, *, vendedor=None):
+    if not vendedor:
+        compras = Compra.objects.filter(empresa__in=empresas, estado=Compra.Estado.CONFIRMADA).annotate(
+            fecha_reporte=Coalesce('fecha_documento', 'fecha_confirmacion__date', 'fecha__date'),
+        ).filter(fecha_reporte__range=periodo).select_related('proveedor', 'empresa').order_by('-fecha_reporte', '-pk')
+        for compra in compras.iterator(chunk_size=500):
+            dia, sucursal = compra.fecha_reporte, compra.empresa.nombre_comercial
+            documento = compra.numero_factura_proveedor or f'Compra #{compra.pk}'
+            kpi['compras'] += compra.total
+            kpi['iva_compras'] += compra.iva_valor
+            _fila(filas, 'compras', (dia, sucursal, documento, str(compra.proveedor), compra.iva_valor, compra.total),
                   'purchases:purchase_detail', compra.pk)
+            if compra.iva_valor:
+                _fila(filas, 'iva', (dia, sucursal, documento, 'Compra', None, None, compra.iva_valor),
+                      'purchases:purchase_detail', compra.pk)
 
-    gastos = Gasto.objects.filter(empresa__in=empresas, fecha__range=periodo, estado=Estado.CONFIRMADO)
-    for gasto in gastos.select_related('empresa').iterator(chunk_size=500):
-        kpi['gastos'] += gasto.valor
-        _fila(filas, 'ganancias', (gasto.fecha, gasto.empresa.nombre_comercial, gasto.numero,
-                                 None, None, gasto.valor, -gasto.valor), 'ingresos_egresos:gasto_detail', gasto.pk)
+        gastos = Gasto.objects.filter(empresa__in=empresas, fecha__range=periodo, estado=Estado.CONFIRMADO)
+        for gasto in gastos.select_related('empresa').iterator(chunk_size=500):
+            kpi['gastos'] += gasto.valor
+            _fila(filas, 'ganancias', (gasto.fecha, gasto.empresa.nombre_comercial, gasto.numero,
+                                     None, None, gasto.valor, -gasto.valor), 'ingresos_egresos:gasto_detail', gasto.pk)
+
     movimientos = CashMovement.objects.filter(
         sesion__empresa__in=empresas, fecha_hora__date__range=periodo,
     ).select_related('sesion__empresa').order_by('-fecha_hora')
+    if vendedor:
+        movimientos = movimientos.filter(
+            Q(venta_relacionada__vendedor=vendedor)
+            | Q(venta_relacionada__isnull=True, sesion__usuario=vendedor),
+        )
     # El movimiento vinculado a un Gasto formal solo se cuenta en caja.
-    gastos_formales = Gasto.objects.filter(empresa__in=empresas, movimiento_caja__isnull=False)
-    vinculados = set(gastos_formales.values_list('movimiento_caja_id', flat=True).iterator())
+    vinculados = set()
+    if not vendedor:
+        gastos_formales = Gasto.objects.filter(empresa__in=empresas, movimiento_caja__isnull=False)
+        vinculados = set(gastos_formales.values_list('movimiento_caja_id', flat=True).iterator())
     for mov in movimientos.iterator(chunk_size=500):
         dia, sucursal = _dia(mov.fecha_hora), mov.sesion.empresa.nombre_comercial
         entrada = mov.tipo in CashMovement.TIPOS_QUE_SUMAN
@@ -294,13 +303,15 @@ def _operacion(empresas, periodo, filas, kpi):
         _fila(filas, 'caja', (dia, sucursal, mov.sesion.numero, mov.concepto,
                             mov.valor if entrada else None, None if entrada else mov.valor),
               'cashregister:session_detail', mov.sesion_id)
-        if mov.tipo == CashMovement.Tipo.GASTO and mov.pk not in vinculados:
+        if not vendedor and mov.tipo == CashMovement.Tipo.GASTO and mov.pk not in vinculados:
             kpi['gastos'] += mov.valor
             _fila(filas, 'ganancias', (dia, sucursal, mov.concepto, None, None, mov.valor, -mov.valor),
                   'cashregister:session_detail', mov.sesion_id)
     cierres = CashSession.objects.filter(
         empresa__in=empresas, fecha_cierre__date__range=periodo, estado=CashSession.Estado.CERRADA,
     ).select_related('usuario', 'empresa').order_by('-fecha_cierre')
+    if vendedor:
+        cierres = cierres.filter(usuario=vendedor)
     for sesion in cierres.iterator(chunk_size=500):
         kpi['cierres'] += 1
         kpi['diferencias'] += sesion.diferencia or CERO
@@ -309,6 +320,9 @@ def _operacion(empresas, periodo, filas, kpi):
         _fila(filas, 'cierres', (_dia(sesion.fecha_cierre), sesion.empresa.nombre_comercial, sesion.numero,
                                _persona(sesion.usuario), sesion.efectivo_esperado, sesion.efectivo_contado,
                                sesion.diferencia), 'cashregister:session_detail', sesion.pk)
+
+    if vendedor:
+        return
 
     stock = ProductoEmpresa.objects.filter(empresa__in=empresas, activo=True, producto__inventariable=True)
     stock = stock.select_related('empresa', 'producto').order_by('producto__nombre', 'empresa_id')

@@ -172,6 +172,9 @@ def cerrar_sesion_automaticamente(pk, empresa, *, origen=ORIGEN_OPERACION):
             'fecha_cierre', 'cierre_automatico_detectado_en', 'saldo_final',
             'efectivo_esperado', 'cierre_automatico', 'motivo_cierre', 'estado',
         ])
+        from .notificaciones import notificar_cierre
+
+        transaction.on_commit(lambda: notificar_cierre(sesion.pk), robust=True)
         logger.info(
             'Caja %s cerrada automáticamente (empresa=%s, usuario=%s, saldo esperado=%s, origen=%s)',
             sesion.numero, empresa.pk, sesion.usuario_id, sesion.efectivo_esperado, origen,
