@@ -64,6 +64,11 @@
                             {% else %}
                             {{ field }}
                             {% endif %}
+                            {% if field.name == 'codigo_barras' %}
+                            <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="inventarioEscanearCodigo" data-campo="{{ field.id_for_label }}">
+                                <i class="bi bi-upc-scan" aria-hidden="true"></i> Escanear código de barras
+                            </button>
+                            {% endif %}
                             {% for error in field.errors %}
                                 <div class="text-danger small">{{ error }}</div>
                             {% endfor %}
@@ -235,7 +240,21 @@
 {{ cargos_adicionales_existentes|json_script:"cargosExistentesData" }}
 <script src="{% static 'js/precio_input.js' %}"></script>
 <script src="{% static 'js/product_form.js' %}?v=unidades-2"></script>
+{% include 'shared/escaner_codigo.html' %}
+<script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script>
+document.getElementById('inventarioEscanearCodigo')?.addEventListener('click', function () {
+    window.posAbrirCamara(this, codigo => {
+        const campo = document.getElementById(this.dataset.campo);
+        if (campo.maxLength > 0 && codigo.length > campo.maxLength) {
+            window.erpToast('El código escaneado excede el tamaño permitido.', 'warning');
+            return;
+        }
+        campo.value = codigo;
+        campo.dispatchEvent(new Event('input', {bubbles: true}));
+        campo.focus();
+    });
+});
 // Botón "Generar": rellena el código con un número aleatorio de 6 dígitos
 // (100000-999999, sin ceros a la izquierda para que no se pierdan al exportar
 // a Excel). Si el código ya existe en la empresa, el formulario lo avisa al

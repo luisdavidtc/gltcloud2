@@ -83,6 +83,9 @@
                            placeholder="Buscar producto por nombre o código (F2)...">
                     <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados" style="display:none;"></div>
                 </div>
+                <button type="button" id="compraEscanearCodigo" class="btn btn-outline-secondary btn-sm mb-3">
+                    <i class="bi bi-upc-scan" aria-hidden="true"></i> Escanear código de barras
+                </button>
 
                 <div id="facturaOCRRevision" class="alert alert-info py-2 small" role="status" hidden>
                     Revisa las filas detectadas y marca cada una como verificada antes de confirmar.
@@ -393,10 +396,12 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'shared/escaner_codigo.html' %}
+<script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/providers_modal.js' %}"></script>
 <script src="{% static 'js/purchase_invoice_scan.js' %}?v=2"></script>
-<script src="{% static 'js/purchase_form.js' %}?v=ocr-1"></script>
+<script src="{% static 'js/purchase_form.js' %}?v=camara-1"></script>
 <script src="{% static 'js/purchase_receipt.js' %}?v=1"></script>
 {% if puede_repartir %}<script src="{% static 'js/purchase_reparto.js' %}?v=unidades-1"></script>{% endif %}
 {% endblock %}

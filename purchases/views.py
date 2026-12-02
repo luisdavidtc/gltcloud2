@@ -113,7 +113,9 @@ def product_search(request):
     if request.GET.get('ids'):
         ids = [int(pk) for pk in ids if pk.isascii() and pk.isdecimal() and len(pk) <= 18]
         productos = productos.filter(pk__in=ids)
-    if q:
+    if request.GET.get('codigo_barras_exacto') == '1':
+        productos = productos.filter(codigo_barras__iexact=q) if q else productos.none()
+    elif q:
         productos = productos.filter(
             Q(nombre__icontains=q)
             | Q(codigo__icontains=q)
