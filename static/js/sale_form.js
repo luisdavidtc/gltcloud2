@@ -1001,6 +1001,7 @@
     // (recibido/cambio) y 'credito' (cupo del cliente). `recibido` solo
     // aplica a la línea en efectivo (si existe), para calcular su cambio.
     let lineasPago = [];
+    let metodoPagoDictado = '';
 
     function totalAsignado() {
         return lineasPago.reduce((acc, l) => acc + (parseFloat(l.valor) || 0), 0);
@@ -1222,6 +1223,11 @@
         avisoSinMetodo.classList.add('d-none');
         avisoPagoIncompleto.classList.add('d-none');
         renderLineasPago();
+        if (metodoPagoDictado && metodoPagoSelector && !lineasPago.length) {
+            metodoPagoSelector.value = metodoPagoDictado;
+            metodoPagoSelector.dispatchEvent(new Event('change'));
+            metodoPagoDictado = '';
+        }
     }
 
     if (btnGuardar) {
@@ -1571,7 +1577,8 @@
             activo.onresult = evento => {
                 if (reconocimiento !== activo) return;
                 vozTexto.value = evento.results[0][0].transcript.slice(0, vozTexto.maxLength);
-                vozFormulario.requestSubmit();
+                detenerReconocimiento();
+                vozEstado.textContent = 'Revisa el texto y pulsa Aplicar al carrito.';
             };
             activo.onerror = () => {
                 if (reconocimiento !== activo) return;
@@ -1600,6 +1607,95 @@
         consultaVoz?.abort();
         vozEstado.textContent = '';
     });
+    function normalizarReferenciaVoz(texto) {
+        return texto.toLocaleLowerCase('es-CO').normalize('NFD').replace(/\p{M}/gu, '')
+            .replace(/\bequis\s*(\d+)\b/g, 'x$1').replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    function filaParaVoz(referencia) {
+        const objetivo = normalizarReferenciaVoz(referencia);
+        const filas = [...productosCarrito];
+        if ((!objetivo && filas.length === 1) || ['ultimo', 'ultimo producto'].includes(objetivo)) {
+            if (filas.length) return filas[filas.length - 1];
+        }
+        const exactas = filas.filter(([, p]) => [p.nombre, p.codigo].some(texto =>
+            normalizarReferenciaVoz(String(texto || '')) === objetivo));
+        const coincidencias = exactas.length ? exactas : filas.filter(([, p]) => objetivo &&
+            normalizarReferenciaVoz(p.nombre).includes(objetivo));
+        if (coincidencias.length !== 1) {
+            throw new Error('Indica el código o un nombre que identifique un solo producto del carrito.');
+        }
+        return coincidencias[0];
+    }
+
+    function aplicarEdicionPorVoz(edicion) {
+        const tipo = edicion.tipo;
+        if (tipo === 'cambiar_metodo_pago') {
+            if (documentoTipo?.value && documentoTipo.value !== 'pos') {
+                throw new Error('Selecciona el método de pago en una venta POS.');
+            }
+            const metodo = normalizarReferenciaVoz(edicion.metodo_pago);
+            const opciones = [...(metodoPagoSelector?.options || [])].filter(opcion => opcion.value &&
+                [opcion.dataset.metodoNombre, opcion.dataset.metodoCodigo].some(texto =>
+                    normalizarReferenciaVoz(texto || '') === metodo));
+            if (opciones.length !== 1) throw new Error('Indica un método de pago activo, tal como aparece en el POS.');
+            metodoPagoDictado = opciones[0].value;
+            return 'Método preparado para el cobro: ' + opciones[0].dataset.metodoNombre;
+        }
+        if (tipo === 'aplicar_descuento' || tipo === 'cambiar_total') {
+            if (cuponCodigo?.value) throw new Error('Quita el cupón activo antes de cambiar el descuento.');
+            let descuento = Number(edicion.descuento);
+            if (tipo === 'cambiar_total') {
+                const {subtotal} = recalcularTotales();
+                const total = Number(edicion.total);
+                if (!subtotal || total > subtotal) throw new Error('El total debe poder alcanzarse con un descuento.');
+                const centavos = Math.round(subtotal * 100);
+                const solicitado = Math.round(total * 100);
+                const puntos = Math.round((centavos - solicitado) * 10000 / centavos);
+                const numerador = centavos * puntos;
+                const base = Math.floor(numerador / 10000);
+                const resto = numerador % 10000;
+                const rebaja = base + Number(resto > 5000 || (resto === 5000 && base % 2 === 1));
+                if (centavos - rebaja !== solicitado) throw new Error('Ese total no coincide exactamente con un descuento de dos decimales. Ajusta el precio o indica un porcentaje.');
+                descuento = puntos / 100;
+            }
+            descPctInput.value = descuento;
+            descPctInput.dispatchEvent(new Event('input'));
+            return 'Descuento aplicado: ' + descuento.toLocaleString('es-CO') + ' %';
+        }
+        if (tipo === 'limpiar_carrito' || tipo === 'eliminar_producto') {
+            const filas = tipo === 'limpiar_carrito' ? [...productosCarrito.keys()] : [filaParaVoz(edicion.producto)[0]];
+            if (!filas.length) throw new Error('El carrito ya está vacío.');
+            vozModal.addEventListener('hidden.bs.modal', () => {
+                solicitarEliminacion(filas, document.querySelector('[data-bs-target="#posVoz"]'));
+            }, {once: true});
+            return null;
+        }
+        const [fila, producto] = filaParaVoz(edicion.producto);
+        if (tipo === 'cambiar_precio') {
+            const campo = fila.querySelector('.precio');
+            const selector = fila.querySelector('.precio-tipo');
+            selector.value = 'personalizado';
+            selector.dispatchEvent(new Event('change'));
+            campo.value = edicion.precio;
+            campo.dispatchEvent(new Event('input'));
+            return producto.nombre + ' · Precio: ' + formatear(Number(edicion.precio));
+        }
+        if (tipo !== 'cambiar_cantidad') throw new Error('La acción dictada no está disponible.');
+        const cantidad = Number(edicion.cantidad);
+        const campo = fila.querySelector('.cantidad');
+        if ((esCotizacion() || producto.unidad_medida === 'UND') && !Number.isInteger(cantidad)) {
+            throw new Error('Este documento o producto requiere cantidades enteras.');
+        }
+        if (cantidad < Number(campo.min) || (!esCotizacion() && producto.inventariable !== false &&
+            cantidad > Number(fila.dataset.stock))) {
+            throw new Error('La cantidad está fuera del rango permitido por el inventario.');
+        }
+        campo.value = cantidad;
+        campo.dispatchEvent(new Event('input'));
+        return producto.nombre + ' · Cantidad: ' + cantidad;
+    }
+
     vozFormulario?.addEventListener('submit', async evento => {
         evento.preventDefault();
         const aplicar = vozFormulario.querySelector('[type="submit"]');
@@ -1637,6 +1733,13 @@
             if (!vozModal.classList.contains('show')) return;
             if (!puedeQuitarProductos() || documentoTipo?.value !== tipoOriginal || clienteSelect.value !== clienteOriginal) {
                 throw new Error('El POS cambió mientras se interpretaba el comando. Intenta de nuevo.');
+            }
+            if (datos.edicion) {
+                const mensaje = aplicarEdicionPorVoz(datos.edicion);
+                vozTexto.value = '';
+                bootstrap.Modal.getInstance(vozModal)?.hide();
+                if (mensaje) window.erpToast(mensaje, 'success');
+                return;
             }
             const cambios = resueltos.map(({linea, producto}) => {
                 if (!producto || productoAgotado(producto)) throw new Error(producto ? producto.nombre + ' no está disponible para esta venta.' : 'Un producto del comando ya no está disponible.');

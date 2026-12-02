@@ -104,6 +104,27 @@ class PosAsistentesTests(TestCase):
         self.assertEqual(r.json()['productos'], [])
         self.assertEqual(r.json()['cliente']['id'], self.cliente.pk)
 
+    @patch('sales.pos_voz.interpretar_comando')
+    def test_dictado_valida_ediciones_sin_guardar_una_venta(self, interpretar):
+        url = reverse('sales:comando_pos')
+        for accion, campos in [
+            ({'tipo': 'cambiar_precio', 'producto': 'último producto', 'precio': 150000},
+             {'producto': 'último producto', 'precio': '150000'}),
+            ({'tipo': 'cambiar_total', 'total': 350000}, {'total': '350000'}),
+            ({'tipo': 'cambiar_cantidad', 'producto': 'Honor', 'cantidad': 2}, {'producto': 'Honor', 'cantidad': '2'}),
+            ({'tipo': 'aplicar_descuento', 'descuento': 10}, {'descuento': '10'}),
+            ({'tipo': 'eliminar_producto', 'producto': 'Honor'}, {'producto': 'Honor'}),
+            ({'tipo': 'limpiar_carrito'}, {}),
+            ({'tipo': 'cambiar_metodo_pago', 'metodo_pago': 'Nequi'}, {'metodo_pago': 'Nequi'}),
+        ]:
+            with self.subTest(tipo=accion['tipo']):
+                interpretar.return_value = {'acciones': [accion]}
+                respuesta = self.client.post(url, {'comando': 'Comando de edición'},
+                                             content_type='application/json')
+                self.assertEqual(respuesta.status_code, 200, respuesta.content)
+                self.assertEqual(respuesta.json()['edicion'], {'tipo': accion['tipo'], **campos})
+        self.assertFalse(Sale.objects.exists())
+
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     @patch.dict('os.environ', {'COTIZACIONES_FROM_EMAIL': 'info.gltcloud@gmail.com'})
     def test_pos_guarda_cotizacion_sin_stock_y_envia_al_cliente(self):
