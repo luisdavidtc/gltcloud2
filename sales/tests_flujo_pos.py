@@ -23,6 +23,26 @@ from sales.tests_notas import BaseNotas
 
 class FlujoIntegralPOSTests(BaseNotas):
 
+    def test_controles_del_pos_y_prioridad_del_codigo_de_barras(self):
+        pos = reverse('sales:sale_create')
+        cotizaciones = reverse('cotizaciones:listado')
+        self.assertNotContains(self.client.get(pos), f'href="{cotizaciones}"')
+        modulo, _ = Modulo.objects.get_or_create(codigo='cotizaciones', defaults={'nombre': 'Cotizaciones'})
+        EmpresaModulo.objects.update_or_create(empresa=self.matriz, modulo=modulo, defaults={'activo': True})
+        respuesta = self.client.get(pos)
+        self.assertContains(respuesta, f'href="{cotizaciones}"')
+        self.assertContains(respuesta, 'id="posEscanearProducto"')
+        html = respuesta.content.decode()
+        self.assertLess(html.index('id="posDictado"'), html.index('id="clienteBuscar"'))
+
+        self.producto.codigo_barras = '7700000123456'
+        self.producto.save(update_fields=['codigo_barras'])
+        resultados = self.client.get(reverse('sales:product_search'), {
+            'q': self.producto.codigo_barras, 'exacto': '1',
+        }).json()['resultados']
+        self.assertEqual(resultados[0]['id'], self.producto.pk)
+        self.assertEqual(resultados[0]['codigo_barras'], self.producto.codigo_barras)
+
     def test_pos_identifica_caja_y_rechaza_una_sesion_distinta(self):
         caja = CajaConfigurada.objects.create(empresa=self.matriz, nombre='Caja del mostrador', responsable=self.dueno)
         caja.metodos.add(self.metodos['efectivo'], self.metodos['nequi'])

@@ -31,6 +31,14 @@
 </span>
 {% endblock %}
 
+{% block sidebar_pos_links %}
+    {% if 'cotizaciones' in modulos_activos_codigos and request|puede:'cotizaciones.ver' %}
+    <a href="{% url 'cotizaciones:listado' %}" class="nav-link">
+        <i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="erp-nav-text">Cotizaciones</span>
+    </a>
+    {% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="pos-intro"><div><span class="pos-eyebrow">PUNTO DE VENTA</span><h1>Crea una nueva venta</h1></div></div>
 <div class="pos-layout tw-grid tw-grid-cols-1 tw-gap-4 md:tw-grid-cols-pos">
@@ -88,6 +96,11 @@
         <div class="pos-topbar-selectores">
         <div class="pos-cliente-barra">
                 <div class="d-flex gap-2 align-items-center">
+                    <button type="button" class="btn pos-document-toggle flex-shrink-0" id="posDictado"
+                            aria-label="Dictado por voz con IA" title="Dictado por voz con IA"
+                            data-bs-toggle="modal" data-bs-target="#posVoz">
+                        <i class="bi bi-mic" aria-hidden="true"></i> <span class="pos-texto-dictado">Dictado por voz con IA</span>
+                    </button>
                     <div class="position-relative flex-grow-1">
                         <label class="visually-hidden" for="clienteBuscar">Buscar cliente</label>
                         <input type="text" id="clienteBuscar" class="btn pos-document-toggle"
@@ -156,18 +169,14 @@
         <div class="pos-catalogo">
             <div class="erp-card erp-animate-in p-3">
                 <!-- Buscador principal -->
-                <div class="position-relative mb-3">
+                <div class="position-relative mb-3 pos-busqueda-producto">
                     <i class="bi bi-search erp-input-icon"></i>
                     <input type="text" id="productoBuscar" class="form-control erp-input-search" autofocus
                            placeholder="Buscar productos por nombre, código o barra...">
-                    <div class="d-flex flex-wrap gap-2 mt-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="posEscanearProducto">
-                            <i class="bi bi-upc-scan" aria-hidden="true"></i> Escanear producto
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#posVoz">
-                            <i class="bi bi-mic" aria-hidden="true"></i> Comando de voz
-                        </button>
-                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary pos-boton-escaner" id="posEscanearProducto"
+                            aria-label="Escanear producto" title="Escanear producto">
+                        <i class="bi bi-upc-scan" aria-hidden="true"></i> <span class="pos-texto-escaner">Escanear producto</span>
+                    </button>
                     <div id="productoResultados" class="list-group position-absolute w-100 shadow erp-dropdown-resultados"
                          style="display: none;"></div>
                 </div>
@@ -869,7 +878,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
     }
     #posTotalBoton { top: auto; bottom: .35rem; transform: translateX(-50%); }
 }
-.pos-cliente-barra { width: 17rem; min-width: 0; }
+.pos-cliente-barra { width: min(30rem, 100%); min-width: 0; }
 .pos-cliente-barra .flex-grow-1 { min-width: 0; }
 .pos-cliente-barra #clienteBuscar, .pos-cliente-barra #clienteSeleccionado { width: 100%; text-align: left; }
 .pos-cliente-barra #clienteBuscar::placeholder { color: inherit; opacity: 1; }
@@ -886,7 +895,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 .pos-cliente-barra #clienteLimpiar { flex-shrink: 0; padding: 0; filter: brightness(0) invert(1); }
 .pos-cliente-barra .btn.pos-document-toggle:hover { transform: none; }
 .pos-topbar-selectores {
-    display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
     gap: .5rem; min-width: 0; max-width: 100%; margin-left: auto;
 }
 .pos-topbar-selectores .pos-document-selector { flex: 0 0 auto; margin-left: 0; }
@@ -901,6 +910,27 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
     text-overflow: ellipsis; cursor: pointer;
 }
 .pos-responsable-selector .pos-document-toggle option { color: var(--bs-body-color); background: var(--bs-body-bg); }
+.pos-busqueda-producto .erp-input-search { padding-right: 11rem; }
+.pos-boton-escaner { position: absolute; inset-inline-end: .45rem; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+@media (max-width: 575.98px) {
+    .pos-texto-dictado, .pos-texto-escaner { display: none; }
+    .pos-busqueda-producto .erp-input-search { padding-right: 3.1rem; }
+}
+.erp-sidebar {
+    --erp-sidebar-bg: #fff;
+    --erp-sidebar-text: #334155;
+    --erp-sidebar-text-active: #142438;
+    --erp-sidebar-bg-hover: #eef3f8;
+    --erp-sidebar-divider: #e2e8f0;
+    border-right-color: var(--erp-sidebar-divider);
+    box-shadow: 5px 0 18px rgb(15 23 42 / 9%);
+}
+.erp-sidebar .sidebar-brand { background: #f5f8fb; }
+.erp-sidebar .sidebar-brand-meta, .erp-sidebar .sidebar-user-name { color: #334155; }
+.erp-sidebar .sidebar-user-role { color: #526176; }
+.erp-sidebar .sidebar-user-actions a { background: #eef3f8; }
+.erp-sidebar .sidebar-user-actions a:is(:hover, :focus-visible) { background: #e2e8f0; color: #142438; }
+.erp-sidebar .sidebar-user-actions a.sidebar-logout:hover { color: #9f1239; }
 </style>
 <link href="{% static 'css/pos_credito.css' %}" rel="stylesheet">
 <style>
