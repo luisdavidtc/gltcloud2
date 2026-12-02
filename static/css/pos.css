@@ -642,3 +642,69 @@
     .erp-pago-meta-row { grid-template-columns: 1fr; }
     .erp-pago-resumen-band { grid-template-columns: 1fr 1fr; }
 }
+
+/* Superficies y controles del POS en el tema oscuro. */
+[data-bs-theme="dark"] :is(.erp-input-search, .erp-shortcut-btn, .erp-category-tab, .erp-product-card, .erp-page-btn) {
+    background: var(--erp-surface-alt);
+    border-color: #34535e;
+    color: var(--erp-text);
+}
+
+[data-bs-theme="dark"] :is(.erp-input-search:focus, .erp-shortcut-btn:hover, .erp-product-card:hover) {
+    border-color: var(--erp-brand-accent);
+}
+
+[data-bs-theme="dark"] .erp-input-search::placeholder {
+    color: var(--erp-text-muted);
+    opacity: 1;
+}
+
+[data-bs-theme="dark"] :is(.erp-category-tab:hover, .erp-category-tab.active, .erp-page-btn.active) {
+    background: #183d46;
+    border-color: #4bbab5;
+    color: #d7fffb;
+}
+
+[data-bs-theme="dark"] :is(.erp-product-card-nombre, .erp-cliente-chip, .erp-qty-btn, .erp-total-a-pagar,
+    .erp-metodo-pago-btn, .erp-linea-pago-header, .erp-pago-total-hero-label, .erp-pago-total-hero-valor,
+    .erp-pago-meta-valor, .erp-monto-rapido-btn, .erp-pago-resumen-valor) {
+    color: var(--erp-text);
+}
+
+[data-bs-theme="dark"] #productoGrid .erp-product-card-codigo {
+    color: var(--erp-text-muted);
+}
+
+[data-bs-theme="dark"] .pos-workspace :is(.pos-producto-anadir, .pos-boton-escaner, #posCuponAplicar) {
+    --bs-btn-color: #8ee9e1;
+    --bs-btn-border-color: #4bbab5;
+    --bs-btn-hover-color: #082c2e;
+    --bs-btn-hover-bg: #8ee9e1;
+    --bs-btn-hover-border-color: #8ee9e1;
+    --bs-btn-active-color: #082c2e;
+    --bs-btn-active-bg: #8ee9e1;
+    --bs-btn-active-border-color: #8ee9e1;
+    --bs-btn-disabled-color: #a5b8bf;
+    --bs-btn-disabled-border-color: #48616a;
+    --bs-btn-disabled-opacity: 1;
+}
+
+[data-bs-theme="dark"] #posTotalBoton {
+    background: #142e38;
+    border-color: #426772;
+    color: var(--erp-text);
+}
+
+[data-bs-theme="dark"] #posTotalBoton:is(:hover, :focus-visible) {
+    background: #20434c;
+    border-color: #4bbab5;
+}
+
+[data-bs-theme="dark"] .pos-selector-caja {
+    background: #142e38;
+    border-color: #426772;
+}
+
+[data-bs-theme="dark"] .pos-selector-caja img {
+    background: #e7f1f3;
+}
