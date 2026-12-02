@@ -699,7 +699,6 @@
 </div>
 
 {% include 'sales/_pin_eliminacion.html' %}
-{% include 'sales/_asistentes_pos.html' %}
 
 <!-- Plantilla de fila de ítem -->
 <template id="filaItemTemplate">
@@ -972,6 +971,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 {% endblock %}
 
 {% block extra_js %}
+{% include 'sales/_asistentes_pos.html' %}
 <script src="{% static 'js/cotizacion_toast.js' %}"></script>
 <script src="{% static 'js/pos_documentos.js' %}?v=pos-catalogo-1"></script>
 {% if not sin_caja_abierta %}
@@ -983,7 +983,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
-<script src="{% static 'js/sale_form.js' %}?v=dictado-multiple-1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=dictado-movil-2"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 
