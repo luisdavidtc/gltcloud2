@@ -23,6 +23,12 @@ from security.privilegios import tiene_permiso
 from .views import ROLES_VENTAS
 
 
+EDICIONES_POS = {
+    'cambiar_precio', 'cambiar_cantidad', 'aplicar_descuento', 'cambiar_total',
+    'eliminar_producto', 'limpiar_carrito', 'cambiar_metodo_pago',
+}
+
+
 class ComandoPOSInvalido(ValueError):
     pass
 
@@ -43,7 +49,9 @@ def interpretar_comando(empresa, comando):
     }
     campos['producto'] = {'type': ['string', 'null']}
     campos['cantidad'] = {'type': ['number', 'null']}
-    campos['tipo'] = {'type': 'string', 'enum': ['agregar_producto', 'asignar_cliente']}
+    campos['tipo'] = {'type': 'string', 'enum': ['agregar_producto', 'asignar_cliente', *sorted(EDICIONES_POS)]}
+    campos.update({campo: {'type': ['number', 'null']} for campo in ('total', 'descuento')})
+    campos['metodo_pago'] = {'type': ['string', 'null']}
     respuesta = OpenAIProducto(llave)._enviar('responses', json.dumps({
         'model': 'gpt-4o-mini',
         'store': False,
@@ -52,7 +60,14 @@ def interpretar_comando(empresa, comando):
             'cada producto y una acción asignar_cliente si se menciona un cliente, incluso sin productos. '
             'Extrae nombres o códigos y precios unitarios en COP (180 mil = 180000). Asume cantidad 1 '
             'al agregar si no se indica. Usa null en campos que no aplican. '
-            'Si el comando pide una acción fuera de estas dos, devuelve acciones vacías. No inventes datos.'
+            'También reconoce cambios de precio unitario, cantidad absoluta, descuento global porcentual, '
+            'total final, eliminación de una línea, vaciado del carrito y selección de método de pago. '
+            'Ejemplos: ponle dos al Honor = cambiar_cantidad; déjalo en 350 mil = cambiar_total; '
+            'hazle el diez por ciento = aplicar_descuento; paga por Nequi = cambiar_metodo_pago. '
+            'Conserva la referencia textual al producto, incluso último producto. '
+            'Normaliza palabras de modelos dictados, como Honor equis seis a Honor X6 y cuatro ka a 4K. '
+            'Usa el campo descuento solo para un porcentaje explícito. Devuelve las acciones pedidas, '
+            'incluso si son de tipos distintos. No inventes datos ni interpretes una orden de facturar o cobrar.'
         ),
         'input': comando,
         'text': {'format': {'type': 'json_schema', 'name': 'comando_pos', 'strict': True, 'schema': {
@@ -74,9 +89,9 @@ def interpretar_comando(empresa, comando):
     raise ComandoPOSInvalido('No pude interpretar el comando. Indica un producto del catálogo.')
 
 
-def _decimal(valor, maximo, escala):
+def _decimal(valor, maximo, escala, minimo=Decimal('0.001')):
     numero = Decimal(str(valor))
-    if not numero.is_finite() or not 0 < numero <= maximo or numero != numero.quantize(escala):
+    if not numero.is_finite() or not minimo <= numero <= maximo or numero != numero.quantize(escala):
         raise ComandoPOSInvalido('Revisa la cantidad y el precio que dictaste.')
     return str(numero)
 
@@ -139,7 +154,28 @@ def comando_pos(request):
         datos = interpretar_comando(empresa, comando)
         acciones = datos['acciones']
         if not isinstance(acciones, list) or not 1 <= len(acciones) <= 11:
-            raise ComandoPOSInvalido('Dicta hasta diez productos o indica el cliente que quieres asignar.')
+            raise ComandoPOSInvalido('Dicta productos, un cliente o un cambio al carrito o al método de pago.')
+        ediciones = [accion for accion in acciones if accion['tipo'] in EDICIONES_POS]
+        if ediciones:
+            if len(acciones) != 1:
+                raise ComandoPOSInvalido('Dicta un cambio al carrito o al pago a la vez.')
+            accion = ediciones[0]
+            tipo = accion['tipo']
+            edicion = {'tipo': tipo}
+            if tipo in ('cambiar_precio', 'cambiar_cantidad', 'eliminar_producto'):
+                edicion['producto'] = (accion.get('producto') or '').strip()[:150]
+            if tipo == 'cambiar_cantidad':
+                edicion['cantidad'] = _decimal(accion['cantidad'], Decimal('1000'), Decimal('0.001'))
+            if tipo in ('cambiar_precio', 'cambiar_total'):
+                campo = 'precio' if tipo == 'cambiar_precio' else 'total'
+                edicion[campo] = _decimal(accion[campo], Decimal('9999999999.99'), Decimal('0.01'), Decimal('0'))
+            if tipo == 'aplicar_descuento':
+                edicion['descuento'] = _decimal(accion['descuento'], Decimal('100'), Decimal('0.01'), Decimal('0'))
+            if tipo == 'cambiar_metodo_pago':
+                edicion['metodo_pago'] = (accion.get('metodo_pago') or '').strip()[:100]
+                if not edicion['metodo_pago']:
+                    raise ComandoPOSInvalido('Indica el método de pago, por ejemplo efectivo o Nequi.')
+            return JsonResponse({'productos': [], 'cliente': None, 'edicion': edicion})
         productos = []
         productos_ids = set()
         cliente = None
