@@ -849,7 +849,7 @@
 }
 </style>
 
-<link href="{% static 'css/pos.css' %}" rel="stylesheet">
+<link href="{% static 'css/pos.css' %}?v=tema-pos-2" rel="stylesheet">
 <link href="{% static 'css/pos_layout.css' %}" rel="stylesheet">
 <link href="{% static 'css/pos_documentos.css' %}" rel="stylesheet">
 <link href="{% static 'css/pos_pin_eliminacion.css' %}" rel="stylesheet">
@@ -916,21 +916,6 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
     .pos-texto-dictado, .pos-texto-escaner { display: none; }
     .pos-busqueda-producto .erp-input-search { padding-right: 3.1rem; }
 }
-.erp-sidebar {
-    --erp-sidebar-bg: #fff;
-    --erp-sidebar-text: #334155;
-    --erp-sidebar-text-active: #142438;
-    --erp-sidebar-bg-hover: #eef3f8;
-    --erp-sidebar-divider: #e2e8f0;
-    border-right-color: var(--erp-sidebar-divider);
-    box-shadow: 5px 0 18px rgb(15 23 42 / 9%);
-}
-.erp-sidebar .sidebar-brand { background: #f5f8fb; }
-.erp-sidebar .sidebar-brand-meta, .erp-sidebar .sidebar-user-name { color: #334155; }
-.erp-sidebar .sidebar-user-role { color: #526176; }
-.erp-sidebar .sidebar-user-actions a { background: #eef3f8; }
-.erp-sidebar .sidebar-user-actions a:is(:hover, :focus-visible) { background: #e2e8f0; color: #142438; }
-.erp-sidebar .sidebar-user-actions a.sidebar-logout:hover { color: #9f1239; }
 </style>
 <link href="{% static 'css/pos_credito.css' %}" rel="stylesheet">
 <style>
