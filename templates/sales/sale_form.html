@@ -687,6 +687,11 @@
                 <div class="text-danger small mt-1 d-none" id="avisoPagoIncompleto">La suma de los métodos de pago debe cubrir exactamente el total de la venta.</div>
             </div>
             <div class="modal-footer erp-modal-pago-footer" data-pago-formulario>
+                <div class="form-check me-auto">
+                    <input class="form-check-input" type="checkbox" id="posEnviarFacturaCorreo"
+                           name="enviar_factura_correo" form="ventaForm" value="1">
+                    <label class="form-check-label" for="posEnviarFacturaCorreo">Enviar factura al correo registrado</label>
+                </div>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                     <i class="bi bi-x-lg"></i> Cerrar
                 </button>

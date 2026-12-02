@@ -5,6 +5,7 @@ Ejecutar con: python manage.py test sales.tests_flujo_pos
 """
 
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.urls import reverse
 
@@ -17,7 +18,7 @@ from inventory.models import MovimientoInventario as M, Product
 from inventory.variantes import guardar_variantes
 from platform_admin.models import EmpresaModulo, Modulo
 from sales import notas
-from sales.models import HistorialVenta, NotaVenta, Sale
+from sales.models import EnvioVenta, HistorialVenta, NotaVenta, Sale
 from sales.tests_notas import BaseNotas
 
 
@@ -67,6 +68,31 @@ class FlujoIntegralPOSTests(BaseNotas):
         self.assertEqual(venta.monto_pagado_con('efectivo'), Decimal('1500'))
         self.assertEqual(venta.monto_pagado_con('nequi'), Decimal('2500'))
         self.assertEqual(CashMovement.objects.get(venta_relacionada=venta).valor, Decimal('1500'))
+
+    @patch('sales.views_acciones.documentos.pdf_factura', return_value=b'%PDF-1.4')
+    @patch('sales.views_acciones.enviar_gmail', return_value=True)
+    @patch('sales.views_acciones.gmail_seleccionado', return_value=True)
+    def test_pos_envia_factura_marcada_despues_de_confirmar(self, seleccionar, gmail, pdf):
+        self.cliente.email = 'cliente@example.com'
+        self.cliente.save(update_fields=['email'])
+        url = reverse('sales:sale_create')
+        datos = {
+            'origen': 'pos', 'cliente': self.cliente.pk, 'descuento_porcentaje': '0',
+            'enviar_factura_correo': '1', 'producto_id': [self.producto.pk],
+            'cantidad': [2], 'precio_unitario': ['2000'], 'descuento_item': ['0'],
+            'pago_metodo': [self.metodos['efectivo'].pk], 'pago_valor': ['4000'],
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(url, datos)
+            self.assertRedirects(respuesta, url, fetch_redirect_response=False)
+            gmail.assert_not_called()
+
+        envio = EnvioVenta.objects.get()
+        self.assertEqual(envio.estado, EnvioVenta.Estado.ENVIADO)
+        self.assertEqual(envio.destinatario, self.cliente.email)
+        mensaje = gmail.call_args.args[0]
+        self.assertEqual(mensaje.to, [self.cliente.email])
+        self.assertEqual(mensaje.attachments[0][2], 'application/pdf')
 
     def test_resumen_pos_y_arqueo_concilian_ventas_de_la_sesion(self):
         modulo, _ = Modulo.objects.get_or_create(codigo='caja', defaults={'nombre': 'Caja'})

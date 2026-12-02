@@ -652,6 +652,10 @@ def sale_create(request):
                 else:
                     messages.success(request, f'Venta {venta.numero} registrada correctamente.')
                 if request.POST.get('origen') == 'pos':
+                    if request.POST.get('enviar_factura_correo') == '1':
+                        from .views_acciones import enviar_factura_pos_al_cliente
+
+                        transaction.on_commit(lambda: enviar_factura_pos_al_cliente(request, venta), robust=True)
                     request.session['pos_venta_exitosa'] = venta.pk
                     return redirect('sales:sale_create')
                 return redirect('sales:sale_detail', pk=venta.pk)
