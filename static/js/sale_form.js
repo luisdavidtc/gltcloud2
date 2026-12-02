@@ -258,9 +258,9 @@
     // tenga que hacer clic en el resultado. Si no hay coincidencia exacta
     // (por ejemplo, el usuario escribió un nombre a mano y presionó Enter),
     // se deja el comportamiento normal del buscador (mostrar resultados).
-    async function buscarCodigo(codigo) {
+    async function buscarCodigo(codigo, signal) {
         const params = new URLSearchParams({q: codigo, exacto: '1'});
-        const respuesta = await fetch(productosUrl + '?' + params);
+        const respuesta = await fetch(productosUrl + '?' + params, {signal});
         if (!respuesta.ok) throw new Error('No se pudo consultar el catálogo.');
         return (await respuesta.json()).resultados || [];
     }
@@ -1546,7 +1546,16 @@
     const vozTexto = document.getElementById('posVozTexto');
     const vozEstado = document.getElementById('posVozEstado');
     const vozBoton = document.getElementById('posVozGrabar');
-    let reconocimiento;
+    const vozModal = document.getElementById('posVoz');
+    let reconocimiento, esperaVoz, consultaVoz;
+
+    function detenerReconocimiento() {
+        clearTimeout(esperaVoz);
+        const activo = reconocimiento;
+        reconocimiento = null;
+        activo?.abort();
+    }
+
     vozBoton?.addEventListener('click', () => {
         const Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!Reconocer) {
@@ -1555,30 +1564,54 @@
             return;
         }
         if (reconocimiento) return;
-        reconocimiento = new Reconocer();
-        reconocimiento.lang = 'es-CO';
-        reconocimiento.onresult = evento => {
-            vozTexto.value = evento.results[0][0].transcript;
-            vozFormulario.requestSubmit();
-        };
-        reconocimiento.onerror = () => {
-            vozEstado.textContent = 'No se pudo usar el micrófono. Prueba escribir el comando.';
-        };
-        reconocimiento.onend = () => { reconocimiento = null; };
         try {
-            reconocimiento.start();
+            const activo = new Reconocer();
+            reconocimiento = activo;
+            activo.lang = 'es-CO';
+            activo.onresult = evento => {
+                if (reconocimiento !== activo) return;
+                vozTexto.value = evento.results[0][0].transcript.slice(0, vozTexto.maxLength);
+                vozFormulario.requestSubmit();
+            };
+            activo.onerror = () => {
+                if (reconocimiento !== activo) return;
+                detenerReconocimiento();
+                vozEstado.textContent = 'No se pudo usar el micrófono. Puedes escribir el comando.';
+            };
+            activo.onend = () => {
+                if (reconocimiento !== activo) return;
+                reconocimiento = null;
+                clearTimeout(esperaVoz);
+                vozEstado.textContent = 'El micrófono se detuvo. Puedes intentar de nuevo o escribir.';
+            };
+            activo.start();
             vozEstado.textContent = 'Escuchando…';
+            esperaVoz = setTimeout(() => {
+                detenerReconocimiento();
+                vozEstado.textContent = 'Terminó el tiempo de escucha. Intenta de nuevo o escribe el comando.';
+            }, 15000);
         } catch {
             reconocimiento = null;
-            vozEstado.textContent = 'No se pudo iniciar el micrófono.';
+            vozEstado.textContent = 'No se pudo iniciar el micrófono. Puedes escribir el comando.';
         }
     });
-    const vozModal = document.getElementById('posVoz');
-    vozModal?.addEventListener('hide.bs.modal', () => reconocimiento?.abort());
+    vozModal?.addEventListener('hide.bs.modal', () => {
+        detenerReconocimiento();
+        consultaVoz?.abort();
+        vozEstado.textContent = '';
+    });
     vozFormulario?.addEventListener('submit', async evento => {
         evento.preventDefault();
         const aplicar = vozFormulario.querySelector('[type="submit"]');
         if (!puedeQuitarProductos() || aplicar.disabled) return;
+        detenerReconocimiento();
+        const consulta = new AbortController();
+        consultaVoz = consulta;
+        let expiro = false;
+        const limite = setTimeout(() => {
+            expiro = true;
+            consulta.abort();
+        }, 35000);
         const tipoOriginal = documentoTipo?.value;
         const clienteOriginal = clienteSelect.value;
         aplicar.disabled = true;
@@ -1586,7 +1619,7 @@
         vozEstado.textContent = 'Interpretando…';
         try {
             const respuesta = await fetch(form.dataset.vozUrl, {
-                method: 'POST', headers: {
+                method: 'POST', signal: consulta.signal, headers: {
                     'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value,
                 }, body: JSON.stringify({comando: vozTexto.value}),
             });
@@ -1598,8 +1631,9 @@
             const productos = datos.productos ?? [datos];
             const resueltos = await Promise.all(productos.map(async linea => ({
                 linea,
-                producto: (await buscarCodigo(linea.codigo)).find(p => p.id === linea.producto_id),
+                producto: (await buscarCodigo(linea.codigo, consulta.signal)).find(p => p.id === linea.producto_id),
             })));
+            if (consulta.signal.aborted) throw new Error('Consulta cancelada.');
             if (!vozModal.classList.contains('show')) return;
             if (!puedeQuitarProductos() || documentoTipo?.value !== tipoOriginal || clienteSelect.value !== clienteOriginal) {
                 throw new Error('El POS cambió mientras se interpretaba el comando. Intenta de nuevo.');
@@ -1641,10 +1675,13 @@
             if (datos.cliente) resumen.push('Cliente: ' + datos.cliente.nombre);
             window.erpToast(resumen.join(' · '), 'success');
         } catch (error) {
-            if (!vozModal.classList.contains('show')) return;
-            vozEstado.textContent = error.message || 'No se pudo aplicar el comando.';
+            if (!vozModal.classList.contains('show') || (consulta.signal.aborted && !expiro)) return;
+            vozEstado.textContent = expiro ? 'El comando tardó demasiado. Intenta de nuevo.' :
+                (error.message || 'No se pudo aplicar el comando.');
             window.erpToast(vozEstado.textContent, 'warning');
         } finally {
+            clearTimeout(limite);
+            consultaVoz = null;
             aplicar.disabled = false;
             vozBoton.disabled = false;
         }
