@@ -22,6 +22,27 @@ def gmail_seleccionado():
     return configurado == 'gmail_api' or any(os.getenv(nombre, '').strip() for nombre in VARIABLES_GMAIL.values())
 
 
+MENSAJES_OAUTH = {
+    'invalid_grant': 'Google rechazó el Refresh token. Comprueba que siga vigente y que se haya generado con el mismo cliente OAuth configurado en Vercel.',
+    'invalid_client': 'Google rechazó el cliente OAuth. Revisa el Client ID y el Client Secret en Vercel Production.',
+    'invalid_request': 'Google rechazó la solicitud. Revisa que los tres valores OAuth estén completos en Vercel Production.',
+    'unauthorized_client': 'Google no autorizó este cliente OAuth. Revisa el cliente de tipo Aplicación web en Google Cloud.',
+}
+
+
+def _mensaje_error_oauth(error):
+    try:
+        with error:
+            respuesta = json.loads(error.read(8192))
+    except (OSError, ValueError, AttributeError):
+        respuesta = None
+
+    codigo = respuesta.get('error') if isinstance(respuesta, dict) else None
+    if isinstance(codigo, str) and codigo in MENSAJES_OAUTH:
+        return f'Gmail OAuth ({codigo}). {MENSAJES_OAUTH[codigo]}'
+    return f'Google no pudo renovar la autorización de Gmail (HTTP {error.code}).'
+
+
 class ErrorGmail(Exception):
     pass
 
@@ -47,7 +68,7 @@ def enviar_gmail(correo):
         )
         token = respuesta['access_token']
     except HTTPError as error:
-        raise ErrorGmail(f'Google no pudo renovar la autorización de Gmail (HTTP {error.code}).') from None
+        raise ErrorGmail(_mensaje_error_oauth(error)) from None
     except (OSError, ValueError, KeyError, TypeError):
         raise ErrorGmail('No se pudo obtener una autorización de Gmail. Revisa la conexión y las credenciales.') from None
 
