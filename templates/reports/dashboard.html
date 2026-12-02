@@ -58,6 +58,7 @@
         <strong>{{ moneda }} {{ kpi.caja_ingresos|default:0|floatformat:"-2g" }}</strong>
         <small>{{ kpi.cierres|default:0 }} cierres en el período</small>
     </a>
+    {% if not filtros.usuario %}
     <a href="?{% query_replace detalle='compras' pagina=1 %}#detalleReporte" class="card gestion-kpi">
         <span><i class="bi bi-cart-check me-1" aria-hidden="true"></i> Compras confirmadas</span>
         <strong>{{ moneda }} {{ kpi.compras|default:0|floatformat:"-2g" }}</strong>
@@ -66,6 +67,7 @@
         <span><i class="bi bi-box-seam me-1" aria-hidden="true"></i> Alertas de stock</span>
         <strong>{{ kpi.alertas|default:0 }}</strong><small>{{ kpi.referencias|default:0 }} referencias por sucursal</small>
     </a>
+    {% endif %}
 </div>
 <div class="row g-3 mb-3" id="graficasGestion" data-moneda="{{ moneda }}">
     <div class="col-lg-8"><section class="card h-100"><div class="card-body">

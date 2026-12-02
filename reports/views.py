@@ -92,6 +92,12 @@ def _dashboard_gestion(request):
         filtros = formulario.cleaned_data
         empresa_id = filtros['empresa'] or str(request.empresa.pk)
         empresas = [empresa for empresa in sucursales if empresa_id in ('todas', str(empresa.pk))]
+        secciones = gestion.SECCIONES
+        if filtros['usuario']:
+            secciones = {clave: datos for clave, datos in secciones.items() if clave not in ('compras', 'inventario')}
+            if seccion not in secciones:
+                seccion = 'ventas'
+                titulo, columnas = secciones[seccion]
         filas, kpi, series, metodos = gestion.consultar(empresas, filtros, seccion)
         filtrado_ventas = bool(filtros['usuario'] or filtros['metodo_pago'])
         resumenes = {
@@ -126,6 +132,14 @@ def _dashboard_gestion(request):
             'IVA descontable estimado con el IVA de compras confirmadas. '
             'Los ajustes sin desglose tributario se incluyen en ventas con IVA sin clasificar.'
         )
+        if vendedor:
+            resumenes['iva'] = [fila for fila in resumenes['iva'] if fila[1] != 'iva_compras']
+            resumenes['ganancias'] = [fila for fila in resumenes['ganancias'] if fila[1] != 'gastos']
+            nota = (
+                'El filtro de vendedor muestra sus ventas, cobros, movimientos de caja asociados y cierres propios. '
+                'Compras, gastos generales e inventario están disponibles con Todos los vendedores.'
+            )
+        contexto['seccion'] = seccion
         resumen = [(etiqueta, kpi.get(clave) if clave.startswith('margen_') else kpi.get(clave, 0))
                    for etiqueta, clave in resumenes[seccion]]
         formato = request.GET.get('exportar')
@@ -134,7 +148,7 @@ def _dashboard_gestion(request):
         contexto.update({
             'filtros': filtros, 'kpi': kpi, 'filtrado_ventas': filtrado_ventas, 'nota_alcance': nota,
             'alcance': alcance, 'titulo_detalle': titulo, 'columnas': columnas, 'resumen': resumen,
-            'secciones': [(clave, datos[0]) for clave, datos in gestion.SECCIONES.items()],
+            'secciones': [(clave, datos[0]) for clave, datos in secciones.items()],
             'pagina': Paginator(filas[seccion], 25).get_page(request.GET.get('pagina')),
             'enlaces_activos': len(empresas) == 1 and empresas[0].pk == request.empresa.pk,
             'graficas': {

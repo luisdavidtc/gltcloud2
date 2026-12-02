@@ -117,3 +117,24 @@ def enviar_factura(telefono, remitente, pdf, nombre_archivo):
     if not mensajes or not mensajes[0].get('id'):
         raise ErrorWhatsApp('Meta no confirmó la recepción del mensaje.')
     return mensajes[0]['id']
+
+def enviar_plantilla_texto(telefono, plantilla, idioma, parametros):
+    """Envía una plantilla de Meta con parámetros posicionales en el cuerpo."""
+    cuerpo = {
+        'messaging_product': 'whatsapp', 'to': telefono, 'type': 'template',
+        'template': {
+            'name': plantilla, 'language': {'code': idioma},
+            'components': [{'type': 'body', 'parameters': [
+                {'type': 'text', 'text': ' '.join(str(valor).split())}
+                for valor in parametros
+            ]}],
+        },
+    }
+    respuesta = _solicitar_factura(
+        f'{settings.WHATSAPP_CLOUD_PHONE_ID}/messages',
+        datos=json.dumps(cuerpo).encode(), tipo='application/json',
+    )
+    mensajes = respuesta.get('messages') or []
+    if not mensajes or not mensajes[0].get('id'):
+        raise ErrorWhatsApp('Meta no confirmó la recepción del mensaje.')
+    return mensajes[0]['id']
