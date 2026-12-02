@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase
 
-from .gmail import ErrorGmail, enviar_gmail
+from .gmail import ErrorGmail, enviar_gmail, gmail_seleccionado
 
 
 @patch.dict('os.environ', {
@@ -37,3 +37,13 @@ class GmailCotizacionTests(SimpleTestCase):
         with self.assertRaisesMessage(ErrorGmail, 'HTTP 403'):
             enviar_gmail(EmailMultiAlternatives('Cotización', 'PDF', 'info@example.com', ['cliente@example.com']))
         self.assertEqual(enviar.call_count, 2)
+
+    @patch.dict('os.environ', {'COTIZACIONES_CORREO_TRANSPORTE': ''})
+    def test_credenciales_activan_gmail_sin_selector(self):
+        self.assertTrue(gmail_seleccionado())
+
+    @patch.dict('os.environ', {'COTIZACIONES_GMAIL_REFRESH_TOKEN': ''})
+    def test_indica_la_variable_faltante(self):
+        self.assertTrue(gmail_seleccionado())
+        with self.assertRaisesMessage(ErrorGmail, 'COTIZACIONES_GMAIL_REFRESH_TOKEN'):
+            enviar_gmail(None)
