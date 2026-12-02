@@ -1,0 +1,165 @@
+.cotizacion-detalle {
+    --cot-muted: #526479;
+    --cot-border: #cbd5e1;
+    --cot-hover: #eaf0f6;
+    --cot-pending: #92500c;
+    --cot-approved: #08744b;
+    --cot-rejected: #b5233b;
+    --cot-other: #245d92;
+    display: grid;
+    gap: 1rem;
+    color: var(--erp-text);
+}
+
+[data-bs-theme="dark"] .cotizacion-detalle {
+    --cot-muted: #a9bfca;
+    --cot-border: #395565;
+    --cot-hover: #1b3542;
+    --cot-pending: #f5bf75;
+    --cot-approved: #78d7ae;
+    --cot-rejected: #f5a0ae;
+    --cot-other: #9bc8f5;
+}
+
+.cotizacion-detalle__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+}
+
+.cotizacion-detalle__codigo {
+    margin: 0 0 .35rem;
+    font-size: clamp(1.45rem, 3vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+
+.cotizacion-detalle__encabezado p {
+    margin: 0;
+    color: var(--cot-muted);
+}
+
+.cotizacion-detalle__estado {
+    padding: .25rem .5rem;
+    border-radius: .35rem;
+    color: var(--cot-other);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.cotizacion-detalle__estado[data-estado="pendiente"] { color: var(--cot-pending); }
+.cotizacion-detalle__estado[data-estado="aprobada"] { color: var(--cot-approved); }
+.cotizacion-detalle__estado[data-estado="rechazada"] { color: var(--cot-rejected); }
+
+.cotizacion-detalle__documento {
+    min-width: 0;
+    padding: clamp(.85rem, 2vw, 1.5rem);
+    border-radius: .75rem;
+}
+
+.cotizacion-detalle__tabla {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--erp-text);
+    --bs-table-border-color: var(--cot-border);
+    margin-bottom: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.cotizacion-detalle__tabla thead th {
+    color: var(--cot-muted);
+    font-size: .83rem;
+    font-weight: 600;
+}
+
+.cotizacion-detalle__tabla :is(th, td) {
+    padding: .75rem .55rem;
+}
+
+.cotizacion-detalle__tabla :is(th, td):not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.cotizacion-detalle__totales {
+    width: min(100%, 19rem);
+    margin: 1.15rem 0 0 auto;
+    color: var(--cot-muted);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.cotizacion-detalle__totales p { margin: 0 0 .35rem; }
+
+.cotizacion-detalle__totales h2 {
+    margin: .75rem 0 0;
+    padding-top: .75rem;
+    border-top: 1px solid var(--cot-border);
+    color: var(--erp-text);
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.cotizacion-detalle__observaciones {
+    margin: 1rem 0 0;
+    color: var(--cot-muted);
+}
+
+.cotizacion-detalle__observaciones:empty { display: none; }
+
+.cotizacion-detalle__acciones,
+.cotizacion-detalle__acciones form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+}
+
+.cotizacion-detalle .cotizacion-detalle__boton {
+    --bs-btn-color: var(--erp-text);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--cot-border);
+    --bs-btn-hover-color: var(--erp-text);
+    --bs-btn-hover-bg: var(--cot-hover);
+    --bs-btn-hover-border-color: var(--cot-muted);
+    --bs-btn-active-color: var(--erp-text);
+    --bs-btn-active-bg: var(--cot-hover);
+    --bs-btn-active-border-color: var(--cot-muted);
+    --bs-btn-font-size: .875rem;
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: .45rem;
+    padding: .6rem .85rem;
+}
+
+.cotizacion-detalle .cotizacion-detalle__boton--aprobar {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #08744b;
+    --bs-btn-border-color: #08744b;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #096341;
+    --bs-btn-hover-border-color: #62ba95;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #075237;
+    --bs-btn-active-border-color: #62ba95;
+}
+
+.cotizacion-detalle .cotizacion-detalle__boton--rechazar {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #ac263b;
+    --bs-btn-border-color: #ac263b;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #922034;
+    --bs-btn-hover-border-color: #df8291;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #7b192b;
+    --bs-btn-active-border-color: #df8291;
+}
+
+.cotizacion-detalle .cotizacion-detalle__boton:focus-visible {
+    outline: 2px solid var(--erp-text);
+    outline-offset: 2px;
+}
+
+.cotizacion-detalle__ayuda { color: var(--cot-muted); }

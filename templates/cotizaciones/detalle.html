@@ -1,24 +1,31 @@
 {% extends 'cotizaciones/base.html' %}
 {% load static %}
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/cotizacion-detalle.css' %}">
+{% endblock %}
+
 {% block cotizacion_content %}
-<header class="tw-flex tw-flex-wrap tw-justify-between tw-gap-3"><div><h1 class="tw-text-2xl tw-font-semibold">{{ cot.codigo }}</h1>
-<p>{{ cot.cliente.nombre_completo }} · Válida hasta {{ cot.fecha_validez|date:'d/m/Y' }}</p></div>{% include 'cotizaciones/_estado.html' %}</header>
-<div class="erp-card tw-overflow-x-auto tw-p-4"><table class="table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead>
-<tbody>{% for linea in cot.detalles.all %}<tr><td>{{ linea.descripcion }}</td><td>{{ linea.cantidad }}</td><td>${{ linea.precio_unitario|floatformat:2 }}</td><td>${{ linea.subtotal|floatformat:2 }}</td></tr>{% endfor %}</tbody></table>
-<div class="text-end"><p>Subtotal: ${{ cot.subtotal|floatformat:2 }}</p><p>Descuento: ${{ cot.descuento|floatformat:2 }}</p><p>IVA incluido: ${{ cot.iva|floatformat:2 }}</p><h2>Total: ${{ cot.total|floatformat:2 }}</h2></div>
-<p>{{ cot.observaciones|linebreaksbr }}</p></div>
-<div class="tw-flex tw-flex-wrap tw-gap-2">
+<section class="cotizacion-detalle">
+<header class="cotizacion-detalle__encabezado"><div><h1 class="cotizacion-detalle__codigo">{{ cot.codigo }}</h1>
+<p>{{ cot.cliente.nombre_completo }} · Válida hasta {{ cot.fecha_validez|date:'d/m/Y' }}</p></div><span class="cotizacion-detalle__estado" data-estado="{{ cot.estado }}">{{ cot.get_estado_display }}</span></header>
+<div class="erp-card cotizacion-detalle__documento"><div class="table-responsive"><table class="table cotizacion-detalle__tabla"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead>
+<tbody>{% for linea in cot.detalles.all %}<tr><td>{{ linea.descripcion }}</td><td>{{ linea.cantidad }}</td><td>${{ linea.precio_unitario|floatformat:2 }}</td><td>${{ linea.subtotal|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="cotizacion-detalle__totales"><p>Subtotal: ${{ cot.subtotal|floatformat:2 }}</p><p>Descuento: ${{ cot.descuento|floatformat:2 }}</p><p>IVA incluido: ${{ cot.iva|floatformat:2 }}</p><h2>Total: ${{ cot.total|floatformat:2 }}</h2></div>
+<p class="cotizacion-detalle__observaciones">{{ cot.observaciones|linebreaksbr }}</p></div>
+<div class="cotizacion-detalle__acciones">
 {% if cot.estado == 'pendiente' %}
-{% if perms.cotizaciones.change_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'cotizaciones:editar' cot.pk %}">Editar</a>{% endif %}
+{% if perms.cotizaciones.change_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<a class="btn cotizacion-detalle__boton" href="{% url 'cotizaciones:editar' cot.pk %}">Editar</a>{% endif %}
 {% if perms.cotizaciones.aprobar_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}
-<form method="post" action="{% url 'cotizaciones:estado' cot.pk %}">{% csrf_token %}<button name="estado" value="aprobada" class="btn btn-outline-success">Aprobar</button><button name="estado" value="rechazada" class="btn btn-outline-danger">Rechazar</button></form>{% endif %}{% endif %}
+<form method="post" action="{% url 'cotizaciones:estado' cot.pk %}">{% csrf_token %}<button name="estado" value="aprobada" class="btn cotizacion-detalle__boton cotizacion-detalle__boton--aprobar">Aprobar</button><button name="estado" value="rechazada" class="btn cotizacion-detalle__boton cotizacion-detalle__boton--rechazar">Rechazar</button></form>{% endif %}{% endif %}
 {% if cot.estado == 'pendiente' or cot.estado == 'aprobada' %}
-{% if perms.cotizaciones.convertir_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<form method="post" action="{% url 'cotizaciones:convertir' cot.pk %}">{% csrf_token %}<button class="btn erp-btn-accent">Convertir a venta · Ir al POS</button></form>{% endif %}{% endif %}
-{% if cot.venta_id %}<a class="btn btn-outline-primary" href="{% url 'sales:sale_detail' cot.venta_id %}">Ver venta</a>{% endif %}
-<a href="{% url 'cotizaciones:pdf' cot.pk %}" class="btn btn-outline-secondary">Descargar PDF</a>
-<a href="{% url 'cotizaciones:pdf' cot.pk %}?imprimir=1" target="_blank" rel="noopener" class="btn btn-outline-secondary">Imprimir</a>
-{% if perms.cotizaciones.enviar_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<form method="post" action="{% url 'cotizaciones:enviar' cot.pk %}">{% csrf_token %}<button class="btn btn-outline-primary">Enviar por correo</button></form>{% endif %}
-</div><small class="text-muted">No es factura. No genera pagos ni movimientos hasta confirmar la venta.</small>
+{% if perms.cotizaciones.convertir_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<form method="post" action="{% url 'cotizaciones:convertir' cot.pk %}">{% csrf_token %}<button class="btn cotizacion-detalle__boton">Convertir a venta · Ir al POS</button></form>{% endif %}{% endif %}
+{% if cot.venta_id %}<a class="btn cotizacion-detalle__boton" href="{% url 'sales:sale_detail' cot.venta_id %}">Ver venta</a>{% endif %}
+<a href="{% url 'cotizaciones:pdf' cot.pk %}" class="btn cotizacion-detalle__boton">Descargar PDF</a>
+<a href="{% url 'cotizaciones:pdf' cot.pk %}?imprimir=1" target="_blank" rel="noopener" class="btn cotizacion-detalle__boton">Imprimir</a>
+{% if perms.cotizaciones.enviar_cotizacion or request.rol_en_empresa == 'admin' or user.is_superuser %}<form method="post" action="{% url 'cotizaciones:enviar' cot.pk %}">{% csrf_token %}<button class="btn cotizacion-detalle__boton">Enviar por correo</button></form>{% endif %}
+</div><small class="cotizacion-detalle__ayuda">No es factura. No genera pagos ni movimientos hasta confirmar la venta.</small>
+</section>
 {% endblock %}
 
 {% block extra_js %}
