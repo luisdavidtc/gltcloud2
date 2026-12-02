@@ -59,7 +59,10 @@ class PosAsistentesTests(TestCase):
         self.assertFalse(self.client.get(url, {'q': '01234567890', 'exacto': '1'}).json()['resultados'])
 
     @patch('sales.pos_voz.interpretar_comando', return_value={
-        'producto': 'onn tv', 'cliente': 'Moises Saavedra', 'cantidad': 1, 'precio': 180000,
+        'acciones': [
+            {'tipo': 'agregar_producto', 'producto': 'onn tv', 'cantidad': 1, 'precio': 180000},
+            {'tipo': 'asignar_cliente', 'cliente': 'Moises Saavedra'},
+        ],
     })
     def test_comando_resuelve_producto_cliente_y_precio_sin_crear_venta(self, interpretar):
         url = reverse('sales:comando_pos')
@@ -70,9 +73,36 @@ class PosAsistentesTests(TestCase):
         self.assertEqual(r.json()['cliente']['id'], self.cliente.pk)
         self.assertEqual(r.json()['precio'], '180000')
         self.assertFalse(Sale.objects.exists())
-        interpretar.return_value['cliente'] = 'Otro'
+        interpretar.return_value['acciones'][1]['cliente'] = 'Otro'
         self.assertEqual(self.client.post(url, {'comando': 'Agrega el mismo producto al cliente Otro'},
                                           content_type='application/json').status_code, 400)
+
+    @patch('sales.pos_voz.interpretar_comando')
+    def test_comando_resuelve_varios_productos_y_cliente_parcial(self, interpretar):
+        segundo = Product.objects.create(
+            empresa=self.empresa, categoria=self.producto.categoria,
+            nombre='Display Honor X6', codigo='PT-0002',
+        )
+        segundo.compartir_con([self.empresa])
+        cliente = {'tipo': 'asignar_cliente', 'cliente': 'Moisés'}
+        interpretar.return_value = {'acciones': [
+            {'tipo': 'agregar_producto', 'producto': 'PT-0001', 'cantidad': 1, 'precio': 180000},
+            {'tipo': 'agregar_producto', 'producto': 'PT-0002', 'cantidad': 2, 'precio': None},
+            cliente,
+        ]}
+        url = reverse('sales:comando_pos')
+        r = self.client.post(url, {'comando': 'Un ONN TV a 180 mil y dos Display Honor X6 para Moisés'},
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([item['producto_id'] for item in r.json()['productos']], [self.producto.pk, segundo.pk])
+        self.assertEqual(r.json()['cliente']['id'], self.cliente.pk)
+        self.assertFalse(Sale.objects.exists())
+
+        interpretar.return_value = {'acciones': [cliente]}
+        r = self.client.post(url, {'comando': 'Asigna al cliente Moisés'}, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['productos'], [])
+        self.assertEqual(r.json()['cliente']['id'], self.cliente.pk)
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     @patch.dict('os.environ', {'COTIZACIONES_FROM_EMAIL': 'info.gltcloud@gmail.com'})

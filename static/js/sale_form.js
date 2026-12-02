@@ -1595,40 +1595,51 @@
             }
             const datos = await respuesta.json();
             if (!respuesta.ok) throw new Error(datos.error);
-            const producto = (await buscarCodigo(datos.codigo)).find(p => p.id === datos.producto_id);
+            const productos = datos.productos ?? [datos];
+            const resueltos = await Promise.all(productos.map(async linea => ({
+                linea,
+                producto: (await buscarCodigo(linea.codigo)).find(p => p.id === linea.producto_id),
+            })));
             if (!vozModal.classList.contains('show')) return;
             if (!puedeQuitarProductos() || documentoTipo?.value !== tipoOriginal || clienteSelect.value !== clienteOriginal) {
                 throw new Error('El POS cambió mientras se interpretaba el comando. Intenta de nuevo.');
             }
-            if (!producto || productoAgotado(producto)) throw new Error('El producto no está disponible para esta venta.');
-            const fila = itemsBody.querySelector('.prod-id[value="' + producto.id + '"]')?.closest('tr');
-            const cantidad = Number(datos.cantidad);
-            const anterior = Number(fila?.querySelector('.cantidad').value || 0);
-            const nueva = Number((anterior + cantidad).toFixed(3));
-            if ((esCotizacion() || producto.unidad_medida === 'UND') && !Number.isInteger(cantidad)) {
-                throw new Error('Este documento o producto requiere cantidades enteras.');
-            }
-            if (!esCotizacion() && producto.inventariable !== false && nueva > Number(producto.stock)) {
-                throw new Error('No hay stock suficiente para esa cantidad.');
-            }
-            if (fila && datos.precio !== null && Number(fila.querySelector('.precio').value) !== Number(datos.precio)) {
-                throw new Error('El producto ya está en el carrito con otro precio. Ajusta la fila antes de agregar más.');
-            }
-            if (!fila) {
-                agregarProducto(producto, {
-                    cantidad: nueva, modo: datos.precio === null ? 'venta' : 'personalizado', precio: datos.precio,
-                });
-            } else {
-                const entrada = fila.querySelector('.cantidad');
-                entrada.value = nueva;
-                entrada.dispatchEvent(new Event('input'));
+            const cambios = resueltos.map(({linea, producto}) => {
+                if (!producto || productoAgotado(producto)) throw new Error(producto ? producto.nombre + ' no está disponible para esta venta.' : 'Un producto del comando ya no está disponible.');
+                const fila = itemsBody.querySelector('.prod-id[value="' + producto.id + '"]')?.closest('tr');
+                const cantidad = Number(linea.cantidad);
+                const anterior = Number(fila?.querySelector('.cantidad').value || 0);
+                const nueva = Number((anterior + cantidad).toFixed(3));
+                if ((esCotizacion() || producto.unidad_medida === 'UND') && !Number.isInteger(cantidad)) {
+                    throw new Error('Este documento o producto requiere cantidades enteras.');
+                }
+                if (!esCotizacion() && producto.inventariable !== false && nueva > Number(producto.stock)) {
+                    throw new Error('No hay stock suficiente para esa cantidad.');
+                }
+                if (fila && linea.precio !== null && Number(fila.querySelector('.precio').value) !== Number(linea.precio)) {
+                    throw new Error('El producto ya está en el carrito con otro precio. Ajusta la fila antes de agregar más.');
+                }
+                return {fila, producto, linea, nueva, cantidad};
+            });
+            for (const {fila, producto, linea, nueva} of cambios) {
+                if (!fila) {
+                    agregarProducto(producto, {
+                        cantidad: nueva, modo: linea.precio === null ? 'venta' : 'personalizado', precio: linea.precio,
+                    });
+                } else {
+                    const entrada = fila.querySelector('.cantidad');
+                    entrada.value = nueva;
+                    entrada.dispatchEvent(new Event('input'));
+                }
             }
             if (datos.cliente) seleccionarCliente(datos.cliente);
             recalcularTotales();
             vozTexto.value = '';
             vozEstado.textContent = '';
             bootstrap.Modal.getInstance(vozModal)?.hide();
-            window.erpToast('Comando aplicado al carrito.', 'success');
+            const resumen = cambios.map(({producto, cantidad}) => cantidad + ' × ' + producto.nombre);
+            if (datos.cliente) resumen.push('Cliente: ' + datos.cliente.nombre);
+            window.erpToast(resumen.join(' · '), 'success');
         } catch (error) {
             if (!vozModal.classList.contains('show')) return;
             vozEstado.textContent = error.message || 'No se pudo aplicar el comando.';
