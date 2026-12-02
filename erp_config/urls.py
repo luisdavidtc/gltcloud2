@@ -6,11 +6,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import TemplateView
 
 from purchases.views_facturas import scan_factura
 from sales.pin_eliminacion import validar_pin_eliminacion
 
 urlpatterns = [
+    path('privacidad/', TemplateView.as_view(template_name='legal/privacidad.html'), name='privacidad'),
+    path('terminos/', TemplateView.as_view(template_name='legal/terminos.html'), name='terminos'),
     path('api/pos/validar-pin-eliminacion', validar_pin_eliminacion, name='validar_pin_eliminacion'),
     path('api/compras/scan-factura', scan_factura, name='scan_factura'),
     path("cotizaciones/", include("cotizaciones.urls", namespace="cotizaciones")),

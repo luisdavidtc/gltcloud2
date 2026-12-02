@@ -20,6 +20,8 @@ from django.shortcuts import redirect
 RUTAS_SIEMPRE_PERMITIDAS = (
     '/cuentas/',
     '/registro/',
+    '/privacidad/',
+    '/terminos/',
     '/admin/',
     '/static/',
     '/media/',

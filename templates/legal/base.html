@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} | GLT Cloud</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; background: #f4f7fa; color: #142332; font: 1rem/1.65 system-ui, sans-serif; }
+    main { max-width: 46rem; margin: 3rem auto; background: #fff; padding: clamp(1.25rem, 5vw, 3rem); border: 1px solid #d8e2e9; border-radius: 1rem; }
+    header { border-bottom: 1px solid #d8e2e9; padding-bottom: 1rem; }
+    h1 { line-height: 1.15; font-size: clamp(1.8rem, 5vw, 2.6rem); margin: .5rem 0; }
+    h2 { font-size: 1.2rem; margin-top: 1.8rem; }
+    a { color: #006c71; }
+    nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+    @media (max-width: 52rem) { main { margin: 1rem; } }
+    @media (prefers-color-scheme: dark) {
+      body { background: #101820; color: #e9f0f5; }
+      main { background: #19242e; }
+      main, header { border-color: #3b4c59; }
+      a { color: #7ce2df; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <strong>GLT Cloud</strong>
+      <h1>{% block heading %}{% endblock %}</h1>
+      <nav aria-label="Información legal">
+        <a href="{% url 'privacidad' %}">Privacidad</a>
+        <a href="{% url 'terminos' %}">Términos</a>
+      </nav>
+    </header>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
