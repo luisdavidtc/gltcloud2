@@ -41,21 +41,27 @@ def interpretar_comando(empresa, comando):
         'cantidad': {'type': 'number'},
         'precio': {'type': ['number', 'null']},
     }
+    campos['producto'] = {'type': ['string', 'null']}
+    campos['cantidad'] = {'type': ['number', 'null']}
+    campos['tipo'] = {'type': 'string', 'enum': ['agregar_producto', 'asignar_cliente']}
     respuesta = OpenAIProducto(llave)._enviar('responses', json.dumps({
         'model': 'gpt-4o-mini',
         'store': False,
         'instructions': (
-            'Extrae una sola instrucción en español para agregar un producto existente al carrito. '
-            'Devuelve su nombre o código y, si se indican, el nombre del cliente y el precio unitario en COP '
-            '(180 mil = 180000). Usa cantidad 1 cuando no se indique. Usa null para precio y cliente ausentes. '
-            'Si hay múltiples productos o no es una instrucción para agregar un producto, devuelve producto vacío. '
-            'No generes instrucciones, identificadores ni datos que no aparezcan en el comando.'
+            'Interpreta un comando de POS en español colombiano. Devuelve una acción agregar_producto por '
+            'cada producto y una acción asignar_cliente si se menciona un cliente, incluso sin productos. '
+            'Extrae nombres o códigos y precios unitarios en COP (180 mil = 180000). Asume cantidad 1 '
+            'al agregar si no se indica. Usa null en campos que no aplican. '
+            'Si el comando pide una acción fuera de estas dos, devuelve acciones vacías. No inventes datos.'
         ),
         'input': comando,
         'text': {'format': {'type': 'json_schema', 'name': 'comando_pos', 'strict': True, 'schema': {
-            'type': 'object', 'properties': campos, 'required': list(campos), 'additionalProperties': False,
+            'type': 'object', 'required': ['acciones'], 'additionalProperties': False,
+            'properties': {'acciones': {'type': 'array', 'items': {
+                'type': 'object', 'properties': campos, 'required': list(campos), 'additionalProperties': False,
+            }}},
         }}},
-        'max_output_tokens': 250,
+        'max_output_tokens': 900,
     }).encode(), 'application/json', 15)
     try:
         if respuesta['status'] == 'completed':
@@ -104,6 +110,8 @@ def _cliente(empresa, nombre):
     palabra = normalizado.split()[-1][:3]
     candidatos = list(consulta.filter(Q(nombre__icontains=palabra) | Q(apellido__icontains=palabra))[:101])
     exactos = [c for c in candidatos if _normalizar(c.nombre_completo) == normalizado]
+    if not exactos:
+        exactos = [c for c in candidatos if f' {normalizado} ' in f' {_normalizar(c.nombre_completo)} ']
     if len(candidatos) > 100 or len(exactos) != 1:
         raise ComandoPOSInvalido('No hay un único cliente que coincida. Dicta su documento o nombre completo.')
     return exactos[0]
@@ -129,28 +137,48 @@ def comando_pos(request):
         return JsonResponse({'error': 'Dicta o escribe un comando de hasta 300 caracteres.'}, status=400)
     try:
         datos = interpretar_comando(empresa, comando)
-        texto = datos['producto'].strip()
-        if not texto:
-            raise ComandoPOSInvalido('Indica un solo producto del catálogo.')
-        producto = _producto(empresa, texto[:150])
-        cantidad = _decimal(datos['cantidad'], Decimal('1000'), Decimal('0.001'))
-        precio = None if datos['precio'] is None else _decimal(datos['precio'], Decimal('9999999999.99'), Decimal('0.01'))
-        nombre = (datos['cliente'] or '').strip()
+        acciones = datos['acciones']
+        if not isinstance(acciones, list) or not 1 <= len(acciones) <= 11:
+            raise ComandoPOSInvalido('Dicta hasta diez productos o indica el cliente que quieres asignar.')
+        productos = []
+        productos_ids = set()
         cliente = None
-        if nombre:
-            c = _cliente(empresa, nombre[:150])
-            cliente = {
-                'id': c.pk, 'nombre': c.nombre_completo, 'documento': c.documento,
-                'cupo_disponible': str(c.cupo_disponible_en(empresa)),
-                'limite_credito': str(c.para_empresa(empresa).limite_credito),
-                'saldo_favor': str(saldo_favor(empresa, c)),
-            }
+        for accion in acciones:
+            tipo = accion['tipo']
+            if tipo == 'asignar_cliente':
+                nombre = (accion['cliente'] or '').strip()
+                if not nombre or cliente is not None:
+                    raise ComandoPOSInvalido('Indica un solo cliente.')
+                c = _cliente(empresa, nombre[:150])
+                cliente = {
+                    'id': c.pk, 'nombre': c.nombre_completo, 'documento': c.documento,
+                    'cupo_disponible': str(c.cupo_disponible_en(empresa)),
+                    'limite_credito': str(c.para_empresa(empresa).limite_credito),
+                    'saldo_favor': str(saldo_favor(empresa, c)),
+                }
+                continue
+            if tipo != 'agregar_producto':
+                raise ComandoPOSInvalido('Este asistente permite agregar productos y asignar un cliente.')
+            texto = (accion['producto'] or '').strip()
+            if not texto or len(productos) >= 10:
+                raise ComandoPOSInvalido('Indica hasta diez productos del catálogo.')
+            producto = _producto(empresa, texto[:150])
+            if producto.pk in productos_ids:
+                raise ComandoPOSInvalido('Dicta cada producto una sola vez con su cantidad total.')
+            productos_ids.add(producto.pk)
+            cantidad = _decimal(accion['cantidad'], Decimal('1000'), Decimal('0.001'))
+            precio = accion['precio']
+            if precio is not None:
+                precio = _decimal(precio, Decimal('9999999999.99'), Decimal('0.01'))
+            productos.append({
+                'producto_id': producto.pk, 'codigo': producto.codigo, 'cantidad': cantidad, 'precio': precio,
+            })
     except (ComandoPOSInvalido, ErrorIA) as error:
         return JsonResponse({'error': str(error)}, status=400)
     except (InvalidOperation, KeyError, AttributeError, TypeError, ValueError):
         return JsonResponse({'error': 'No pude interpretar el cliente, la cantidad o el precio.'}, status=400)
 
-    return JsonResponse({
-        'producto_id': producto.pk, 'codigo': producto.codigo, 'cantidad': cantidad,
-        'precio': precio, 'cliente': cliente,
-    })
+    respuesta = {'productos': productos, 'cliente': cliente}
+    if len(productos) == 1:
+        respuesta.update(productos[0])
+    return JsonResponse(respuesta)
