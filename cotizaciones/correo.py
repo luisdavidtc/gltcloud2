@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.core.mail import EmailMultiAlternatives, get_connection
 from .access import exigir
-from .gmail import ErrorGmail, enviar_gmail
+from .gmail import ErrorGmail, enviar_gmail, gmail_seleccionado
 from .models import EnvioCotizacion
 from .pdf import generar_pdf
 
@@ -27,7 +27,7 @@ def enviar_cotizacion(request, cot):
                                            destinatario=destinatario)
     envio.enviado = False
     envio.error = ''
-    usa_gmail = os.getenv('COTIZACIONES_CORREO_TRANSPORTE', '').strip().lower() == 'gmail_api'
+    usa_gmail = gmail_seleccionado()
     etapa = 'configuración de correo'
     try:
         if not usa_gmail and settings.EMAIL_BACKEND in {

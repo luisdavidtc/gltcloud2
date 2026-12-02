@@ -10,6 +10,18 @@ from urllib.request import Request, urlopen
 from django.views.decorators.debug import sensitive_variables
 
 
+VARIABLES_GMAIL = {
+    'client_id': 'COTIZACIONES_GMAIL_CLIENT_ID',
+    'client_secret': 'COTIZACIONES_GMAIL_CLIENT_SECRET',
+    'refresh_token': 'COTIZACIONES_GMAIL_REFRESH_TOKEN',
+}
+
+
+def gmail_seleccionado():
+    configurado = os.getenv('COTIZACIONES_CORREO_TRANSPORTE', '').strip().lower()
+    return configurado == 'gmail_api' or any(os.getenv(nombre, '').strip() for nombre in VARIABLES_GMAIL.values())
+
+
 class ErrorGmail(Exception):
     pass
 
@@ -23,16 +35,10 @@ def _json_post(url, cuerpo, cabeceras):
 
 @sensitive_variables()
 def enviar_gmail(correo):
-    credenciales = {
-        campo: os.getenv(variable, '').strip()
-        for campo, variable in (
-            ('client_id', 'COTIZACIONES_GMAIL_CLIENT_ID'),
-            ('client_secret', 'COTIZACIONES_GMAIL_CLIENT_SECRET'),
-            ('refresh_token', 'COTIZACIONES_GMAIL_REFRESH_TOKEN'),
-        )
-    }
-    if not all(credenciales.values()):
-        raise ErrorGmail('Faltan credenciales de Gmail API en Vercel Production.')
+    credenciales = {campo: os.getenv(variable, '').strip() for campo, variable in VARIABLES_GMAIL.items()}
+    faltantes = [variable for campo, variable in VARIABLES_GMAIL.items() if not credenciales[campo]]
+    if faltantes:
+        raise ErrorGmail('Faltan credenciales de Gmail API en Vercel Production: ' + ', '.join(faltantes) + '.')
     try:
         credenciales['grant_type'] = 'refresh_token'
         respuesta = _json_post(
