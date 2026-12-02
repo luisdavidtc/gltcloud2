@@ -3,6 +3,7 @@ compartirla por WhatsApp. Ninguna modifica la venta; cada envío deja un
 `EnvioVenta` (quién, a dónde, resultado) y los fallidos se pueden reintentar."""
 
 import logging
+import os
 from smtplib import SMTPServerDisconnected
 
 from django.contrib import messages
@@ -16,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from company.utils import obtener_configuracion_empresa
+from cotizaciones.gmail import ErrorGmail, enviar_gmail, gmail_seleccionado
 from .tenant_utils import obtener_empresa_actual
 
 from . import documentos, whatsapp
@@ -59,8 +61,9 @@ def _enviar_correo(envio, *, requiere_entrega=False):
               f'Adjuntamos su factura {ref} por {emp.simbolo_moneda or "$"}{documentos._num(venta.total)}.\n'
               f'Gracias por su compra.\n\n{correo_cfg.firma or nombre_emp}')
     try:
-        conexion = get_connection(timeout=15)
-        if requiere_entrega and conexion.__class__.__module__ in {
+        usar_gmail = gmail_seleccionado()
+        conexion = None if usar_gmail else get_connection(timeout=15)
+        if requiere_entrega and conexion is not None and conexion.__class__.__module__ in {
             'django.core.mail.backends.console', 'django.core.mail.backends.dummy',
             'django.core.mail.backends.filebased',
         }:
@@ -68,15 +71,22 @@ def _enviar_correo(envio, *, requiere_entrega=False):
         msg = EmailMessage(
             connection=conexion,
             subject=f'Factura {ref} - {nombre_emp}', body=cuerpo, to=[envio.destinatario],
-            from_email=(f'{correo_cfg.nombre_remitente or nombre_emp} <{correo_cfg.correo_remitente}>'
+            from_email=(os.getenv('COTIZACIONES_FROM_EMAIL', '').strip() or None) if usar_gmail else
+                       (f'{correo_cfg.nombre_remitente or nombre_emp} <{correo_cfg.correo_remitente}>'
                         if correo_cfg.correo_remitente else None),
             reply_to=[emp.correo] if emp.correo else None)
         msg.attach(f'Factura_{ref}.pdf', documentos.pdf_factura(venta), 'application/pdf')
-        if msg.send(fail_silently=False) != 1:
+        enviado = enviar_gmail(msg) if usar_gmail else msg.send(fail_silently=False) == 1
+        if not enviado:
             raise RuntimeError('El servicio de correo no aceptó la factura.')
     except Exception as exc:     # SMTP caído, credenciales, dirección rechazada…
-        logger.warning('Falló el envío de la factura %s a %s: %s', ref, envio.destinatario, exc)
-        detalle = 'El servidor de correo cerró la conexión SMTP.' if isinstance(exc, SMTPServerDisconnected) else str(exc)
+        logger.warning('Falló el envío de la factura %s (%s)', ref, type(exc).__name__)
+        if isinstance(exc, SMTPServerDisconnected):
+            detalle = 'El servidor de correo cerró la conexión SMTP.'
+        elif isinstance(exc, ErrorGmail):
+            detalle = str(exc)
+        else:
+            detalle = 'No se pudo completar el envío de la factura. Revisa el servicio de correo.'
         envio.estado, envio.error = EnvioVenta.Estado.FALLIDO, detalle[:500]
     else:
         envio.estado, envio.error = EnvioVenta.Estado.ENVIADO, ''
@@ -104,6 +114,34 @@ def _enviar_whatsapp(envio):
     return envio
 
 
+def _notificar_envio_factura(request, venta, destino, *, automatico=False):
+    try:
+        validate_email(destino)
+    except ValidationError:
+        if automatico:
+            messages.warning(request, 'Venta guardada. El cliente no tiene un correo registrado válido.')
+        else:
+            messages.error(request, 'Indica un correo válido para enviar la factura.')
+        return
+    envio = _enviar_correo(EnvioVenta(
+        empresa=venta.empresa, venta=venta, canal=EnvioVenta.Canal.CORREO, destinatario=destino,
+        estado=EnvioVenta.Estado.FALLIDO, usuario=request.user,
+    ), requiere_entrega=True)
+    if envio.estado == EnvioVenta.Estado.ENVIADO:
+        messages.success(request, f'Factura enviada a {destino}.')
+    else:
+        messages.warning(request, f'Factura {venta.numero} guardada. {envio.error} Puedes reintentar el envío.')
+
+
+def enviar_factura_pos_al_cliente(request, venta):
+    """Usa el correo registrado de la venta después de confirmar la transacción."""
+    try:
+        _notificar_envio_factura(request, venta, (venta.cliente.email or '').strip(), automatico=True)
+    except Exception:
+        logger.exception('No se pudo procesar el envío automático de la venta %s', venta.pk)
+        messages.warning(request, 'Venta guardada. No se pudo procesar el correo de la factura.')
+
+
 def _resultado_envio(request, venta):
     if request.headers.get('Accept') == 'application/json':
         avisos = [{'texto': str(aviso), 'tipo': aviso.level_tag} for aviso in messages.get_messages(request)]
@@ -118,21 +156,7 @@ def sale_email(request, pk):
     """Envía la factura PDF por correo (al del cliente o a uno indicado)."""
     venta = _venta(request, pk)
     destino = (request.POST.get('correo') or venta.cliente.email or '').strip()
-    try:
-        validate_email(destino)
-    except ValidationError:
-        messages.error(request, 'Indica un correo válido para enviar la factura (el cliente no tiene uno registrado).')
-        return _resultado_envio(request, venta)
-    envio = _enviar_correo(EnvioVenta(
-        empresa=venta.empresa, venta=venta, canal=EnvioVenta.Canal.CORREO, destinatario=destino,
-        estado=EnvioVenta.Estado.FALLIDO, usuario=request.user))
-    if envio.estado == EnvioVenta.Estado.ENVIADO:
-        messages.success(request, f'Factura enviada a {destino}.')
-    else:
-        if envio.error == 'El servidor de correo cerró la conexión SMTP.':
-            messages.error(request, 'El servidor de correo cerró la conexión. Descarga el PDF y adjúntalo desde tu correo.')
-        else:
-            messages.error(request, 'No se pudo enviar el correo. Descarga el PDF para enviarlo desde tu correo o revisa el historial de envíos.')
+    _notificar_envio_factura(request, venta, destino)
     return _resultado_envio(request, venta)
 
 
