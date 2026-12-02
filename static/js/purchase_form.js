@@ -365,6 +365,27 @@
         if (version === versionProductos) cargarProductos(1, version);
     }, 300);
 
+    const compraEscanear = document.getElementById('compraEscanearCodigo');
+    compraEscanear?.addEventListener('click', () => {
+        window.posAbrirCamara(compraEscanear, async codigo => {
+            compraEscanear.disabled = true;
+            try {
+                const parametros = new URLSearchParams({q: codigo, codigo_barras_exacto: '1'});
+                const respuesta = await fetch(productosUrl + '?' + parametros);
+                if (!respuesta.ok) throw new Error('No se pudo consultar el catálogo.');
+                const {resultados} = await respuesta.json();
+                if (!resultados.length) throw new Error('El código no está registrado en el catálogo de esta empresa.');
+                if (resultados.length > 1) throw new Error('Hay varios productos con ese código. Selecciónalo manualmente.');
+                agregarProducto(resultados[0]);
+                window.erpToast('Producto seleccionado: ' + resultados[0].nombre, 'success');
+            } catch (error) {
+                window.erpToast(error.message || 'No se pudo añadir el producto.', 'warning');
+            } finally {
+                compraEscanear.disabled = false;
+            }
+        });
+    });
+
     if (productoBuscar) {
         const abrirProductos = () => {
             if (productosAbiertos) return;
@@ -385,7 +406,7 @@
         });
         document.addEventListener('click', e => {
             if (!productoResultados.contains(e.target) && e.target !== productoBuscar &&
-                    !e.target.closest('.ocr-vincular')) cerrarProductos();
+                    !e.target.closest('.ocr-vincular, #compraEscanearCodigo, #posCamara')) cerrarProductos();
         });
     }
 

@@ -8,6 +8,8 @@ empresa, tablas de ventas por método de pago, gastos, otros ingresos
 y saldo final).
 """
 
+from io import BytesIO
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import mm
@@ -57,7 +59,9 @@ def generar_pdf_cierre(datos, config):
     # ---- Encabezado: logo + datos de la empresa ----
     if branding and branding.logo_principal:
         try:
-            logo = Image(branding.logo_principal.path, width=42 * mm, height=42 * mm, kind='proportional')
+            with branding.logo_principal.open('rb') as archivo:
+                imagen_logo = BytesIO(archivo.read())
+            logo = Image(imagen_logo, width=42 * mm, height=42 * mm, kind='proportional')
             flowables.append(logo)
             flowables.append(Spacer(1, 4))
         except (FileNotFoundError, ValueError):

@@ -10,6 +10,8 @@ texto y llama a esta función, en vez de repetir la plomería de
 reportlab en cada reporte.
 """
 
+from io import BytesIO
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -75,7 +77,9 @@ def generar_pdf_reporte(
 
     if branding and branding.logo_principal:
         try:
-            flowables.append(Image(branding.logo_principal.path, width=32 * mm, height=32 * mm, kind='proportional'))
+            with branding.logo_principal.open('rb') as archivo:
+                imagen_logo = BytesIO(archivo.read())
+            flowables.append(Image(imagen_logo, width=32 * mm, height=32 * mm, kind='proportional'))
             flowables.append(Spacer(1, 4))
         except (FileNotFoundError, ValueError):
             pass

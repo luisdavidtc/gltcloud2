@@ -9,7 +9,9 @@ guarda la sección correspondiente, sin afectar las demás.
 Acceso restringido a administradores.
 """
 
+import os
 from decimal import Decimal
+from uuid import uuid4
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -21,6 +23,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import admin_required
+from inventory.ia.almacenamiento import ErrorAlmacenamientoIA
 from security.privilegios import es_dueno
 
 from .forms import (
@@ -85,7 +88,19 @@ def company_config(request):
             form_class, instancia = definicion_secciones[seccion]
             form = form_class(request.POST, request.FILES, instance=instancia)
             if form.is_valid():
-                form.save()
+                if seccion == 'identidad' and os.getenv('VERCEL') == '1':
+                    for campo in ('logo_principal', 'logo_impresion', 'favicon'):
+                        archivo = request.FILES.get(campo)
+                        if archivo:
+                            extension = archivo.name.rpartition('.')[2].lower()
+                            extension = extension if extension.isascii() and extension.isalnum() and len(extension) <= 10 else 'img'
+                            form.cleaned_data[campo].name = f'r2-{uuid4().hex}.{extension}'
+                            getattr(form.instance, campo).name = form.cleaned_data[campo].name
+                try:
+                    form.save()
+                except ErrorAlmacenamientoIA as error:
+                    messages.error(request, str(error))
+                    return redirect(f"{reverse('company:config')}?tab={seccion}")
                 messages.success(request, 'Configuración actualizada correctamente.')
                 return redirect(f"{reverse('company:config')}?tab={seccion}")
             messages.error(request, 'Corrige los errores del formulario.')

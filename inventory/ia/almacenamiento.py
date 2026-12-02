@@ -1,4 +1,4 @@
-"""Almacenamiento privado para imágenes del asistente de Inventario."""
+"""Almacenamiento privado para imágenes de Inventario e Identidad."""
 
 import re
 from functools import wraps
@@ -9,11 +9,11 @@ from django.core.files.storage import FileSystemStorage, Storage
 from django.utils.functional import cached_property
 
 
-RUTA_R2 = re.compile(r'productos/ia-[0-9a-f]{32}\.[a-z0-9]{1,10}')
+RUTA_R2 = re.compile(r'(?:productos/ia-|empresa/(?:logos|favicon)/r2-)[0-9a-f]{32}\.[a-z0-9]{1,10}')
 
 
 class ErrorAlmacenamientoIA(OSError):
-    """Mensaje seguro para el formulario de inventario."""
+    """Mensaje seguro para formularios con archivos."""
 
 
 def _redirigir_a_r2(metodo):
