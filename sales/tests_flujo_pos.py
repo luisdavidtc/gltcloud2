@@ -111,7 +111,7 @@ class FlujoIntegralPOSTests(BaseNotas):
         self.assertContains(respuesta, 'pos-caja-registradora.png')
         self.assertNotContains(respuesta, 'data-pago-rapido')
         self.assertNotContains(respuesta, arqueo_url)
-        self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '0.00', 'transferencias': '0.00'})
+        self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '0.00', 'transferencias': '0.00', 'datafono_bold': '0.00'})
         datos_venta = {
             'origen': 'pos', 'cliente': self.cliente.pk, 'descuento_porcentaje': '0',
             'producto_id': [self.producto.pk], 'cantidad': ['1'], 'precio_unitario': ['2000'],
@@ -125,7 +125,7 @@ class FlujoIntegralPOSTests(BaseNotas):
             'efectivo_recibido': '',
         })
         self.assertEqual(venta.status_code, 302)
-        self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '1000.00', 'transferencias': '3000.00'})
+        self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '1000.00', 'transferencias': '1000.00', 'datafono_bold': '1500.00'})
         self.assertEqual(self.client.get(reverse('cashregister:resumen_pos', args=[self.sesion.pk + 1])).status_code, 409)
         respuesta = self.client.get(arqueo_url)
         self.assertContains(respuesta, 'Datáfono')

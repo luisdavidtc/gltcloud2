@@ -20,7 +20,6 @@ from ingresos_egresos.models import Estado, Gasto
 from inventory.models import Product
 from repairs.models import RepairOrder
 from sales.models import Sale
-from security.privilegios import tiene_permiso
 
 from .tenant_utils import obtener_empresa_actual
 
@@ -55,8 +54,7 @@ def index(request):
     # Ventas del mes (suma del mes actual)
     ventas_mes = completadas.filter(fecha__date__gte=inicio_mes).aggregate(t=Sum('total'))['t'] or Decimal('0')
 
-    # Ganancia del mes
-    ganancia_mes = completadas.filter(fecha__date__gte=inicio_mes).aggregate(t=Sum('ganancia'))['t'] or Decimal('0')
+    ver_utilidad = request.user.es_dueno and request.user.rol_en(empresa) == 'admin'
 
     # Equipos en reparación (órdenes que no están entregadas)
     equipos_reparacion = RepairOrder.objects.filter(empresa=empresa).exclude(
@@ -79,11 +77,15 @@ def index(request):
     kpis = [
         {'label': 'Ventas del día', 'valor': _formato_moneda(ventas_dia), 'icono': 'bi-cart-check', 'color': '#2563eb'},
         {'label': 'Ventas del mes', 'valor': _formato_moneda(ventas_mes), 'icono': 'bi-graph-up-arrow', 'color': '#16a34a'},
-        {'label': 'Ganancia del mes', 'valor': _formato_moneda(ganancia_mes), 'icono': 'bi-cash-stack', 'color': '#9333ea'},
         {'label': 'Equipos en reparación', 'valor': str(equipos_reparacion), 'icono': 'bi-tools', 'color': '#ea580c'},
         {'label': 'Inventario bajo', 'valor': str(productos_bajo_stock), 'icono': 'bi-exclamation-triangle', 'color': '#ca8a04'},
         {'label': 'Facturas emitidas', 'valor': str(facturas_emitidas), 'icono': 'bi-receipt', 'color': '#0891b2'},
     ]
+
+    if ver_utilidad:
+        ganancia_mes = completadas.filter(fecha__date__gte=inicio_mes).aggregate(t=Sum('ganancia'))['t']
+        kpis.insert(2, {'label': 'Ganancia del mes', 'valor': _formato_moneda(ganancia_mes),
+                        'icono': 'bi-cash-stack', 'color': '#9333ea'})
 
     inicio_default = hoy - timedelta(days=6)
     desde_input = request.GET.get('desde', inicio_default.isoformat())
@@ -99,14 +101,16 @@ def index(request):
     total_dias = (hasta - desde).days + 1
     paso = (total_dias + 89) // 90
     dias = [desde + timedelta(days=i) for i in range(0, total_dias, paso)]
+    agregados = {'total': Sum('total')}
+    if ver_utilidad:
+        agregados['ganancia'] = Sum('ganancia')
     ventas = {
         fila['dia']: fila
         for fila in completadas.filter(fecha__date__range=(desde, hasta))
         .annotate(dia=TruncDate('fecha')).values('dia')
-        .annotate(total=Sum('total'), ganancia=Sum('ganancia')).order_by()
+        .annotate(**agregados).order_by()
     }
     grafico = {'labels': [], 'ventas': []}
-    ver_utilidad = tiene_permiso(request, 'egresos.ver') and tiene_permiso(request, 'reportes.ver')
     gastos = {}
     if ver_utilidad:
         gastos = dict(Gasto.objects.filter(empresa=empresa, estado=Estado.CONFIRMADO, fecha__range=(desde, hasta))

@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import role_required
@@ -87,11 +88,17 @@ def resumen_pos(request, pk):
     if sesion is None or sesion.pk != pk:
         return JsonResponse({'error': 'La sesión de caja cambió. Actualiza el POS.'}, status=409)
 
-    totales = {'efectivo': 0, 'transferencias': 0}
+    totales = {'efectivo': 0, 'transferencias': 0, 'datafono_bold': 0}
     ventas, _ = services.calcular_ventas_por_metodo(sesion)
     for pago in ventas:
         codigo, nombre = pago['metodo_pago_codigo'], pago['metodo_pago_display']
-        grupo = 'transferencias' if codigo == 'transferencia' else grupo_pago_por_codigo_nombre(codigo, nombre)
+        nombres = set(slugify(nombre).split('-')) | set(slugify(codigo).split('-'))
+        if 'addi' in nombres:
+            continue
+        if nombres & {'bold', 'datafono'}:
+            grupo = 'datafono_bold'
+        else:
+            grupo = 'transferencias' if codigo == 'transferencia' else grupo_pago_por_codigo_nombre(codigo, nombre)
         if grupo:
             totales[grupo] += pago['total']
     return JsonResponse({grupo: f'{total:.2f}' for grupo, total in totales.items()})

@@ -33,6 +33,7 @@
         const labels = {pos:'POS', factura_electronica:'Facturación Electrónica', cotizacion:'Cotización', orden_venta:'Orden de Venta'};
         let busy = false, saved = null, savedSnapshot = '', contact = null, contactId = '', contactFlight = null;
         let previousDisabled = new Map();
+        const claveResultado = form.dataset.carritoMemoria + ':cotizacion-guardada';
         if (validez && !validez.value) {
             const d = new Date(); d.setDate(d.getDate() + 15);
             validez.value = [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
@@ -48,6 +49,48 @@
             const u = new URL(value, location.href);
             if (u.origin !== location.origin || !['http:', 'https:'].includes(u.protocol)) throw new Error('Ruta de documento no válida.');
             return u.href;
+        }
+        function recargarTrasGuardar(texto, exito, whatsappURL = '') {
+            form.dispatchEvent(new Event('pos:cotizacion-guardada'));
+            try {
+                sessionStorage.removeItem(form.dataset.carritoMemoria);
+                sessionStorage.setItem(claveResultado, JSON.stringify({
+                    texto, exito, pdf: saved.pdf_url, detalle: saved.detalle_url, whatsappURL,
+                }));
+            } catch {
+                // El carrito de esta pestaña ya está vacío.
+            }
+            location.reload();
+        }
+        function mostrarResultadoGuardado() {
+            try {
+                const resultado = JSON.parse(sessionStorage.getItem(claveResultado) || 'null');
+                if (!resultado) return;
+                sessionStorage.removeItem(claveResultado);
+                const aviso = document.createElement('div');
+                aviso.className = 'alert alert-' + (resultado.exito ? 'success' : 'warning');
+                aviso.setAttribute('role', 'status');
+                aviso.textContent = resultado.texto;
+                const enlaces = [
+                    [localURL(resultado.detalle), 'Ver cotización'],
+                    [localURL(resultado.pdf), 'Descargar PDF'],
+                ];
+                if (resultado.whatsappURL && /^https:\/\/wa\.me\/[0-9]+\?text=/.test(resultado.whatsappURL)) {
+                    enlaces.push([resultado.whatsappURL, 'Abrir WhatsApp']);
+                }
+                for (const [url, etiqueta] of enlaces) {
+                    const enlace = document.createElement('a');
+                    enlace.className = 'alert-link d-inline-block ms-2';
+                    enlace.href = url;
+                    enlace.textContent = etiqueta;
+                    enlace.target = '_blank';
+                    enlace.rel = 'noopener';
+                    aviso.append(enlace);
+                }
+                document.querySelector('.pos-intro')?.after(aviso);
+            } catch {
+                // La página sigue disponible si el navegador bloquea el almacenamiento.
+            }
         }
         function csrf() {
             const input = form.querySelector('[name="csrfmiddlewaretoken"]');
@@ -205,19 +248,17 @@
                     text += ' PDF listo para imprimir desde el visor del navegador.';
                     if (!popup) text += ' Permite ventanas emergentes o usa Descargar PDF.';
                 }
+                let whatsappURL = '';
                 if (action === 'whatsapp') {
                     const total = Number(saved.total);
                     const amount = Number.isFinite(total) ? new Intl.NumberFormat('es-CO', {style:'currency',currency:'COP'}).format(total) : String(saved.total);
                     const message = 'Hola ' + client.nombre + ', te compartimos los detalles de tu cotización ' + saved.codigo + ' por un valor de ' + amount + '. ¡Gracias por preferirnos!';
                     const dest = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
                     if (popup) popup.location.replace(dest);
-                    else if (mensaje) {
-                        const a = document.createElement('a'); a.href = dest; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir WhatsApp';
-                        notice(text, success, true); mensaje.append(a); links(); return;
-                    }
+                    else whatsappURL = dest;
                     text += ' Adjunta el PDF manualmente en WhatsApp; el enlace abre un mensaje, no envía archivos.';
                 }
-                notice(text, success, true); links();
+                recargarTrasGuardar(text, success, whatsappURL);
             } catch (error) {
                 if (popup) popup.close();
                 console.error('[Cotizaciones] Fallo de acción:', action, error);
@@ -267,6 +308,7 @@
         const select = document.getElementById('id_cliente');
         if (select) select.addEventListener('change', () => { contact = null; contactId = ''; });
         tipo.value = 'pos'; update();
+        mostrarResultadoGuardado();
         form.dataset.documentosHandlersVersion = 'handlers-20261003-1';
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true});

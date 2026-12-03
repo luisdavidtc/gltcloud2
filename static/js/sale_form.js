@@ -53,6 +53,14 @@
         },
     });
 
+    form.addEventListener('pos:cotizacion-guardada', () => {
+        for (const fila of productosCarrito.keys()) fila.remove();
+        productosCarrito.clear();
+        descPctInput.value = '0';
+        toggleVacia();
+        recalcularTotales();
+    });
+
     function guardarCarrito() {
         if (restaurandoCarrito || !claveCarrito) return;
         const lineas = Array.from(productosCarrito, ([fila, producto]) => ({

@@ -1,12 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
     const selector = document.getElementById('posResumenCaja');
     const detalle = document.getElementById('posTotalesCaja');
+    if (!selector || !detalle) return;
     const importes = detalle.querySelectorAll('[data-total]');
     const error = detalle.querySelector('[data-error]');
     const formato = new Intl.NumberFormat('es-CO', {style: 'currency', currency: 'COP', maximumFractionDigits: 2, minimumFractionDigits: 0});
     let consulta;
 
-    selector.addEventListener('shown.bs.dropdown', async () => {
+    detalle.addEventListener('shown.bs.modal', async () => {
         consulta?.abort();
         consulta = new AbortController();
         const {signal} = consulta;
@@ -25,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     });
-    selector.addEventListener('hide.bs.dropdown', () => consulta?.abort());
+    detalle.addEventListener('hide.bs.modal', () => consulta?.abort());
 
     try {
         const clave = 'glt:pos:resumen-al-abrir';
