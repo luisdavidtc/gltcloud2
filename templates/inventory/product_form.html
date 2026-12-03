@@ -3,6 +3,17 @@
 {% block title %}{{ titulo }} - GLT Cloud{% endblock %}
 {% block page_title %}{{ titulo }}{% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<style>
+    .producto-acordeon .bi { transition: transform 180ms ease; }
+    .producto-acordeon[aria-expanded="true"] .bi { transform: rotate(180deg); }
+    @media (prefers-reduced-motion: reduce) {
+        .producto-acordeon .bi { transition: none; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-10">
@@ -24,34 +35,60 @@
                     <div class="row g-3">
                         {% for field in form %}
                         {% if field.name == 'precio_venta' %}
-                        <div class="col-md-6" id="grupoListaPrecios">
-                            <div class="row g-2">
-                                <div class="col-sm-6" id="controlListaPrecios" hidden>
-                                    <label class="form-label fw-semibold" for="listaPrecios">Lista de precios</label>
-                                    <select class="form-select" id="listaPrecios">
-                                        <option value="precio_venta">Precio de venta</option>
-                                        <option value="precio_mayorista">Precio mayorista</option>
-                                        <option value="precio_detal">Precio detallista</option>
-                                        <option value="precio_personalizado">Precio personalizado</option>
-                                    </select>
-                                </div>
-                                <div class="col-sm-6">
-                                    {% for precio in form %}
-                                    {% if precio.name == 'precio_venta' or precio.name == 'precio_mayorista' or precio.name == 'precio_detal' or precio.name == 'precio_personalizado' %}
-                                    <div data-campo-precio="{{ precio.name }}"{% if precio.errors %} data-precio-invalido{% endif %}>
-                                        <label class="form-label fw-semibold" for="{{ precio.id_for_label }}">{% if precio.name == 'precio_detal' %}Precio detallista{% else %}{{ precio.label }}{% endif %}</label>
-                                        {{ precio }}
-                                        {% for error in precio.errors %}
-                                        <div class="text-danger small">{{ error }}</div>
-                                        {% endfor %}
+                        <div class="col-md-6">
+                            <section class="border rounded">
+                                <h2 class="h6 mb-0">
+                                    <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start fw-semibold producto-acordeon" data-producto-acordeon
+                                            aria-expanded="true" aria-controls="grupoListaPrecios">
+                                        <span>Precios</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                    </button>
+                                </h2>
+                                <div class="p-3 pt-2" id="grupoListaPrecios">
+                                    <div class="row g-2">
+                                        <div class="col-sm-6" id="controlListaPrecios" hidden>
+                                            <label class="form-label fw-semibold" for="listaPrecios">Lista de precios</label>
+                                            <select class="form-select" id="listaPrecios">
+                                                <option value="precio_venta">Precio de venta</option>
+                                                <option value="precio_mayorista">Precio mayorista</option>
+                                                <option value="precio_detal">Precio detallista</option>
+                                                <option value="precio_personalizado">Precio personalizado</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            {% for precio in form %}
+                                            {% if precio.name == 'precio_venta' or precio.name == 'precio_mayorista' or precio.name == 'precio_detal' or precio.name == 'precio_personalizado' %}
+                                            <div data-campo-precio="{{ precio.name }}"{% if precio.errors %} data-precio-invalido{% endif %}>
+                                                <label class="form-label fw-semibold" for="{{ precio.id_for_label }}">{% if precio.name == 'precio_detal' %}Precio detallista{% else %}{{ precio.label }}{% endif %}</label>
+                                                {{ precio }}
+                                                {% for error in precio.errors %}
+                                                <div class="text-danger small">{{ error }}</div>
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                            {% endfor %}
+                                        </div>
                                     </div>
-                                    {% endif %}
-                                    {% endfor %}
                                 </div>
-                            </div>
+                            </section>
+                        </div>
+                        {% elif field.name == 'descripcion' %}
+                        <div class="col-12">
+                            <section class="border rounded">
+                                <h2 class="h6 mb-0">
+                                    <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start fw-semibold producto-acordeon" data-producto-acordeon
+                                            aria-expanded="true" aria-controls="productoDescripcion">
+                                        <span>Descripción</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                    </button>
+                                </h2>
+                                <div class="p-3 pt-2" id="productoDescripcion">
+                                    <label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                                </div>
+                            </section>
                         </div>
                         {% elif field.name != 'precio_detal' and field.name != 'precio_mayorista' and field.name != 'precio_personalizado' and field.name != 'tipo_iva_compra' and field.name != 'impuesto_compra_porcentaje' and field.name != 'aplica_impoconsumo_compra' and field.name != 'impoconsumo_compra_porcentaje' and field.name != 'tipo_iva_venta' and field.name != 'impuesto_venta_porcentaje' and field.name != 'alcance' and field.name != 'empresas_seleccionadas' and field.name != 'visible_en_tienda' %}
-                        <div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+                        <div class="col-md-6">
                             <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
                             {% if field.name == 'codigo' %}
                             <div class="input-group">
@@ -213,26 +250,33 @@
                     </div>
 
                     {% if perfil_contable %}
-                    <section class="border rounded p-3 my-3" aria-labelledby="productoPerfilContable">
-                        <h2 class="h6" id="productoPerfilContable">Información contable y tributaria</h2>
-                        <p class="small text-muted">Los campos vacíos heredan por categoría o empresa. El perfil efectivo se actualiza al guardar.</p>
-                        <input type="hidden" name="editar_perfil_contable" value="1">
-                        {% include 'accounting/_campos_perfil_inventario.html' %}
-                        {% if perfil_efectivo %}
-                        <details class="mt-2">
-                            <summary>Consultar perfil efectivo</summary>
-                            <dl class="row small mb-0 mt-2">
-                                {% for campo in perfil_contable %}
-                                    {% for clave, resultado in perfil_efectivo.items %}
-                                        {% if clave == campo.name %}
-                                            <dt class="col-sm-5">{{ campo.label }}</dt>
-                                            <dd class="col-sm-7">{{ resultado.0|default_if_none:"Sin asignar" }}{% if resultado.1 %} · {{ resultado.1 }}{% endif %}</dd>
-                                        {% endif %}
+                    <section class="border rounded my-3">
+                        <h2 class="h6 mb-0">
+                            <button type="button" class="btn w-100 d-flex align-items-center justify-content-between text-start fw-semibold producto-acordeon" data-producto-acordeon
+                                    aria-expanded="{% if perfil_contable.errors %}true{% else %}false{% endif %}" aria-controls="productoPerfilContable">
+                                <span>Información contable y tributaria</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                        </h2>
+                        <div class="p-3 pt-2" id="productoPerfilContable"{% if not perfil_contable.errors %} hidden{% endif %}>
+                            <p class="small text-muted">Los campos vacíos heredan por categoría o empresa. El perfil efectivo se actualiza al guardar.</p>
+                            <input type="hidden" name="editar_perfil_contable" value="1">
+                            {% include 'accounting/_campos_perfil_inventario.html' %}
+                            {% if perfil_efectivo %}
+                            <details class="mt-2">
+                                <summary>Consultar perfil efectivo</summary>
+                                <dl class="row small mb-0 mt-2">
+                                    {% for campo in perfil_contable %}
+                                        {% for clave, resultado in perfil_efectivo.items %}
+                                            {% if clave == campo.name %}
+                                                <dt class="col-sm-5">{{ campo.label }}</dt>
+                                                <dd class="col-sm-7">{{ resultado.0|default_if_none:"Sin asignar" }}{% if resultado.1 %} · {{ resultado.1 }}{% endif %}</dd>
+                                            {% endif %}
+                                        {% endfor %}
                                     {% endfor %}
-                                {% endfor %}
-                            </dl>
-                        </details>
-                        {% endif %}
+                                </dl>
+                            </details>
+                            {% endif %}
+                        </div>
                     </section>
                     {% endif %}
                     <div class="mt-4 d-flex gap-2">
@@ -278,6 +322,14 @@ document.getElementById('inventarioEscanearCodigo')?.addEventListener('click', f
         campo.focus();
     });
 });
+document.querySelectorAll('#productoForm [data-producto-acordeon]').forEach(boton => {
+    const contenido = document.getElementById(boton.getAttribute('aria-controls'));
+    boton.addEventListener('click', () => {
+        contenido.hidden = !contenido.hidden;
+        boton.setAttribute('aria-expanded', String(!contenido.hidden));
+    });
+});
+
 // Botón "Generar": rellena el código con un número aleatorio de 6 dígitos
 // (100000-999999, sin ceros a la izquierda para que no se pierdan al exportar
 // a Excel). Si el código ya existe en la empresa, el formulario lo avisa al
