@@ -106,6 +106,9 @@ class Company(models.Model):
     licencia = models.CharField('Licencia', max_length=50, blank=True, default='Estándar')
     version_erp = models.CharField('Versión del ERP', max_length=20, blank=True, default='1.0')
 
+    cuentas_contables_activas = models.BooleanField('Activar cuentas contables', default=False)
+    asientos_automaticos_activos = models.BooleanField('Activar asientos automáticos', default=False)
+
     # --- Tenant (aislamiento multiempresa) ---
     empresa = models.OneToOneField(
         'tenants.Empresa', on_delete=models.CASCADE, null=True, blank=True,
@@ -116,6 +119,10 @@ class Company(models.Model):
     class Meta:
         verbose_name = 'Empresa'
         verbose_name_plural = 'Configuración de Empresa'
+        constraints = [models.CheckConstraint(
+            condition=models.Q(cuentas_contables_activas=True) | models.Q(asientos_automaticos_activos=False),
+            name='company_asientos_requieren_cuentas',
+        )]
 
     def __str__(self):
         return self.nombre_comercial or 'Configuración de la empresa'

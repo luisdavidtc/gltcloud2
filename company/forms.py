@@ -32,6 +32,12 @@ _FILE = forms.ClearableFileInput(attrs={'class': 'form-control'})
 class CompanyForm(forms.ModelForm):
     """Sección: Empresa (datos generales, fiscales y regionales)."""
 
+    def clean(self):
+        datos = super().clean()
+        if not datos.get('cuentas_contables_activas'):
+            datos['asientos_automaticos_activos'] = False
+        return datos
+
     class Meta:
         model = Company
         fields = (
@@ -39,6 +45,7 @@ class CompanyForm(forms.ModelForm):
             'regimen_tributario', 'responsable_iva', 'actividad_economica',
             'direccion', 'pais', 'departamento', 'municipio', 'codigo_postal',
             'telefono', 'whatsapp', 'correo', 'sitio_web',
+            'cuentas_contables_activas', 'asientos_automaticos_activos',
             'moneda', 'simbolo_moneda', 'idioma', 'zona_horaria',
         )
         widgets = {
@@ -59,6 +66,8 @@ class CompanyForm(forms.ModelForm):
             'whatsapp': _TEXT,
             'correo': forms.EmailInput(attrs={'class': 'form-control'}),
             'sitio_web': forms.URLInput(attrs={'class': 'form-control'}),
+            'cuentas_contables_activas': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'asientos_automaticos_activos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'moneda': _SELECT,
             'simbolo_moneda': _TEXT,
             'idioma': _SELECT,

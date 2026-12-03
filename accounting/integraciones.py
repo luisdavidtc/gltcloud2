@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.db.models.signals import post_save
 from django.utils import timezone
 
-from core.modulos import empresa_tiene_modulo
+from core.modulos import asientos_automaticos_habilitados
 
 from .models import AsientoContable, ConfiguracionContable, CuentaContable, EstadoAsiento, IntegracionContable, OrigenAsiento
 from .services_movimientos import registrar_asiento_desde_origen
@@ -73,7 +73,7 @@ def _capturar(sender, instance, created, raw=False, using='default', **kwargs):
     cfg = ConfiguracionContable.objects.select_related('empresa').filter(
         empresa_id=empresa_id, inicio_integraciones__lte=fecha,
     ).first()
-    if not cfg or not empresa_tiene_modulo(cfg.empresa, 'contabilidad'):
+    if not cfg or not asientos_automaticos_habilitados(cfg.empresa):
         return
     pendiente, _ = IntegracionContable.objects.get_or_create(
         empresa_id=empresa_id, fuente=fuente, origen_id=instance.pk, reversa=reversa,
@@ -326,7 +326,7 @@ def procesar(pk):
             evento = IntegracionContable.objects.select_related('empresa').get(pk=pk)
             type(evento.empresa).objects.select_for_update().get(pk=evento.empresa_id)
             evento.refresh_from_db()
-            if evento.procesada or not empresa_tiene_modulo(evento.empresa, 'contabilidad'):
+            if evento.procesada or not asientos_automaticos_habilitados(evento.empresa):
                 return
             cfg = ConfiguracionContable.objects.get(empresa=evento.empresa)
             fuente = evento.fuente

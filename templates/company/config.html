@@ -83,6 +83,31 @@
                     {{ field }}
                     {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                 </div>
+                {% if field.name == 'correo' %}
+                <fieldset class="col-12">
+                    <legend class="h6 text-muted">Contabilidad</legend>
+                    <div class="form-check form-switch mb-2">
+                        {{ forms.empresa.cuentas_contables_activas }}
+                        <label class="form-check-label" for="{{ forms.empresa.cuentas_contables_activas.id_for_label }}">{{ forms.empresa.cuentas_contables_activas.label }}</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        {{ forms.empresa.asientos_automaticos_activos }}
+                        <label class="form-check-label" for="{{ forms.empresa.asientos_automaticos_activos.id_for_label }}">{{ forms.empresa.asientos_automaticos_activos.label }}</label>
+                    </div>
+                </fieldset>
+                <script>
+                    (() => {
+                        const cuentas = document.getElementById('{{ forms.empresa.cuentas_contables_activas.id_for_label }}');
+                        const asientos = document.getElementById('{{ forms.empresa.asientos_automaticos_activos.id_for_label }}');
+                        const actualizar = () => {
+                            asientos.disabled = !cuentas.checked;
+                            if (asientos.disabled) asientos.checked = false;
+                        };
+                        cuentas.addEventListener('change', actualizar);
+                        actualizar();
+                    })();
+                </script>
+                {% endif %}
                 {% endif %}
                 {% endfor %}
             </div>
