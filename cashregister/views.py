@@ -91,6 +91,17 @@ def resumen_pos(request, pk):
 
     totales = {'efectivo': 0, 'transferencias': 0, 'datafono_bold': 0}
     ventas, _ = services.calcular_ventas_por_metodo(sesion)
+    if request.GET.get('detalle') == '1':
+        por_metodo = {pago['metodo_pago']: pago['total'] for pago in ventas}
+        metodos = sesion.filtrar_metodos(PaymentMethod.activos_de(empresa))
+        resumen, _ = services.calcular_resumen_movimientos(sesion)
+        return JsonResponse({
+            'efectivo_esperado': str(resumen['saldo_actual']),
+            'metodos': [
+                {'nombre': metodo.nombre, 'total': f'{por_metodo.get(metodo.pk, 0):.2f}'}
+                for metodo in metodos
+            ],
+        })
     for pago in ventas:
         codigo, nombre = pago['metodo_pago_codigo'], pago['metodo_pago_display']
         nombres = set(slugify(nombre).split('-')) | set(slugify(codigo).split('-'))
