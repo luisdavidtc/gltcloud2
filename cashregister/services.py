@@ -374,8 +374,6 @@ def cerrar_caja(sesion, cantidades, *, usuario, total_directo=None):
     from .denominations import calcular_arqueo
     motivo = 'Cierre manual con arqueo físico'
     if cantidades is None:
-        if sesion.caja_id and sesion.caja.exigir_denominaciones:
-            raise ValueError('Esta caja requiere contar el efectivo por denominación.')
         from django.core.exceptions import ValidationError
 
         try:

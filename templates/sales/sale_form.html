@@ -16,7 +16,7 @@
             data-recargar-al-exito="true" data-resumen-pos-al-abrir
             data-estado-url="{% url 'cashregister:cash_status' %}"
             data-abrir-url="{% url 'cashregister:cash_open' %}">
-        {{ sesion_caja_activa.caja.nombre|default:'Caja activa' }}
+        Seleccionar caja
     </button>
     {% endif %}
     {% if not sin_caja_abierta %}
@@ -748,6 +748,7 @@
 {% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pos_pestanas.css' %}">
 <style>
 #modalConfirmarVenta { --bs-modal-width: 820px; }
 #modalConfirmarVenta[data-venta-exitosa] [data-pago-formulario] { display: none; }
@@ -974,6 +975,8 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 {% endblock %}
 
 {% block extra_js %}
+{% include 'sales/_pestanas_pos.html' %}
+<script src="{% static 'js/pos_pestanas.js' %}"></script>
 {% include 'sales/_asistentes_pos.html' %}
 <script src="{% static 'js/cotizacion_toast.js' %}"></script>
 <script src="{% static 'js/pos_documentos.js' %}?v=recargar-cotizacion-1"></script>

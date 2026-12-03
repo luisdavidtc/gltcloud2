@@ -124,6 +124,7 @@ MIDDLEWARE = [
     'cashregister.middleware.DailyCashMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'sales.pos_pestanas.PestanasPOSMiddleware',
 ]
 
 ROOT_URLCONF = 'erp_config.urls'
