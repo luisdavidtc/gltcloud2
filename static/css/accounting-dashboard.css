@@ -1,0 +1,129 @@
+.contabilidad-panel {
+    --contabilidad-acento: #087f79;
+    --contabilidad-fondo-icono: #e2f5f2;
+    --contabilidad-pendiente: #8f4909;
+    --contabilidad-fondo-pendiente: #fff1de;
+    display: grid;
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    padding-block: clamp(.5rem, 2vw, 1.5rem);
+    color: var(--erp-text, #152b34);
+}
+
+[data-bs-theme="dark"] .contabilidad-panel {
+    --contabilidad-acento: #8ce5db;
+    --contabilidad-fondo-icono: #183b40;
+    --contabilidad-pendiente: #ffd097;
+    --contabilidad-fondo-pendiente: #49351e;
+}
+
+.contabilidad-indicadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(.75rem, 2vw, 1.25rem);
+    margin: 0;
+}
+
+.contabilidad-indicador,
+.contabilidad-actividad {
+    background: var(--erp-card-bg, #fff);
+    border: 1px solid var(--erp-card-border, #dfe9e8);
+    border-radius: 1rem;
+}
+
+.contabilidad-indicador {
+    display: flex;
+    align-items: center;
+    gap: clamp(.65rem, 2vw, 1.25rem);
+    padding: clamp(1rem, 2.5vw, 2rem);
+}
+
+.contabilidad-indicador dt,
+.contabilidad-descripcion span,
+.contabilidad-vacio { color: var(--erp-text-muted, #526574); }
+
+.contabilidad-indicador dt { font-weight: 500; }
+
+.contabilidad-indicador dd {
+    margin: .3rem 0 0;
+    font-size: clamp(1.25rem, 2.7vw, 2.2rem);
+    font-weight: 750;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.contabilidad-icono {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .75rem;
+    background: var(--contabilidad-fondo-icono);
+    color: var(--contabilidad-acento);
+    font-size: 1.2rem;
+}
+
+.contabilidad-indicador .contabilidad-icono {
+    width: clamp(2.75rem, 4vw, 3.75rem);
+    height: clamp(2.75rem, 4vw, 3.75rem);
+    font-size: 1.4rem;
+}
+
+.contabilidad-titulo {
+    margin: 0 0 .85rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.contabilidad-actividad {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.contabilidad-actividad li {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: 1rem clamp(.8rem, 2vw, 1.5rem);
+}
+
+.contabilidad-actividad li + li { border-top: 1px solid var(--erp-card-border, #dfe9e8); }
+
+.contabilidad-descripcion { min-width: 0; overflow-wrap: anywhere; }
+.contabilidad-descripcion span { display: block; font-size: .83rem; }
+.contabilidad-resultado { margin-inline-start: auto; text-align: end; }
+.contabilidad-resultado strong { display: block; font-variant-numeric: tabular-nums; }
+
+.contabilidad-estado {
+    display: inline-block;
+    margin-top: .2rem;
+    padding: .15rem .5rem;
+    border-radius: .3rem;
+    color: var(--contabilidad-acento);
+    background: var(--contabilidad-fondo-icono);
+    font-size: .75rem;
+    font-weight: 650;
+}
+
+.contabilidad-estado-pendiente {
+    color: var(--contabilidad-pendiente);
+    background: var(--contabilidad-fondo-pendiente);
+}
+
+.contabilidad-acciones { display: flex; flex-wrap: wrap; gap: .6rem; }
+.contabilidad-acciones .btn {
+    --bs-btn-color: var(--contabilidad-acento);
+    --bs-btn-border-color: var(--contabilidad-acento);
+    --bs-btn-hover-color: var(--contabilidad-acento);
+    --bs-btn-hover-bg: var(--contabilidad-fondo-icono);
+    --bs-btn-hover-border-color: var(--contabilidad-acento);
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .contabilidad-indicadores { grid-template-columns: minmax(0, 1fr); }
+}
