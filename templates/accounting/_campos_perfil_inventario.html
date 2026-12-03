@@ -1,0 +1,15 @@
+{{ perfil_contable.non_field_errors }}
+<div class="row g-3">
+    {% for campo in perfil_contable %}
+    <div class="col-md-6">
+        {% if campo.field.widget.input_type == 'checkbox' %}
+        <div class="form-check">{{ campo }} <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label></div>
+        {% else %}
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+        {% endif %}
+        {% for error in campo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+</div>
+<p class="small text-muted mt-3 mb-0">El perfil queda guardado como parametrización. El IVA vigente de Ventas y Compras sigue usando los campos operativos del producto. Las retenciones requieren reglas de aplicación a la operación y al tercero.</p>

@@ -4,7 +4,7 @@ URLs de la app accounting (Contabilidad).
 
 from django.urls import path
 
-from . import captura, views
+from . import captura, views, vistas_perfiles
 
 app_name = 'accounting'
 
@@ -19,6 +19,7 @@ urlpatterns = [
     path('plan-cuentas/<int:pk>/desactivar/', views.plan_cuentas_desactivar, name='plan_cuentas_desactivar'),
     path('plan-cuentas/<int:pk>/eliminar/', views.plan_cuentas_eliminar, name='plan_cuentas_eliminar'),
     path('saldos-iniciales/', views.saldos_iniciales, name='saldos_iniciales'),
+    path('configuracion/perfiles-inventario/', vistas_perfiles.perfiles_inventario, name='perfiles_inventario'),
     # Configuración contable
     path('configuracion/', views.configuracion, name='configuracion'),
     path('configuracion/periodo/crear/', views.periodo_crear, name='periodo_crear'),

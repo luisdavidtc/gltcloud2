@@ -669,3 +669,6 @@ class IntegracionContable(models.Model):
             fields=('empresa', 'fuente', 'origen_id', 'reversa'), name='unica_integracion_fuente',
         )]
         indexes = [models.Index(fields=('empresa', 'procesada', 'id'))]
+
+
+from .modelos_perfil import PerfilContableInventario  # noqa: E402,F401

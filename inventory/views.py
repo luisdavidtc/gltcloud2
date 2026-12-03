@@ -244,11 +244,15 @@ def product_create(request):
     """Crear un nuevo producto (queda asignado a la empresa actual como
     empresa creadora — Fase N: además puede compartirse con otras
     empresas según `alcance`, ver `_resolver_empresas_a_compartir`)."""
+    from accounting.perfiles import guardar_perfil_producto, perfil_para_inventario, resolver_perfil
+
     empresa = obtener_empresa_actual(request)
+    perfil_contable = perfil_para_inventario(request, empresa)
     empresas_disponibles = Empresa.objects.exclude(pk=empresa.pk)
     if request.method == 'POST':
         form = ProductForm(request.POST, request.FILES, empresa=empresa, empresas_disponibles=empresas_disponibles)
-        if form.is_valid():
+        perfil_valido = perfil_contable is None or not perfil_contable.is_bound or perfil_contable.is_valid()
+        if form.is_valid() and perfil_valido:
             producto = form.save(commit=False)
             producto.empresa = empresa
             if puede_compartir_catalogo(request):
@@ -279,6 +283,7 @@ def product_create(request):
             _aplicar_visibilidad_tienda(empresa, pe, form)
             pe.save()
             _guardar_variantes_formulario(request, form, producto, empresa)
+            guardar_perfil_producto(perfil_contable, producto)
 
             if len(empresas_destino) > 1:
                 messages.success(
@@ -294,6 +299,8 @@ def product_create(request):
         form = ProductForm(empresa=empresa, empresas_disponibles=empresas_disponibles)
     contexto = {
         'form': form,
+        'perfil_contable': perfil_contable,
+        'perfil_efectivo': resolver_perfil(empresa, form.instance) if perfil_contable is not None else None,
         'titulo': 'Nuevo producto',
         'variantes_ui': _contexto_variantes(form, empresa),
         'seccion_activa': 'inventario',
@@ -311,16 +318,20 @@ def product_update(request, pk):
     maestro sigue siendo exclusivo de quien lo creó; una empresa que
     solo lo tiene disponible por compartición ajusta su propio stock/
     precio desde "Inventario por empresa", no desde aquí)."""
+    from accounting.perfiles import guardar_perfil_producto, perfil_para_inventario, resolver_perfil
+
     empresa = obtener_empresa_actual(request)
     productos = Product.objects.select_for_update() if request.method == 'POST' else Product.objects.all()
     producto = get_object_or_404(productos, pk=pk, empresa=empresa)
+    perfil_contable = perfil_para_inventario(request, empresa, producto)
     empresas_disponibles = Empresa.objects.exclude(pk=empresa.pk)
     if request.method == 'POST':
         form = ProductForm(
             request.POST, request.FILES, instance=producto, empresa=empresa,
             empresas_disponibles=empresas_disponibles,
         )
-        if form.is_valid():
+        perfil_valido = perfil_contable is None or not perfil_contable.is_bound or perfil_contable.is_valid()
+        if form.is_valid() and perfil_valido:
             producto = form.save(commit=False)
             if puede_compartir_catalogo(request):
                 producto.alcance = form.cleaned_data['alcance'] or Alcance.PROPIO
@@ -352,6 +363,7 @@ def product_update(request, pk):
             )
 
             _guardar_variantes_formulario(request, form, producto, empresa)
+            guardar_perfil_producto(perfil_contable, producto)
             messages.success(request, 'Producto actualizado correctamente.')
             return redirect('inventory:product_list')
         messages.error(request, 'Corrige los errores del formulario.')
@@ -359,6 +371,8 @@ def product_update(request, pk):
         form = ProductForm(instance=producto, empresa=empresa, empresas_disponibles=empresas_disponibles)
     contexto = {
         'form': form,
+        'perfil_contable': perfil_contable,
+        'perfil_efectivo': resolver_perfil(empresa, form.instance) if perfil_contable is not None else None,
         'variantes_ui': _contexto_variantes(form, empresa),
         'titulo': f'Editar producto: {producto.nombre}',
         'seccion_activa': 'inventario',
