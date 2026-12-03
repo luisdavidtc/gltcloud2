@@ -20,6 +20,21 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 
 
+def cuentas_contables_habilitadas(empresa):
+    from company.models import Company
+
+    return Company.objects.filter(empresa=empresa, cuentas_contables_activas=True).exists()
+
+
+def asientos_automaticos_habilitados(empresa):
+    from company.models import Company
+
+    return (
+        empresa_tiene_modulo(empresa, 'contabilidad')
+        and Company.objects.filter(empresa=empresa, asientos_automaticos_activos=True).exists()
+    )
+
+
 def empresa_tiene_modulo(empresa, codigo_modulo):
     """Comprueba la activación para una empresa; no concede permisos de usuario.
 
@@ -28,6 +43,8 @@ def empresa_tiene_modulo(empresa, codigo_modulo):
     No aplica excepciones por rol ni por superusuario.
     """
     if empresa is None or not codigo_modulo:
+        return False
+    if codigo_modulo == 'contabilidad' and not cuentas_contables_habilitadas(empresa):
         return False
 
     from platform_admin.models import EmpresaModulo
@@ -48,10 +65,13 @@ def modulos_activos_codigos(request):
 
     from platform_admin.models import EmpresaModulo
 
-    return set(
+    codigos = set(
         EmpresaModulo.objects.filter(empresa=empresa, activo=True)
         .values_list('modulo__codigo', flat=True)
     )
+    if 'contabilidad' in codigos and not cuentas_contables_habilitadas(empresa):
+        codigos.remove('contabilidad')
+    return codigos
 
 
 def requiere_modulo(codigo_modulo):

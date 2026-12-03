@@ -8,15 +8,14 @@ from django.utils import timezone
 from accounting.models import AsientoContable, ConfiguracionContable, EstadoAsiento, OrigenAsiento
 from accounting.services_movimientos import registrar_asiento_desde_origen
 from company.tesoreria import CODIGO_CAJA_MAYOR
-from core.modulos import empresa_tiene_modulo
+from core.modulos import asientos_automaticos_habilitados
 
 COMPRA = 'purchases.Compra'
 ABONO = 'purchases.AbonoCuentaPorPagar'
 
 
 def _config(empresa):
-    if empresa_tiene_modulo(empresa, 'contabilidad'):
-        return ConfiguracionContable.objects.filter(empresa=empresa).first()
+    return ConfiguracionContable.objects.filter(empresa=empresa).first()
 
 
 def _cuenta_liquidez(config, metodo):
@@ -43,6 +42,8 @@ def costos_por_item(compra, filas):
 
 
 def contabilizar_compra(compra, items, usuario):
+    if not asientos_automaticos_habilitados(compra.empresa):
+        return
     tiene_activos = any(item.es_activo_fijo and item.categoria_activo_id for item in items)
     config = _config(compra.empresa)
     if config is None or compra.total <= 0:
@@ -86,6 +87,8 @@ def contabilizar_compra(compra, items, usuario):
 def contabilizar_abono(abono, fecha, detalle):
     compra = abono.cuenta.compra
     empresa = compra.empresa
+    if not asientos_automaticos_habilitados(empresa):
+        return
     asientos = AsientoContable.objects.filter(empresa=empresa, estado=EstadoAsiento.CONTABILIZADO)
     if abono.reversa_de_id:
         original = asientos.filter(origen_modelo=ABONO, origen_id=abono.reversa_de_id).first()

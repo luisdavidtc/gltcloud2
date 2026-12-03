@@ -71,10 +71,11 @@ class PerfilInventarioForm(forms.ModelForm):
 
 def perfil_para_inventario(request, empresa, producto=None):
     """Separa la edición contable de los permisos ordinarios de inventario."""
+    if not empresa_tiene_modulo(empresa, 'contabilidad'):
+        return None
     enviado = request.method == 'POST' and request.POST.get('editar_perfil_contable') == '1'
     acceso = (
-        empresa_tiene_modulo(empresa, 'contabilidad')
-        and (request.user.is_superuser or request.user.rol_en(empresa) in ('admin', 'contador'))
+        (request.user.is_superuser or request.user.rol_en(empresa) in ('admin', 'contador'))
         and tiene_permiso(request, 'contabilidad.ver')
         and not requiere_verificacion(request, obtener_modulo_protegido('contabilidad'))
     )
