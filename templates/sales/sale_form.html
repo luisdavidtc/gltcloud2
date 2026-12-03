@@ -988,18 +988,46 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar resumen"></button>
             </div>
             <div class="modal-body vstack gap-2">
-                <div class="pos-caja-total"><span>Efectivo</span><strong data-total="efectivo">—</strong></div>
-                <div class="pos-caja-total"><span>Transferencia</span><strong data-total="transferencias">—</strong></div>
-                <div class="pos-caja-total"><span>Datáfono Bold</span><strong data-total="datafono_bold">—</strong></div>
+                <div class="small fw-semibold">Ventas por medio de pago</div>
+                <div class="vstack gap-2" data-medios-caja aria-live="polite"></div>
+                <div class="pos-caja-total border-top pt-2"><span>Efectivo esperado</span><strong data-efectivo-esperado>—</strong></div>
                 <div class="text-danger small" role="status" data-error></div>
-            </div>
-            <div class="modal-footer">
-                <a class="btn btn-outline-danger" href="{% url 'cashregister:session_close' sesion_caja_activa.pk %}">Cerrar caja</a>
+                {% if request|puede:'caja.cerrar' %}
+                <details>
+                    <summary class="btn btn-outline-danger btn-sm">Cerrar caja</summary>
+                    <form method="post" action="{% url 'cashregister:session_close' sesion_caja_activa.pk %}" class="vstack gap-2 mt-2" data-cierre-pos>
+                        {% csrf_token %}
+                        <label class="form-label small mb-0" for="posModoArqueo">Conteo de efectivo</label>
+                        <select class="form-select form-select-sm" name="modo_arqueo" id="posModoArqueo" data-modo-conteo>
+                            <option value="directo">Ingresar total en efectivo</option>
+                            <option value="denominaciones">Contar billetes y monedas</option>
+                        </select>
+                        <div data-ingreso-directo>
+                            <label class="form-label small mb-1" for="posTotalEfectivo">Efectivo contado</label>
+                            <input class="form-control form-control-sm" type="number" name="total_efectivo" id="posTotalEfectivo"
+                                   min="0" max="9999999999.99" step="0.01" inputmode="decimal" required>
+                        </div>
+                        <fieldset class="vstack gap-1 d-none" data-conteo-denominaciones disabled>
+                            {% for valor in denominaciones_cierre_pos %}
+                            <div class="pos-caja-total align-items-center">
+                                <label for="posCantidad{{ valor }}">${{ valor }}</label>
+                                <input class="form-control form-control-sm w-50" type="number" name="cantidad_{{ valor }}" id="posCantidad{{ valor }}"
+                                       min="0" max="999999999" step="1" value="0" required data-denominacion="{{ valor }}">
+                            </div>
+                            {% endfor %}
+                        </fieldset>
+                        <div class="pos-caja-total small d-none" data-total-contado>
+                            <span>Total contado</span><output aria-live="polite"></output>
+                        </div>
+                        <button type="submit" class="btn btn-danger btn-sm">Confirmar cierre de caja</button>
+                    </form>
+                </details>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
-<script src="{% static 'js/pos_resumen_caja.js' %}?v=anclado-1"></script>
+<script src="{% static 'js/pos_resumen_caja.js' %}?v=conteo-1"></script>
 {% endif %}
 <script src="{% static 'js/pos_offline.js' %}"></script>
 <script src="{% static 'js/clients_modal.js' %}"></script>

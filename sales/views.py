@@ -32,6 +32,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from accounts.decorators import role_required
 from cashregister import services as cashregister_services
+from cashregister.denominations import DENOMINACIONES
 from clients.models import Client, ClienteEmpresa
 from company.models import InvoiceSettings, PaymentMethod, PrintSettings
 from company.utils import generar_codigo_barras_data_uri, generar_qr_data_uri, obtener_configuracion_empresa
@@ -709,6 +710,7 @@ def sale_create(request):
             whatsapp_manual = f'https://wa.me/{telefono}?' + urlencode({'text': agradecimiento_whatsapp})
     contexto = {
         'venta_exitosa': venta_exitosa,
+        'denominaciones_cierre_pos': DENOMINACIONES,
         'imprimir_pos': PrintSettings.objects.filter(
             company__empresa=empresa, auto_imprimir_pos=True,
         ).exists() if venta_exitosa else False,

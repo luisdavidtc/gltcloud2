@@ -109,6 +109,8 @@ class FlujoIntegralPOSTests(BaseNotas):
         respuesta = self.client.get(pos)
         self.assertContains(respuesta, resumen_url)
         self.assertContains(respuesta, 'pos-caja-registradora.png')
+        self.assertContains(respuesta, 'id="posModoArqueo"')
+        self.assertContains(respuesta, 'name="cantidad_100000"')
         self.assertNotContains(respuesta, 'data-pago-rapido')
         self.assertNotContains(respuesta, arqueo_url)
         self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '0.00', 'transferencias': '0.00', 'datafono_bold': '0.00'})
@@ -127,6 +129,11 @@ class FlujoIntegralPOSTests(BaseNotas):
         self.assertEqual(venta.status_code, 302)
         self.assertEqual(self.client.get(resumen_url).json(), {'efectivo': '1000.00', 'transferencias': '1000.00', 'datafono_bold': '1500.00'})
         self.assertEqual(self.client.get(reverse('cashregister:resumen_pos', args=[self.sesion.pk + 1])).status_code, 409)
+        resumen = self.client.get(resumen_url, {'detalle': '1'}).json()
+        medios = {fila['nombre']: fila['total'] for fila in resumen['metodos']}
+        self.assertEqual(medios[datafono.nombre], '1500.00')
+        self.assertEqual(medios[addi.nombre], '500.00')
+        self.assertIn('efectivo_esperado', resumen)
         respuesta = self.client.get(arqueo_url)
         self.assertContains(respuesta, 'Datáfono')
         self.assertEqual({metodo.pk: total for metodo, _, total in respuesta.context['filas']}, {
