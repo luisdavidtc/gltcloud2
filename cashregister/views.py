@@ -23,6 +23,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import role_required
+from company.models import PaymentMethod
 from company.utils import obtener_configuracion_empresa
 from core.modulos import requiere_modulo
 
@@ -314,7 +315,6 @@ def session_close(request, pk):
 
     form_cierre = CashSessionCloseForm(
         request.POST if request.method == 'POST' else None,
-        exigir_denominaciones=bool(sesion.caja_id and sesion.caja.exigir_denominaciones),
     )
     if request.method == 'POST' and form_cierre.is_valid():
         try:
@@ -329,7 +329,14 @@ def session_close(request, pk):
         return redirect('cashregister:session_detail', pk=sesion.pk)
 
     resumen, _movimientos = _calcular_resumen(sesion)
-    ventas_por_metodo, total_ventas = services.calcular_ventas_por_metodo(sesion)
+    ventas, _ = services.calcular_ventas_por_metodo(sesion)
+    por_metodo = {fila['metodo_pago']: fila for fila in ventas}
+    metodos = sesion.filtrar_metodos(PaymentMethod.activos_de(empresa))
+    ventas_por_metodo = [
+        por_metodo.get(metodo.pk, {'metodo_pago_display': metodo.nombre, 'cantidad': 0, 'total': 0})
+        for metodo in metodos
+    ]
+    total_ventas = sum(fila['total'] for fila in ventas_por_metodo)
     return render(request, 'cashregister/session_confirm_close.html', {
         'sesion': sesion,
         'resumen_caja': resumen,
