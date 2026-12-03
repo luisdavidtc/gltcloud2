@@ -212,6 +212,29 @@
                         </div>
                     </div>
 
+                    {% if perfil_contable %}
+                    <section class="border rounded p-3 my-3" aria-labelledby="productoPerfilContable">
+                        <h2 class="h6" id="productoPerfilContable">Información contable y tributaria</h2>
+                        <p class="small text-muted">Los campos vacíos heredan por categoría o empresa. El perfil efectivo se actualiza al guardar.</p>
+                        <input type="hidden" name="editar_perfil_contable" value="1">
+                        {% include 'accounting/_campos_perfil_inventario.html' %}
+                        {% if perfil_efectivo %}
+                        <details class="mt-2">
+                            <summary>Consultar perfil efectivo</summary>
+                            <dl class="row small mb-0 mt-2">
+                                {% for campo in perfil_contable %}
+                                    {% for clave, resultado in perfil_efectivo.items %}
+                                        {% if clave == campo.name %}
+                                            <dt class="col-sm-5">{{ campo.label }}</dt>
+                                            <dd class="col-sm-7">{{ resultado.0|default_if_none:"Sin asignar" }}{% if resultado.1 %} · {{ resultado.1 }}{% endif %}</dd>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
+                            </dl>
+                        </details>
+                        {% endif %}
+                    </section>
+                    {% endif %}
                     <div class="mt-4 d-flex gap-2">
                         <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
                         <a href="{% url 'inventory:product_list' %}" class="btn btn-outline-secondary">Cancelar</a>

@@ -34,6 +34,7 @@
 
 <div class="tab-content">
 <div class="tab-pane fade {% if tab == 'integraciones' %}show active{% endif %}" id="tab-integraciones">
+    <a class="btn btn-outline-primary mb-3" href="{% url 'accounting:perfiles_inventario' %}">Perfiles contables de inventario</a>
     <form method="post" action="?tab=integraciones" class="erp-card p-3 mb-3">
         {% csrf_token %}
         <input type="hidden" name="form" value="integraciones">
