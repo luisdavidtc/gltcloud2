@@ -5,21 +5,19 @@
 <span class="pos-encabezado-caja">
     <span>{{ titulo }}</span>
     {% if not sin_caja_abierta and sesion_caja_activa and 'caja' in modulos_activos_codigos %}
-    <span class="dropdown">
-        <button type="button" id="posResumenCaja" class="btn btn-outline-secondary btn-sm pos-selector-caja"
-                data-bs-toggle="dropdown" aria-expanded="false" aria-controls="posTotalesCaja"
-                data-resumen-url="{% url 'cashregister:resumen_pos' sesion_caja_activa.pk %}"
-                data-sesion="{{ sesion_caja_activa.numero }}"
-                aria-label="{{ sesion_caja_activa.caja.nombre|default:'Caja sin asignar' }}"
-                title="{{ sesion_caja_activa.caja.nombre|default:'Caja sin asignar' }}">
-            <img src="{% static 'img/pos-caja-registradora.png' %}" width="24" height="24" alt="">
-        </button>
-        <span id="posTotalesCaja" class="dropdown-menu shadow-sm px-3 py-2" role="status">
-            <span class="pos-caja-total"><span>Efectivo:</span><strong data-total="efectivo">—</strong></span>
-            <span class="pos-caja-total"><span>Transferencia:</span><strong data-total="transferencias">—</strong></span>
-            <span class="visually-hidden" data-error></span>
-        </span>
-    </span>
+    <button type="button" id="posResumenCaja" class="btn btn-outline-secondary btn-sm pos-selector-caja"
+            data-bs-toggle="modal" data-bs-target="#posTotalesCaja"
+            data-resumen-url="{% url 'cashregister:resumen_pos' sesion_caja_activa.pk %}"
+            data-sesion="{{ sesion_caja_activa.numero }}"
+            aria-label="Resumen de caja" title="Resumen de caja">
+        <img src="{% static 'img/pos-caja-registradora.png' %}" width="24" height="24" alt="">
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-caja-trigger
+            data-recargar-al-exito="true" data-resumen-pos-al-abrir
+            data-estado-url="{% url 'cashregister:cash_status' %}"
+            data-abrir-url="{% url 'cashregister:cash_open' %}">
+        {{ sesion_caja_activa.caja.nombre|default:'Caja activa' }}
+    </button>
     {% endif %}
     {% if not sin_caja_abierta %}
     <button type="button" class="btn pos-total-boton" id="posTotalBoton">
@@ -978,17 +976,36 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 {% block extra_js %}
 {% include 'sales/_asistentes_pos.html' %}
 <script src="{% static 'js/cotizacion_toast.js' %}"></script>
-<script src="{% static 'js/pos_documentos.js' %}?v=pos-catalogo-1"></script>
+<script src="{% static 'js/pos_documentos.js' %}?v=recargar-cotizacion-1"></script>
 {% if not sin_caja_abierta %}
 {% if sesion_caja_activa and 'caja' in modulos_activos_codigos %}
-<script src="{% static 'js/pos_resumen_caja.js' %}"></script>
+<div class="modal fade" id="posTotalesCaja" tabindex="-1" aria-labelledby="posTotalesCajaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h6" id="posTotalesCajaTitulo">Resumen de caja</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar resumen"></button>
+            </div>
+            <div class="modal-body vstack gap-2">
+                <div class="pos-caja-total"><span>Efectivo</span><strong data-total="efectivo">—</strong></div>
+                <div class="pos-caja-total"><span>Transferencia</span><strong data-total="transferencias">—</strong></div>
+                <div class="pos-caja-total"><span>Datáfono Bold</span><strong data-total="datafono_bold">—</strong></div>
+                <div class="text-danger small" role="status" data-error></div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-outline-danger" href="{% url 'cashregister:session_close' sesion_caja_activa.pk %}">Cerrar caja</a>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="{% static 'js/pos_resumen_caja.js' %}?v=modal-1"></script>
 {% endif %}
 <script src="{% static 'js/pos_offline.js' %}"></script>
 <script src="{% static 'js/clients_modal.js' %}"></script>
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
-<script src="{% static 'js/sale_form.js' %}?v=voz-edicion-1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=limpiar-cotizacion-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

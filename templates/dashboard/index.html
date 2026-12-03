@@ -127,7 +127,7 @@
         const moneda = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 2});
         const series = [
             ['ventas', 'Ventas', '#2563eb'],
-            ['utilidad', 'Utilidad', '#d97706'],
+            {% if grafico.utilidad %}['utilidad', 'Utilidad', '#d97706'],{% endif %}
         ];
         new Chart(canvas, {
             type: 'line',
