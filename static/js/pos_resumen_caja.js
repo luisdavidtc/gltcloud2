@@ -7,6 +7,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const formato = new Intl.NumberFormat('es-CO', {style: 'currency', currency: 'COP', maximumFractionDigits: 2, minimumFractionDigits: 0});
     let consulta;
 
+    function alinearResumen() {
+        const icono = selector.getBoundingClientRect();
+        const ancho = document.documentElement.clientWidth;
+        const margen = 8;
+        const anchoPanel = Math.min(300, ancho - 2 * margen);
+        const aLaDerecha = icono.right + margen + anchoPanel <= ancho - margen;
+        const x = aLaDerecha ? icono.right + margen :
+            Math.max(margen, Math.min(icono.left, ancho - anchoPanel - margen));
+        const y = aLaDerecha ? Math.max(margen, icono.top) : icono.bottom + margen;
+        detalle.style.setProperty('--pos-caja-resumen-x', x + 'px');
+        detalle.style.setProperty('--pos-caja-resumen-y', y + 'px');
+    }
+
+    detalle.addEventListener('show.bs.modal', alinearResumen);
+    window.addEventListener('resize', () => {
+        if (detalle.classList.contains('show')) alinearResumen();
+    });
+
     detalle.addEventListener('shown.bs.modal', async () => {
         consulta?.abort();
         consulta = new AbortController();
