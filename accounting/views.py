@@ -1,16 +1,8 @@
 """
 Vistas de la app `accounting` (Contabilidad).
 
-Fase 1: solo arquitectura. `dashboard` es el punto de entrada al que
-llega el usuario después de pasar el flujo de OTP de `security`
-(ver `templates/base.html`, enlace del sidebar `security:gate
-'contabilidad' ?next=accounting:dashboard`) y muestra las 12 tarjetas
-del módulo, agrupadas por categoría (Fase 3: rediseño visual). Cada
-tarjeta lleva a `en_desarrollo`, una vista genérica (mismo patrón que
-`core.views.modulo_en_desarrollo`, pero propia de esta app para no
-mezclar metadata de Contabilidad dentro de `core`) que por ahora solo
-informa "Próximamente" — la lógica contable real de cada pantalla es
-la Fase 2.
+La portada reúne los indicadores financieros y la actividad de la empresa.
+El catálogo conserva los metadatos para las rutas de contabilidad.
 
 Cadena de decoradores (mismo orden que usa el resto del ERP, ver
 `purchases/views.py`):
@@ -176,129 +168,20 @@ _CATALOGO_POR_CODIGO = {item['codigo']: item for item in CATALOGO_MODULOS}
 # Indicadores del dashboard: se calculan en `dashboard()` con datos reales.
 # (Los valores de demostración fueron eliminados en la auditoría final.)
 
-PERIODOS_CONTABLES = ['2026', '2025', '2024']
-
-
 @login_required
 @contabilidad_required
 @requiere_modulo('contabilidad')
 @requiere_acceso_seguro('contabilidad')
 def dashboard(request):
-    """Dashboard de Contabilidad: KPIs reales y tarjetas por categoría."""
-    from copy import deepcopy
-    from decimal import Decimal
-
-    from . import services
-    from . import services_movimientos as mov
-    from . import services_libros as libros
-    from . import services_estados as est
+    """Resumen financiero y actividad de la empresa activa."""
+    from .dashboard import contexto_dashboard
     from .tenant_utils import obtener_empresa_actual
 
     empresa = obtener_empresa_actual(request)
-    resumen = services.resumen_dashboard(empresa)
-    proc = mov.resumen_procesos(empresa)
-    lib = libros.resumen_libros(empresa)
-    re = est.resumen_estados(empresa)
-
-    def _money(v):
-        v = v or Decimal('0')
-        return f"${v:,.0f}".replace(',', '.')
-
-    kpis = [
-        {
-            'label': 'Activos totales',
-            'valor': _money(re['total_activo']),
-            'icono': 'bi-building',
-            'color': '#2563eb',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-        {
-            'label': 'Utilidad del período',
-            'valor': _money(re['utilidad_neta']),
-            'icono': 'bi-graph-up-arrow',
-            'color': '#16a34a' if (re['utilidad_neta'] or 0) >= 0 else '#dc2626',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-        {
-            'label': 'Por cobrar',
-            'valor': _money(re['total_cxc']),
-            'icono': 'bi-cash-stack',
-            'color': '#16a398',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-        {
-            'label': 'Por pagar',
-            'valor': _money(re['total_cxp']),
-            'icono': 'bi-credit-card',
-            'color': '#ea580c',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-        {
-            'label': 'Asientos del mes',
-            'valor': str(proc['asientos_mes']),
-            'icono': 'bi-journal-plus',
-            'color': '#16a34a',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-        {
-            'label': 'Movimientos contabilizados',
-            'valor': f"{lib['movimientos']:,}".replace(',', '.'),
-            'icono': 'bi-list-ul',
-            'color': '#9333ea',
-            'variacion': None,
-            'variacion_positiva': None,
-        },
-    ]
-
-    modulos = deepcopy(CATALOGO_MODULOS)
-    for m in modulos:
-        if m['codigo'] == 'plan-cuentas':
-            n = resumen['cuentas_activas']
-            m['info_secundaria'] = f'{n} cuenta{"s" if n != 1 else ""} activa{"s" if n != 1 else ""}'
-        elif m['codigo'] == 'configuracion-contable':
-            m['info_secundaria'] = f'Período {resumen["periodo_etiqueta"]}'
-        elif m['codigo'] == 'asientos-contables':
-            m['info_secundaria'] = f'{proc["asientos_mes"]} asiento(s) este mes'
-        elif m['codigo'] == 'comprobantes':
-            m['info_secundaria'] = f'{proc["comprobantes"]} comprobante(s)'
-        elif m['codigo'] == 'conciliacion-bancaria':
-            m['info_secundaria'] = (
-                f'{proc["extractos_abiertos"]} extracto(s) abierto(s)'
-                if proc['extractos_abiertos'] else 'Al día'
-            )
-        elif m['codigo'] == 'diario-general':
-            m['info_secundaria'] = f'{lib["movimientos"]:,} movimiento(s)'.replace(',', '.')
-        elif m['codigo'] == 'libro-mayor':
-            m['info_secundaria'] = f'{lib["cuentas_con_saldo"]} cuenta(s) con saldo'
-        elif m['codigo'] == 'balance-prueba':
-            m['info_secundaria'] = f'Actualizado {lib["actualizado"].strftime("%d/%m/%Y")}'
-        elif m['codigo'] == 'balance-general':
-            m['info_secundaria'] = f'Activos {_money(re["total_activo"])}'
-        elif m['codigo'] == 'estado-resultados':
-            m['info_secundaria'] = f'Utilidad {_money(re["utilidad_neta"])}'
-        elif m['codigo'] == 'cuentas-cobrar':
-            m['info_secundaria'] = f'{_money(re["total_cxc"])} por cobrar'
-        elif m['codigo'] == 'cuentas-pagar':
-            m['info_secundaria'] = f'{_money(re["total_cxp"])} por pagar'
-
-    periodos = list(services.listar_periodos(empresa)[:12])
-    periodo_actual = resumen['periodo']
-    etiquetas = [p.etiqueta for p in periodos] or PERIODOS_CONTABLES
-    periodo_sel = periodo_actual.etiqueta if periodo_actual else (etiquetas[0] if etiquetas else '')
-
     return render(request, 'accounting/dashboard.html', {
-        'modulos': modulos,
-        'kpis': kpis,
-        'periodos': etiquetas,
-        'periodo_actual': periodo_sel,
+        **contexto_dashboard(empresa),
         'seccion_activa': 'contabilidad',
     })
-
 
 @login_required
 @contabilidad_required

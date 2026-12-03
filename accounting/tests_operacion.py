@@ -41,6 +41,44 @@ class ContabilidadOperativaTests(TestCase):
         self.caja = self.cuenta('1105', 'Caja')
         self.ingresos = self.cuenta('4135', 'Ingresos')
 
+    def test_dashboard_concilia_totales_y_actividad_de_la_empresa(self):
+        from clients.models import ClienteEmpresa
+        from nomina.models import Empleado, EstadoLiquidacion, Liquidacion, PeriodoNomina
+        from providers.models import Proveedor
+        from purchases.models import Compra, CuentaPorPagar
+
+        cliente = Client.objects.create(empresa=self.empresa, nombre='Cliente', documento='CT-1')
+        ClienteEmpresa.objects.update_or_create(
+            empresa=self.empresa, cliente=cliente, defaults={'saldo_utilizado': Decimal('25'), 'activo': True},
+        )
+        vendedor = get_user_model().objects.create_user('vendedor-contable', empresa=self.empresa, role='vendedor')
+        sesion = CashSession.objects.create(
+            empresa=self.empresa, usuario=vendedor, saldo_inicial=0,
+            apertura_denominaciones={str(denominacion): 0 for denominacion in DENOMINACIONES},
+        )
+        Sale.objects.create(empresa=self.empresa, cliente=cliente, vendedor=vendedor, sesion_caja=sesion, total=150)
+        proveedor = Proveedor.objects.create(empresa=self.empresa, razon_social='Proveedor local', nit='PROV-1')
+        compra = Compra.objects.create(empresa=self.empresa, proveedor=proveedor, total=80,
+                                       estado=Compra.Estado.CONFIRMADA, forma_pago=Compra.FormaPago.CREDITO)
+        CuentaPorPagar.objects.create(compra=compra, valor_total=80, saldo_pendiente=60)
+        proveedor_externo = Proveedor.objects.create(empresa=self.otra, razon_social='Proveedor externo', nit='PROV-2')
+        Compra.objects.create(empresa=self.otra, proveedor=proveedor_externo, total=900,
+                              estado=Compra.Estado.CONFIRMADA)
+        periodo = PeriodoNomina.objects.create(empresa=self.empresa, anio=self.hoy.year, mes=self.hoy.month,
+                                              fecha_inicio=self.hoy, fecha_fin=self.hoy)
+        empleado = Empleado.objects.create(empresa=self.empresa, documento='N-1', nombres='Dato privado', apellidos='Empleado')
+        Liquidacion.objects.create(empresa=self.empresa, periodo=periodo, empleado=empleado, neto_pagar=200,
+                                   estado=EstadoLiquidacion.PAGADA, fecha_pago=self.hoy)
+
+        respuesta = self.client.get(reverse('accounting:dashboard'))
+        self.assertContains(respuesta, 'Actividad reciente')
+        self.assertContains(respuesta, 'Proveedor local')
+        self.assertContains(respuesta, 'Pago de nómina')
+        self.assertNotContains(respuesta, 'Dato privado')
+        self.assertNotContains(respuesta, 'Proveedor externo')
+        self.assertEqual([kpi[1] for kpi in respuesta.context['kpis']], [150, 25, 60])
+        self.assertEqual({fila['estado'] for fila in respuesta.context['actividad']}, {'Completado', 'Pendiente', 'Pagado'})
+
     def cuenta(self, codigo, nombre, padre=None, movimiento=True):
         return services.crear_cuenta(self.empresa, self.usuario, {
             'codigo': codigo, 'nombre': nombre, 'padre': str(padre.pk) if padre else '',
