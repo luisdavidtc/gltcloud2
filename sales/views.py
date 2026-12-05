@@ -23,12 +23,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import F, FilteredRelation, Prefetch, Q, Value
+from django.db.models import F, FilteredRelation, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce, Concat, Lower
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.cache import never_cache
 
 from accounts.decorators import role_required
 from cashregister import services as cashregister_services
@@ -36,13 +37,15 @@ from cashregister.denominations import DENOMINACIONES
 from clients.models import Client, ClienteEmpresa
 from company.models import InvoiceSettings, PaymentMethod, PrintSettings
 from company.utils import generar_codigo_barras_data_uri, generar_qr_data_uri, obtener_configuracion_empresa
-from core.modulos import requiere_modulo
+from core.modulos import empresa_tiene_modulo, requiere_modulo
+from creditos.models import Credito
 from inventory.cantidades import cantidad_decimal, cantidad_json
 from inventory.models import Category, CategoriaEmpresa, Product, ProductoEmpresa, TipoIVA
 from inventory import services as inventory_services
 from inventory.services import MENSAJE_CONTEO_ABIERTO, conteo_abierto
 from ingresos_egresos import services as ie_services
 from ingresos_egresos.services import CODIGO_SALDO_FAVOR
+from security.privilegios import tiene_permiso
 
 from .forms import SaleForm
 from .models import Sale, SaleItem, SalePayment
@@ -154,6 +157,7 @@ def _crear_pagos_de_venta(venta, empresa, metodos_pago_ids, valores_pago):
 # ===================== Endpoints JSON (autocomplete) =====================
 
 @login_required
+@never_cache
 def client_search(request):
     """Búsqueda de clientes para autocompletado (JSON).
 
@@ -166,6 +170,22 @@ def client_search(request):
     clientes = Client.objects.filter(
         pk__in=ClienteEmpresa.objects.filter(empresa=empresa, activo=True).values('cliente_id'),
     )
+    if 'saldo_cliente' in request.GET:
+        if not empresa_tiene_modulo(empresa, 'ventas') or not tiene_permiso(request, 'ventas.crear'):
+            return JsonResponse({'error': 'No tienes acceso al saldo del POS.'}, status=403)
+        cliente_id = request.GET['saldo_cliente']
+        if not cliente_id.isascii() or not cliente_id.isdecimal() or len(cliente_id) > 18:
+            return JsonResponse({'error': 'Cliente inválido.'}, status=400)
+        cliente = clientes.filter(pk=int(cliente_id)).first()
+        if cliente is None:
+            return JsonResponse({'error': 'Cliente no disponible en esta empresa.'}, status=404)
+        deuda = Credito.objects.filter(
+            empresa=empresa, cliente=cliente, estado=Credito.Estado.ACTIVO, saldo_pendiente__gt=0,
+        ).aggregate(total=Sum('saldo_pendiente'))['total']
+        return JsonResponse({
+            'saldo_favor': str(ie_services.saldo_favor(empresa, cliente)),
+            'credito_pendiente': format(deuda or Decimal('0'), '.2f'),
+        })
     if q:
         clientes = clientes.filter(
             Q(nombre__icontains=q)

@@ -148,6 +148,7 @@
     {% endfor %}
     <input type="hidden" id="posDocumentoTipo" name="tipo_documento" value="pos" disabled>
 
+    <div class="alert alert-info py-2 mt-3 mb-0 small d-none" role="status" data-saldos-pos></div>
     <div class="pos-venta-paneles mt-3">
         <!-- =================== Columna izquierda: catálogo =================== -->
         <div class="pos-catalogo">
@@ -566,6 +567,7 @@
                         <span class="erp-pago-meta-valor" id="confCantidad">0</span>
                     </div>
                 </div>
+                <div class="alert alert-info py-2 my-2 small d-none" role="status" data-saldos-pos></div>
                 <div class="d-none" id="confObservaciones"><!-- se conserva oculto: ya no se muestra en esta franja, ver observaciones en el formulario --></div>
 
                 {# Venta a crédito: solo si la empresa tiene activo el módulo Créditos. #}
@@ -1074,7 +1076,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
-<script src="{% static 'js/sale_form.js' %}?v=catalogo-lista-1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=avisos-cliente-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

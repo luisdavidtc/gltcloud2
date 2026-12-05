@@ -105,6 +105,9 @@
     // nombre a mostrar y cupo de crédito disponible). Se actualiza tanto al
     // elegir desde el buscador normal como desde el modal de Nuevo cliente.
     let clienteActual = null;
+    let consultaSaldos;
+    const avisosSaldos = document.querySelectorAll('[data-saldos-pos]');
+    const formatoSaldos = new Intl.NumberFormat('es-CO', {style: 'currency', currency: 'COP', minimumFractionDigits: 0});
 
     // --- Utilidades ---
     function formatear(valor) {
@@ -150,6 +153,40 @@
             });
     }, 250);
 
+    function mostrarSaldosCliente() {
+        const avisos = [];
+        if (clienteActual?.saldoFavor > 0) {
+            avisos.push('Saldo a favor: ' + formatoSaldos.format(clienteActual.saldoFavor));
+        }
+        if (clienteActual?.creditoPendiente > 0) {
+            avisos.push('Saldo pendiente en ventas a crédito: ' + formatoSaldos.format(clienteActual.creditoPendiente));
+        }
+        for (const aviso of avisosSaldos) {
+            aviso.textContent = avisos.join(' · ');
+            aviso.classList.toggle('d-none', !avisos.length);
+        }
+    }
+
+    async function consultarSaldosCliente(cliente) {
+        consultaSaldos?.abort();
+        if (cliente.documento === 'CF-000000') return;
+        consultaSaldos = new AbortController();
+        const {signal} = consultaSaldos;
+        try {
+            const url = new URL(clientesUrl, location.href);
+            url.searchParams.set('saldo_cliente', cliente.id);
+            const respuesta = await fetch(url, {signal, cache: 'no-store'});
+            if (!respuesta.ok || respuesta.redirected) return;
+            const saldos = await respuesta.json();
+            if (signal.aborted || clienteActual !== cliente) return;
+            cliente.saldoFavor = Number(saldos.saldo_favor) || 0;
+            cliente.creditoPendiente = Number(saldos.credito_pendiente) || 0;
+            mostrarSaldosCliente();
+        } catch {
+            // Conserva el saldo disponible en la selección si falla la consulta.
+        }
+    }
+
     function seleccionarCliente(c) {
         // Clientes creados después del GET no están en el select original.
         let option = Array.from(clienteSelect.options).find(o => o.value === String(c.id));
@@ -172,6 +209,8 @@
             limiteCredito: parseFloat(c.limite_credito) || 0,
             saldoFavor: parseFloat(c.saldo_favor) || 0,
         };
+        mostrarSaldosCliente();
+        consultarSaldosCliente(clienteActual);
         if (typeof actualizarSaldoFavorUI === 'function') actualizarSaldoFavorUI();
     }
 
@@ -185,7 +224,9 @@
             clienteBuscar.classList.remove('d-none');
             clienteBuscar.value = '';
             clienteBuscar.focus();
+            consultaSaldos?.abort();
             clienteActual = null;
+            mostrarSaldosCliente();
         });
     }
 
