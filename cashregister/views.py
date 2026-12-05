@@ -150,6 +150,9 @@ def cash_open(request):
                 if sesion.caja is None:
                     raise ValueError('Selecciona una caja de esta sucursal.')
             sesion.save()
+            from .notificaciones import notificar_apertura
+
+            transaction.on_commit(lambda: notificar_apertura(sesion.pk), robust=True)
     except ValueError as error:
         return JsonResponse({'ok': False, 'error': str(error)}, status=400)
     except IntegrityError:
