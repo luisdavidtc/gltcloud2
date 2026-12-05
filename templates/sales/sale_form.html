@@ -173,6 +173,25 @@
                     {% endfor %}
                 </div>
 
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 my-2">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Vista de productos">
+                        <button type="button" class="btn btn-outline-secondary active" data-vista-productos="tarjetas" aria-pressed="true">
+                            <i class="bi bi-grid" aria-hidden="true"></i> Tarjetas
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-vista-productos="lista" aria-pressed="false">
+                            <i class="bi bi-list-ul" aria-hidden="true"></i> Lista
+                        </button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="small text-nowrap" for="productoOrden">Ordenar por</label>
+                        <select id="productoOrden" class="form-select form-select-sm">
+                            <option value="nombre">Nombre (A–Z)</option>
+                            <option value="modificacion">Modificación reciente</option>
+                            <option value="stock">Mayor stock</option>
+                        </select>
+                    </div>
+                </div>
+
                 <!-- Grid de productos -->
                 <div id="productoGrid" class="erp-product-grid">
                     <div class="erp-product-grid-vacio text-muted small py-4 text-center">Cargando productos…</div>
@@ -969,6 +988,27 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 #productoGrid .erp-product-card-codigo { color: var(--bs-secondary-color, #596579); }
 #productoGrid .erp-product-card-precio { margin-top: auto; padding-top: .25rem; }
 #productoGrid .pos-producto-anadir { border-radius: 999px; }
+.pos-workspace #productoGrid.pos-productos-lista { grid-template-columns: minmax(0, 1fr); }
+#productoGrid.pos-productos-lista .erp-product-card {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    grid-template-areas: "imagen nombre precio" "imagen codigo precio" "imagen stock anadir";
+    align-items: center;
+    column-gap: .65rem;
+}
+#productoGrid.pos-productos-lista .erp-product-card-img { grid-area: imagen; aspect-ratio: 1; }
+#productoGrid.pos-productos-lista .erp-product-card-nombre { grid-area: nombre; }
+#productoGrid.pos-productos-lista .erp-product-card-codigo { grid-area: codigo; }
+#productoGrid.pos-productos-lista .erp-product-card-stock {
+    grid-area: stock;
+    position: static;
+    justify-self: start;
+    border-radius: .35rem;
+}
+#productoGrid.pos-productos-lista .erp-product-card-precio {
+    grid-area: precio; margin-top: 0; justify-self: end;
+}
+#productoGrid.pos-productos-lista .pos-producto-anadir { grid-area: anadir; }
 .pos-facturacion .table-responsive { border-radius: .5rem; }
 .pos-facturacion .erp-cart-item-img { object-fit: contain; }
 </style>
@@ -1034,7 +1074,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
-<script src="{% static 'js/sale_form.js' %}?v=limpiar-cotizacion-1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=catalogo-lista-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

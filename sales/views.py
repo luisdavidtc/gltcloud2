@@ -23,8 +23,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q, Value
-from django.db.models.functions import Concat
+from django.db.models import F, FilteredRelation, Prefetch, Q, Value
+from django.db.models.functions import Coalesce, Concat, Lower
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -226,7 +226,17 @@ def product_search(request):
         )
     if categoria_id:
         productos = productos.filter(categoria_id=categoria_id)
-    productos = productos.order_by('nombre')
+    orden = request.GET.get('orden') if usa_paginacion else None
+    if orden == 'modificacion':
+        productos = productos.order_by(Coalesce('fecha_modificacion', 'fecha_creacion').desc(), 'pk')
+    elif orden == 'stock':
+        productos = productos.annotate(
+            disponibilidad_pos=FilteredRelation('disponibilidad', condition=Q(disponibilidad__empresa=empresa)),
+        ).order_by(F('disponibilidad_pos__stock').desc(), Lower('nombre'), 'pk')
+    elif orden == 'nombre':
+        productos = productos.order_by(Lower('nombre'), 'pk')
+    else:
+        productos = productos.order_by('nombre', 'pk')
 
     total = productos.count()
     if usa_paginacion:

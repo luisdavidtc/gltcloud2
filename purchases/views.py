@@ -619,6 +619,9 @@ def purchase_create(request, pk=None):
         'compra_inicial': {'items': items_iniciales, 'proveedor': proveedor_inicial,
                            'escaneo': datos_escaneo(escaneo)},
         'categorias_activos': Categoria.objects.filter(empresa=empresa),
+        'responsable_activo_predeterminado': get_user_model().objects.filter(
+            empresa=empresa, is_active=True, es_dueno=True, role='admin',
+        ).order_by('pk').values_list('username', flat=True).first() or '',
     }
     sucursales = list(empresa.sucursales.order_by('nombre_comercial'))
     if sucursales and puede_compartir_catalogo(request):
