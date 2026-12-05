@@ -10,7 +10,8 @@
 </div>
 {% if corrige %}<div class="alert alert-info small">Estás corrigiendo el ingreso anulado <strong>{{ corrige.numero }}</strong> ({{ corrige.cliente.nombre_completo }}, $ {{ corrige.valor|importe_cop }}). Al guardar quedará enlazado a él.</div>{% endif %}
 
-<form method="post" id="formIngreso" onsubmit="this.querySelector('button[type=submit]').disabled = true;">{% csrf_token %}
+<form method="post" id="formIngreso" target="_blank" rel="noopener">{% csrf_token %}
+<input type="hidden" name="abrir_comprobante" value="1">
 <input type="hidden" name="referencia" value="{{ referencia }}">
 {% if corrige %}<input type="hidden" name="corrige" value="{{ corrige.pk }}">{% endif %}
 <div class="row g-3">

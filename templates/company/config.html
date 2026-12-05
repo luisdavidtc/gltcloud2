@@ -112,6 +112,30 @@
                 {% endfor %}
             </div>
 
+            <fieldset class="border rounded p-3 my-3">
+                <legend class="h6 text-muted">Notificaciones al dueño</legend>
+                <input type="hidden" name="configurar_notificaciones" value="1">
+                <div class="row g-3">
+                    {% for campo in forms.empresa %}
+                    {% if campo.name == 'notificar_correo' or campo.name == 'notificar_whatsapp' %}
+                    <div class="col-md-6 form-check form-switch ps-5">
+                        {{ campo }}
+                        <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    {% for campo in forms.empresa %}
+                    {% if campo.name == 'eventos_correo' or campo.name == 'eventos_whatsapp' %}
+                    <fieldset class="col-md-6">
+                        <legend class="form-label small fw-semibold">{{ campo.label }}</legend>
+                        {% for opcion in campo %}<div>{{ opcion }}</div>{% endfor %}
+                        {{ campo.errors }}
+                    </fieldset>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </fieldset>
+
             <h6 class="text-muted mt-4 mb-3">Regional</h6>
             <div class="row g-3">
                 {% for field in forms.empresa %}

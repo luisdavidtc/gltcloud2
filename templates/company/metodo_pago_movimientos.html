@@ -112,4 +112,7 @@
         </table>
     </div>
 </div>
+{% if reciente %}
+    {% include 'company/_modal_comprobante_tesoreria.html' with numero=reciente.pk abrir_comprobante=True %}
+{% endif %}
 {% endblock %}

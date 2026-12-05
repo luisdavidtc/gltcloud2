@@ -106,6 +106,7 @@ class Company(models.Model):
     licencia = models.CharField('Licencia', max_length=50, blank=True, default='Estándar')
     version_erp = models.CharField('Versión del ERP', max_length=20, blank=True, default='1.0')
 
+    preferencias_notificaciones = models.JSONField(default=dict, blank=True)
     cuentas_contables_activas = models.BooleanField('Activar cuentas contables', default=False)
     asientos_automaticos_activos = models.BooleanField('Activar asientos automáticos', default=False)
 
