@@ -28,6 +28,7 @@ CUENTAS = {
     'puente_bancos': 'Contrapartida de movimientos manuales de bancos',
     'traslados': 'Puente de traslados entre métodos de pago',
 }
+DOCUMENTOS_INGRESOS_EGRESOS = ('ingresos_egresos.IngresoCliente', 'ingresos_egresos.Gasto')
 FUENTES = (
     'sales.Sale', 'ingresos_egresos.IngresoCliente', 'ingresos_egresos.Gasto',
     'sales.HistorialVenta', 'sales.NotaVenta',
@@ -70,10 +71,25 @@ def _capturar(sender, instance, created, raw=False, using='default', **kwargs):
     reversa = getattr(instance, 'estado', '') in ('anulado', 'anulada')
     if reversa and getattr(instance, 'fecha_anulacion', None):
         fecha = timezone.localdate(instance.fecha_anulacion)
-    cfg = ConfiguracionContable.objects.select_related('empresa').filter(
-        empresa_id=empresa_id, inicio_integraciones__lte=fecha,
-    ).first()
-    if not cfg or not asientos_automaticos_habilitados(cfg.empresa):
+    if fuente in DOCUMENTOS_INGRESOS_EGRESOS:
+        if not created and not reversa:
+            return
+        if reversa and not IntegracionContable.objects.filter(
+            empresa_id=empresa_id, fuente=fuente, origen_id=instance.pk, reversa=False,
+        ).exists():
+            return
+        cfg = ConfiguracionContable.objects.filter(empresa_id=empresa_id).first()
+        if cfg and cfg.inicio_integraciones and fecha < cfg.inicio_integraciones:
+            return
+        empresa = instance.empresa
+    else:
+        cfg = ConfiguracionContable.objects.select_related('empresa').filter(
+            empresa_id=empresa_id, inicio_integraciones__lte=fecha,
+        ).first()
+        if not cfg:
+            return
+        empresa = cfg.empresa
+    if not asientos_automaticos_habilitados(empresa):
         return
     pendiente, _ = IntegracionContable.objects.get_or_create(
         empresa_id=empresa_id, fuente=fuente, origen_id=instance.pk, reversa=reversa,

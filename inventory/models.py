@@ -194,6 +194,7 @@ class Product(models.Model):
     modelo = models.CharField('Modelo', max_length=100, blank=True)
     imagen = models.ImageField('Imagen', upload_to='productos/', blank=True, null=True)
     fecha_creacion = models.DateTimeField('Fecha de creación', auto_now_add=True)
+    fecha_modificacion = models.DateTimeField('Fecha de modificación', auto_now=True, null=True)
 
     # ===================== Impuestos de Compra =====================
     # Clasificación tributaria independiente de la de venta: un mismo
@@ -232,6 +233,12 @@ class Product(models.Model):
         verbose_name_plural = 'Productos'
         ordering = ['nombre']
         unique_together = [('empresa', 'codigo')]
+
+    def save(self, *args, **kwargs):
+        campos = kwargs.get('update_fields')
+        if campos:
+            kwargs['update_fields'] = set(campos) | {'fecha_modificacion'}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.nombre} ({self.codigo})'

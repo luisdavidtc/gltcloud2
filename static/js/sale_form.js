@@ -1402,6 +1402,19 @@
     const productoGrid = document.getElementById('productoGrid');
     const productoPaginacion = document.getElementById('productoPaginacion');
     const categoriaTabs = document.getElementById('categoriaTabs');
+    const productoOrden = document.getElementById('productoOrden');
+    const botonesVista = [...document.querySelectorAll('[data-vista-productos]')];
+    let consultaCatalogo;
+    for (const boton of botonesVista) {
+        boton.addEventListener('click', () => {
+            productoGrid.classList.toggle('pos-productos-lista', boton.dataset.vistaProductos === 'lista');
+            for (const opcion of botonesVista) {
+                opcion.classList.toggle('active', opcion === boton);
+                opcion.setAttribute('aria-pressed', String(opcion === boton));
+            }
+        });
+    }
+    productoOrden?.addEventListener('change', () => cargarGrid(1));
     const POR_PAGINA = 8;
     let categoriaActual = '';
     let paginaActual = 1;
@@ -1418,15 +1431,23 @@
         const params = new URLSearchParams({
             page: paginaActual,
             por_pagina: POR_PAGINA,
+            orden: productoOrden?.value || 'nombre',
         });
         if (categoriaActual) params.set('categoria', categoriaActual);
         if (ultimaBusquedaGrid) params.set('q', ultimaBusquedaGrid);
 
         productoGrid.innerHTML = '<div class="erp-product-grid-vacio text-muted small py-4 text-center">Cargando productos…</div>';
-        fetch(productosUrl + '?' + params.toString())
-            .then(r => r.json())
-            .then(data => renderGrid(data))
+        consultaCatalogo?.abort();
+        consultaCatalogo = new AbortController();
+        const {signal} = consultaCatalogo;
+        fetch(productosUrl + '?' + params.toString(), {signal})
+            .then(r => {
+                if (!r.ok) throw new Error('No se pudo consultar el catálogo.');
+                return r.json();
+            })
+            .then(data => { if (!signal.aborted) renderGrid(data); })
             .catch(() => {
+                if (signal.aborted) return;
                 productoGrid.innerHTML = '<div class="erp-product-grid-vacio text-muted small py-4 text-center">No se pudieron cargar los productos.</div>';
             });
     }
