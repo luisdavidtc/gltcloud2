@@ -29,7 +29,9 @@ _COLOR = forms.TextInput(attrs={'class': 'form-control form-control-color', 'typ
 _FILE = forms.ClearableFileInput(attrs={'class': 'form-control'})
 
 
-from .eventos_notificacion import EVENTOS_NOTIFICABLES
+from core.modulos import empresa_tiene_modulo
+
+from .eventos_notificacion import EVENTOS_NOTIFICABLES, EVENTOS_SERVICIO
 
 
 class CompanyForm(forms.ModelForm):
@@ -54,8 +56,12 @@ class CompanyForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        empresa = self.instance.empresa if self.instance.empresa_id else None
+        self.notifica_servicios = empresa_tiene_modulo(empresa, 'reparaciones')
         preferencias = self.instance.preferencias_notificaciones or {}
         for canal in ('correo', 'whatsapp'):
+            if self.notifica_servicios:
+                self.fields[f'eventos_{canal}'].choices = EVENTOS_NOTIFICABLES + EVENTOS_SERVICIO
             seleccion = preferencias.get(canal, {})
             self.initial.setdefault(f'notificar_{canal}', seleccion.get('activo', False))
             self.initial.setdefault(f'eventos_{canal}', seleccion.get('eventos', []))
@@ -63,10 +69,14 @@ class CompanyForm(forms.ModelForm):
     def save(self, commit=True):
         empresa = super().save(commit=False)
         if 'configurar_notificaciones' in self.data:
-            empresa.preferencias_notificaciones = {
-                canal: {'activo': self.cleaned_data[f'notificar_{canal}'], 'eventos': self.cleaned_data[f'eventos_{canal}']}
-                for canal in ('correo', 'whatsapp')
-            }
+            preferencias = empresa.preferencias_notificaciones or {}
+            for canal in ('correo', 'whatsapp'):
+                eventos = self.cleaned_data[f'eventos_{canal}']
+                if not self.notifica_servicios:
+                    guardados = preferencias.get(canal, {}).get('eventos', [])
+                    eventos += [codigo for codigo, _ in EVENTOS_SERVICIO if codigo in guardados]
+                preferencias[canal] = {'activo': self.cleaned_data[f'notificar_{canal}'], 'eventos': eventos}
+            empresa.preferencias_notificaciones = preferencias
         if commit:
             empresa.save()
             self.save_m2m()

@@ -111,7 +111,7 @@ class ReportesGestionTests(BaseNotas):
         self.assertEqual(respuesta.context['kpi'].get('cierres', 0), 0)
 
     @patch.dict('os.environ', {'WHATSAPP_CLOUD_CASH_CLOSE_TEMPLATE': 'cierre_caja', 'WHATSAPP_CLOUD_CASH_CLOSE_LANGUAGE': 'es_CO'})
-    @patch('cashregister.notificaciones.whatsapp.disponible', return_value=True)
+    @patch('company.notificaciones_operativas.whatsapp.disponible', return_value=True)
     def test_resumen_cierre_envia_al_dueno_en_orden(self, disponible):
         self.dueno.email = 'dueno@example.com'
         self.dueno.telefono = '3001234567'
@@ -119,9 +119,16 @@ class ReportesGestionTests(BaseNotas):
         self.dueno.save(update_fields=['email', 'telefono', 'es_dueno'])
         self.vender_como_dueno(2)
         CashSession.objects.filter(pk=self.sesion.pk).update(estado=CashSession.Estado.CERRADA, fecha_cierre=timezone.now())
+        from company.models import Company
+
+        config = Company.para_empresa(self.sesion.empresa)
+        config.preferencias_notificaciones = {
+            canal: {'activo': True, 'eventos': ['cierre_caja']} for canal in ('correo', 'whatsapp')
+        }
+        config.save(update_fields=['preferencias_notificaciones'])
         avisos = Mock()
-        with patch('cashregister.notificaciones._correo', avisos.correo), patch(
-            'cashregister.notificaciones.whatsapp.enviar_plantilla_texto', avisos.whatsapp,
+        with patch('company.notificaciones_operativas._correo', avisos.correo), patch(
+            'company.notificaciones_operativas.whatsapp.enviar_plantilla_texto', avisos.whatsapp,
         ):
             notificar_cierre(self.sesion.pk)
         self.assertEqual([llamada[0] for llamada in avisos.mock_calls], ['correo', 'whatsapp'])

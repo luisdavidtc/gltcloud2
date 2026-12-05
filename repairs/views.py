@@ -439,6 +439,10 @@ def order_update_status(request, pk):
                 elif nuevo_estado == RepairOrder.Estado.CANCELADO:
                     eq.estado = Equipo.Estado.ACTIVO
                     eq.save(update_fields=['estado', 'actualizado'])
+            if nuevo_estado == RepairOrder.Estado.REPARADO and empresa_tiene_modulo(empresa, 'reparaciones'):
+                from company.notificaciones_operativas import avisar_servicio_listo
+
+                transaction.on_commit(lambda: avisar_servicio_listo(orden), robust=True)
             messages.success(request, f'Estado actualizado a "{orden.get_estado_display()}".')
         else:
             messages.error(request, 'No se pudo actualizar el estado.')
