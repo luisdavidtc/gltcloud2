@@ -199,8 +199,10 @@
                     <dd class="col-5 text-end">$ {{ venta.iva_valor|floatformat:0 }}</dd>
                     <dt class="col-7 fw-bold border-top pt-2">Total</dt>
                     <dd class="col-5 text-end fw-bold fs-5 border-top pt-2">$ {{ venta.total|floatformat:0 }}</dd>
+                    {% if request.rol_en_empresa == 'admin' %}
                     <dt class="col-7 fw-normal text-success">Ganancia</dt>
                     <dd class="col-5 text-end text-success">$ {{ venta.ganancia|floatformat:0 }}</dd>
+                    {% endif %}
                 </dl>
             </div>
         </div>
