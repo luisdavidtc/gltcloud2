@@ -7,6 +7,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h5 class="mb-0"><i class="bi bi-box-arrow-in-down me-1"></i> Ingreso {{ ingreso.numero }} {% include 'ingresos_egresos/_estado_badge.html' with doc=ingreso %}</h5>
     <div class="d-flex gap-2">
+        <a href="?comprobante=1" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">Ver comprobante</a>
         <a href="{% url 'ingresos_egresos:estado_cuenta' ingreso.cliente_id %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-lines-fill"></i> Estado de cuenta</a>
         {% if ingreso.estado == 'confirmado' and request|puede:'ingresos.anular' %}<button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"><i class="bi bi-x-octagon"></i> Anular</button>{% endif %}
         {% if ingreso.estado == 'anulado' and not correccion and request|puede:'ingresos.crear' %}<a href="{% url 'ingresos_egresos:ingreso_create' %}?corregir={{ ingreso.pk }}" class="btn btn-sm erp-btn-accent"><i class="bi bi-pencil-square"></i> Registrar corrección</a>{% endif %}

@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -39,6 +40,21 @@ def metodo_pago_movimientos(request, pk):
     después de cada uno, el saldo al inicio del período y el saldo actual.
     Filtra por rango de fechas (`desde`, `hasta`)."""
     metodo = _metodo_de_la_empresa(request, pk)
+    movimiento_id = request.GET.get('comprobante', request.GET.get('nuevo'))
+    reciente = None
+    if movimiento_id and movimiento_id.isascii() and movimiento_id.isdecimal() and len(movimiento_id) <= 18:
+        reciente = get_object_or_404(MovimientoMetodoPago, metodo=metodo, pk=movimiento_id)
+    if 'comprobante' in request.GET and not reciente:
+        raise Http404
+    if 'comprobante' in request.GET:
+        from .comprobantes_tesoreria import respuesta_comprobante
+
+        return respuesta_comprobante(
+            request, empresa=metodo.company.empresa, titulo=f'{reciente.get_tipo_display()} de tesorería',
+            numero=f'MOV-{reciente.pk}', concepto=reciente.concepto, valor=reciente.valor,
+            fecha_documento=reciente.fecha, datos=(('Cuenta', metodo.nombre), ('Registrado por', reciente.usuario)),
+            pdf_url=f'?comprobante={reciente.pk}&formato=pdf',
+        )
     desde, hasta = _fecha(request.GET.get('desde')), _fecha(request.GET.get('hasta'))
 
     movimientos = MovimientoMetodoPago.objects.filter(metodo=metodo)
@@ -76,6 +92,8 @@ def metodo_pago_movimientos(request, pk):
         'titulo': f'{metodo.nombre} · movimientos',
         'seccion_activa': 'configuracion_empresa',
         'metodo': metodo,
+        'reciente': reciente,
+        'ticket_url': f'?comprobante={reciente.pk}' if reciente else '',
         'filas': filas,
         'saldo_actual': tesoreria.saldo(metodo),
         'saldo_inicial': saldo_inicial,
@@ -104,14 +122,20 @@ def metodo_pago_movimiento_crear(request, pk):
         messages.error(request, 'Escribe un valor numérico válido.')
         return redirect(volver)
     try:
-        tesoreria.registrar(
+        movimiento = tesoreria.registrar(
             metodo, tipo, valor, request.POST.get('concepto', ''),
             fecha=_fecha(request.POST.get('fecha')), usuario=request.user,
         )
     except ValueError as e:
         messages.error(request, str(e))
     else:
+        from .notificaciones_operativas import programar_aviso
+
+        tipo = movimiento.get_tipo_display()
+        programar_aviso(metodo.company.empresa, 'banco', f'{tipo} · MOV-{movimiento.pk}',
+                        f'{metodo.nombre} · {tesoreria.dinero(movimiento.valor)} · {movimiento.concepto}')
         messages.success(request, 'Movimiento registrado.')
+        return redirect(f'{volver}?nuevo={movimiento.pk}')
     return redirect(volver)
 
 

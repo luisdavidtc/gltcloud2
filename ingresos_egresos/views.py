@@ -16,6 +16,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import role_required
@@ -130,6 +131,12 @@ def ingreso_create(request):
                 referencia=request.POST.get('referencia', ''), corrige_id=request.POST.get('corrige') or None,
             )
             if creado:
+                from company.notificaciones_operativas import programar_aviso
+
+                programar_aviso(empresa, 'ingreso', f'Nuevo ingreso {ingreso.numero}',
+                                f'${importe_cop(ingreso.valor)} · {ingreso.metodo_pago.nombre} · {ingreso.concepto}')
+                if request.POST.get('abrir_comprobante') == '1':
+                    return redirect(f"{reverse('ingresos_egresos:ingreso_detail', args=[ingreso.pk])}?comprobante=1")
                 messages.success(
                     request,
                     f'Ingreso {ingreso.numero} registrado: ${importe_cop(ingreso.valor)} '
@@ -164,6 +171,10 @@ def ingreso_detail(request, pk):
             'cliente', 'metodo_pago', 'registrado_por', 'anulado_por', 'corrige', 'sesion_caja',
             'movimiento_caja', 'movimiento_metodo', 'reverso_caja', 'reverso_metodo'),
         pk=pk, empresa=empresa)
+    if request.GET.get('comprobante') == '1':
+        from company.comprobantes_tesoreria import comprobante_ingreso
+
+        return comprobante_ingreso(request, ingreso)
     return render(request, 'ingresos_egresos/ingreso_detail.html', {
         'titulo': f'Ingreso {ingreso.numero}', 'seccion_activa': 'ingresos', 'ingreso': ingreso,
         'aplicaciones': ingreso.aplicaciones.select_related('credito__venta'),
@@ -351,10 +362,15 @@ def gasto_create(request):
                 tipo_gasto_nomina=request.POST.get('tipo_gasto_nomina', ''),
             )
             if creado:
+                from company.notificaciones_operativas import programar_aviso
+
+                programar_aviso(empresa, 'egreso', f'Nuevo egreso {gasto.numero}',
+                                f'${importe_cop(gasto.valor)} · {gasto.metodo_pago.nombre} · {gasto.descripcion}')
                 msg = f'Gasto {gasto.numero} registrado por ${importe_cop(gasto.valor)}.'
                 if getattr(gasto, 'empleado_id', None):
                     msg += f' Vinculado a {gasto.empleado.nombre_completo}.'
                 messages.success(request, msg)
+                return redirect(f"{reverse('ingresos_egresos:gasto_detail', args=[gasto.pk])}?nuevo=1")
             else:
                 messages.info(request, f'Este gasto ya estaba registrado ({gasto.numero}); no se duplicó.')
             return redirect('ingresos_egresos:gasto_detail', pk=gasto.pk)
@@ -392,7 +408,12 @@ def gasto_detail(request, pk):
             'categoria', 'metodo_pago', 'proveedor', 'registrado_por', 'anulado_por', 'corrige',
             'sesion_caja', 'movimiento_caja', 'movimiento_metodo', 'reverso_caja', 'reverso_metodo'),
         pk=pk, empresa=empresa)
+    if request.GET.get('comprobante') == '1':
+        from company.comprobantes_tesoreria import comprobante_gasto
+
+        return comprobante_gasto(request, gasto)
     return render(request, 'ingresos_egresos/gasto_detail.html', {
+        'abrir_comprobante': request.GET.get('nuevo') == '1',
         'titulo': f'Gasto {gasto.numero}', 'seccion_activa': 'egresos', 'gasto': gasto,
         'correccion': gasto.correcciones.first(),
     })

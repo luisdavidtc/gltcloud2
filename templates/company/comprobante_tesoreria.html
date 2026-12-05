@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ titulo }} · {{ numero }}</title>
+    <style>
+        body { color: #000; background: #fff; margin: 1rem auto; max-width: 76mm; padding: 0 .4rem; font: 14px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+        header { text-align: center; border-bottom: 1px solid; padding-bottom: .5rem; }
+        img { max-width: 42mm; max-height: 24mm; object-fit: contain; }
+        h1 { font-size: 1.15rem; margin-bottom: .25rem; }
+        dl { margin: .75rem 0; }
+        dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: .5rem; }
+        dd { margin: 0; text-align: right; }
+        nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+        @media print { body { margin: 0 auto; } nav { display: none; } }
+    </style>
+</head>
+<body>
+    <header>
+        {% if branding.logo_impresion %}<img src="{{ branding.logo_impresion.url }}" alt="">
+        {% elif branding.logo_principal %}<img src="{{ branding.logo_principal.url }}" alt="">
+        {% elif empresa.logo %}<img src="{{ empresa.logo.url }}" alt="">{% endif %}
+        <div><strong>{{ identidad.razon_social|default:empresa.nombre_comercial }}</strong></div>
+        <div>NIT {{ identidad.nit|default:empresa.nit }}</div>
+        <div>{{ identidad.direccion|default:empresa.direccion }} {{ identidad.municipio|default:empresa.ciudad }}</div>
+        <div>{{ identidad.telefono|default:empresa.telefono }} {{ identidad.correo|default:empresa.email }}</div>
+        {% if identidad.regimen_tributario %}<div>{{ identidad.get_regimen_tributario_display }}</div>{% endif %}
+    </header>
+    <main>
+        <h1>{{ titulo }}</h1>
+        <strong>{{ numero }}</strong>
+        <dl>
+            {% for etiqueta, dato in campos %}{% if dato %}<div><dt>{{ etiqueta }}</dt><dd>{{ dato }}</dd></div>{% endif %}{% endfor %}
+            {% for etiqueta, dato in contraparte %}{% if dato %}<div><dt>{{ etiqueta }}</dt><dd>{{ dato }}</dd></div>{% endif %}{% endfor %}
+        </dl>
+        <p>{{ concepto }}</p>
+        <strong>Total {{ importe }}</strong>
+    </main>
+    <nav aria-label="Acciones del comprobante">
+        <button type="button" onclick="window.print()">Imprimir ticket</button>
+        <a href="{{ pdf_url }}&amp;descargar=1">Descargar PDF</a>
+    </nav>
+</body>
+</html>

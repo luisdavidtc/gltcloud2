@@ -29,8 +29,48 @@ _COLOR = forms.TextInput(attrs={'class': 'form-control form-control-color', 'typ
 _FILE = forms.ClearableFileInput(attrs={'class': 'form-control'})
 
 
+from .eventos_notificacion import EVENTOS_NOTIFICABLES
+
+
 class CompanyForm(forms.ModelForm):
     """Sección: Empresa (datos generales, fiscales y regionales)."""
+
+    notificar_correo = forms.BooleanField(
+        label='Activar notificaciones por correo electrónico', required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
+    )
+    eventos_correo = forms.MultipleChoiceField(
+        label='Eventos por correo electrónico', required=False, choices=EVENTOS_NOTIFICABLES,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    notificar_whatsapp = forms.BooleanField(
+        label='Activar notificaciones por WhatsApp', required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
+    )
+    eventos_whatsapp = forms.MultipleChoiceField(
+        label='Eventos por WhatsApp', required=False, choices=EVENTOS_NOTIFICABLES,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        preferencias = self.instance.preferencias_notificaciones or {}
+        for canal in ('correo', 'whatsapp'):
+            seleccion = preferencias.get(canal, {})
+            self.initial.setdefault(f'notificar_{canal}', seleccion.get('activo', False))
+            self.initial.setdefault(f'eventos_{canal}', seleccion.get('eventos', []))
+
+    def save(self, commit=True):
+        empresa = super().save(commit=False)
+        if 'configurar_notificaciones' in self.data:
+            empresa.preferencias_notificaciones = {
+                canal: {'activo': self.cleaned_data[f'notificar_{canal}'], 'eventos': self.cleaned_data[f'eventos_{canal}']}
+                for canal in ('correo', 'whatsapp')
+            }
+        if commit:
+            empresa.save()
+            self.save_m2m()
+        return empresa
 
     def clean(self):
         datos = super().clean()

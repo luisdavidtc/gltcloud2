@@ -1,0 +1,25 @@
+<div class="modal fade" id="modalComprobanteTesoreria" tabindex="-1" aria-labelledby="tituloComprobanteTesoreria" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="h5 modal-title" id="tituloComprobanteTesoreria">Comprobante {{ numero }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body d-flex gap-2 flex-wrap">
+                <a class="btn btn-outline-primary" href="{{ ticket_url }}" target="_blank" rel="noopener">Imprimir ticket</a>
+                <a class="btn btn-outline-secondary" href="{{ ticket_url }}&amp;formato=pdf&amp;descargar=1">Descargar PDF</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% if abrir_comprobante %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const modal = document.getElementById('modalComprobanteTesoreria');
+        window.bootstrap?.Modal.getOrCreateInstance(modal).show();
+        const url = new URL(location.href);
+        url.searchParams.delete('nuevo');
+        history.replaceState(history.state, '', url);
+    }, {once: true});
+</script>
+{% endif %}
