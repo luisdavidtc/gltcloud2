@@ -49,7 +49,7 @@
                         <th>Responsable</th>
                         <th class="text-end">Total</th>
                         <th>Métodos de pago</th>
-                        <th class="text-end">Ganancia</th>
+                        {% if request.rol_en_empresa == 'admin' %}<th class="text-end">Ganancia</th>{% endif %}
                         <th>Estado</th>
                         <th class="text-end">Acciones</th>
                     </tr>
@@ -69,7 +69,7 @@
                             {{ v.get_metodo_pago_display|default:"—" }}
                             {% endfor %}
                         </td>
-                        <td class="text-end text-success">$ {{ v.ganancia|floatformat:0 }}</td>
+                        {% if request.rol_en_empresa == 'admin' %}<td class="text-end text-success">$ {{ v.ganancia|floatformat:0 }}</td>{% endif %}
                         <td>
                             {% if v.estado == 'completada' %}
                                 <span class="badge bg-success">Completada</span>
@@ -89,7 +89,7 @@
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="9" class="text-center text-muted py-4">No se encontraron ventas.</td></tr>
+                    <tr><td colspan="{% if request.rol_en_empresa == 'admin' %}9{% else %}8{% endif %}" class="text-center text-muted py-4">No se encontraron ventas.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
