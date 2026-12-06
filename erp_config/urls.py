@@ -12,6 +12,7 @@ from purchases.views_facturas import scan_factura
 from sales.pin_eliminacion import validar_pin_eliminacion
 
 urlpatterns = [
+    path('integraciones/whatsapp/webhook/', include('whatsapp_bot.urls')),
     path('privacidad/', TemplateView.as_view(template_name='legal/privacidad.html'), name='privacidad'),
     path('terminos/', TemplateView.as_view(template_name='legal/terminos.html'), name='terminos'),
     path('api/pos/validar-pin-eliminacion', validar_pin_eliminacion, name='validar_pin_eliminacion'),
