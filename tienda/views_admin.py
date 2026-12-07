@@ -28,6 +28,7 @@ from .forms import (
     TemaForm, preparar_fotos,
 )
 from .pagos import wompi
+from .resumen import estado_configuracion, resumen_periodo
 from .models import PagoOnline, PagoWebhook, PedidoOnline, TiendaBanner, TiendaConfig, TiendaProductoDestacado, TiendaProductoImagen
 
 ROLES_PANEL = ('admin', 'vendedor', 'gerente')
@@ -64,14 +65,14 @@ def _next_seguro(request, por_defecto):
 def resumen(request):
     empresa = _empresa(request)
     config = TiendaConfig.para_empresa(empresa)
-    stats = services.estadisticas(empresa)
-    recientes = PedidoOnline.objects.filter(empresa=empresa).order_by('-fecha_creacion', '-id')[:10]
+    disponible = services.tienda_disponible(empresa, config)
     return _render(request, 'tienda/admin/resumen.html', {
-        'titulo': 'Tienda online', 'config': config, 'stats': stats, 'recientes': recientes,
+        'titulo': 'Tienda online', 'moneda': empresa.moneda,
         'url_publica': _url_publica(request, empresa),
-        'disponible': services.tienda_disponible(empresa, config),
-        'estados': PedidoOnline.Estado,
+        'disponible': disponible,
         'seccion_tienda': 'resumen',
+        **resumen_periodo(empresa, request.GET.get('dias')),
+        **estado_configuracion(empresa, config, disponible),
     })
 
 
@@ -309,6 +310,9 @@ def catalogo(request):
         qs = qs.filter(visible_en_tienda=True)
     elif filtro == 'ocultos':
         qs = qs.filter(visible_en_tienda=False)
+    elif filtro == 'no_publicados':
+        publicados = services.productos_publicados(empresa).order_by().values('pk')
+        qs = qs.filter(visible_en_tienda=True).exclude(pk__in=publicados)
 
     pagina = Paginator(qs, 25).get_page(request.GET.get('page'))
     destacados = set(

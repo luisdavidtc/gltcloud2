@@ -4,55 +4,158 @@
 {% block content %}
 {% include 'tienda/admin/_nav.html' %}
 
-<div class="alert {% if disponible %}alert-success{% else %}alert-warning{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <div>
-        {% if disponible %}
-            <i class="bi bi-check-circle"></i> Tu tienda está <strong>abierta al público</strong>:
-            <a href="{{ url_publica }}" target="_blank" rel="noopener">{{ url_publica }}</a>
-        {% else %}
-            <i class="bi bi-exclamation-triangle"></i> Tu tienda <strong>no está abierta al público</strong>.
-            Ábrela desde <a href="{% url 'tienda:configuracion' %}">Configuración</a> cuando tengas productos publicados.
-        {% endif %}
-    </div>
-</div>
+<style>
+    .tienda-resumen-acento { border-inline-start: .25rem solid var(--erp-brand-accent, #0f9f96); }
+    .tienda-guia { border-bottom: 1px solid var(--bs-border-color); }
+    .tienda-guia:last-child { border-bottom: 0; }
+    .tienda-resumen progress { width: 100%; height: .5rem; accent-color: var(--erp-brand-accent, #0f9f96); }
+    .tienda-grafica {
+        display: flex;
+        align-items: stretch;
+        gap: .125rem;
+        height: 9rem;
+        border-bottom: 1px solid var(--bs-border-color);
+        background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--bs-border-color) calc(25% - 1px) 25%);
+    }
+    .tienda-grafica-dia { display: flex; align-items: end; justify-content: center; flex: 1; min-width: 0; }
+    .tienda-grafica-barra { width: 42%; max-width: 1rem; background: var(--erp-brand-accent, #0f9f96); border-radius: .15rem .15rem 0 0; }
+    .tienda-grafica-anterior { background: var(--bs-secondary-color); opacity: .45; }
+</style>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
-        <div class="text-muted small">Pedidos abiertos</div><div class="fs-3 fw-bold">{{ stats.pedidos_abiertos }}</div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
-        <div class="text-muted small">Pedidos totales</div><div class="fs-3 fw-bold">{{ stats.total_pedidos }}</div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
-        <div class="text-muted small">Monto en pedidos (sin cancelados)</div><div class="fs-3 fw-bold">${{ stats.monto_vigente|floatformat:0 }}</div>
-    </div></div></div>
-    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
-        <div class="text-muted small">Productos publicados / marcados</div>
-        <div class="fs-3 fw-bold">{{ stats.productos_publicados }} / {{ stats.productos_visibles }}</div>
-        <div class="small text-muted">Publicados = visibles con precio y stock</div>
-    </div></div></div>
-</div>
-
-<div class="card">
-    <div class="card-header bg-white fw-semibold">Pedidos recientes</div>
-    <div class="table-responsive">
-        <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
-            <tbody>
-            {% for p in recientes %}
-                <tr>
-                    <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
-                    <td>{{ p.cliente_nombre }}</td>
-                    <td>{{ p.get_tipo_entrega_display }}</td>
-                    <td>${{ p.total|floatformat:0 }}</td>
-                    <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
-                    <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="6" class="text-center text-muted py-4">Todavía no hay pedidos.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
+<section class="tienda-resumen">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h2 class="h4 mb-1">Resumen de la tienda</h2>
+            <p class="small text-body-secondary mb-0">{{ inicio|date:"d/m/Y" }} – {{ fin|date:"d/m/Y" }}</p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <nav class="btn-group btn-group-sm" aria-label="Período del resumen">
+                {% for periodo in periodos %}
+                <a href="?dias={{ periodo }}" class="btn btn-outline-secondary {% if dias == periodo %}active{% endif %}"
+                   {% if dias == periodo %}aria-current="true"{% endif %}>{{ periodo }} días</a>
+                {% endfor %}
+            </nav>
+            {% if disponible %}
+            <a href="{{ url_publica }}" class="btn btn-sm erp-btn-accent" target="_blank" rel="noopener">
+                Ver mi tienda <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
     </div>
-</div>
+
+    {% if not disponible or productos_pendientes %}
+    <div class="card mb-3 tienda-resumen-acento">
+        <div class="card-body py-3">
+            {% if not disponible %}<p class="{% if productos_pendientes %}mb-2{% else %}mb-0{% endif %}"><i class="bi bi-shop me-1" aria-hidden="true"></i> La tienda todavía no está abierta al público.</p>{% endif %}
+            {% if productos_pendientes %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <p class="mb-0"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>
+                    <strong>{{ productos_pendientes }}</strong> producto{{ productos_pendientes|pluralize }} marcado{{ productos_pendientes|pluralize }} para la tienda sin publicar.
+                </p>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:catalogo' %}?filtro=no_publicados">Ver productos</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="card h-100 tienda-resumen-acento"><div class="card-body">
+            <div class="small text-body-secondary">Ventas facturadas</div>
+            <div class="fs-3 fw-semibold">{{ ventas_facturadas|floatformat:"-2g" }} {{ moneda }}</div>
+            <small class="text-body-secondary">Período anterior · {{ ventas_anteriores|floatformat:"-2g" }} {{ moneda }}</small>
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">Pedidos recibidos</div><div class="fs-3 fw-semibold">{{ pedidos_total }}</div>
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">Pedidos por atender</div><div class="fs-3 fw-semibold">{{ pedidos_abiertos }}</div>
+        </div></div></div>
+    </div>
+
+    <details class="card mb-3" open>
+        <summary class="card-header fw-semibold">Preparación de la tienda
+            <span class="small text-body-secondary fw-normal ms-2">{{ pasos_listos }} de {{ cantidad_pasos }} pasos</span>
+        </summary>
+        <div class="card-body">
+            <progress value="{{ pasos_listos }}" max="{{ cantidad_pasos }}" aria-label="Avance de configuración de la tienda"></progress>
+            <ul class="list-unstyled mb-0 mt-2">
+                {% for paso in pasos_tienda %}
+                <li class="tienda-guia d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                    <div>
+                        <i class="bi {% if paso.listo %}bi-check-circle-fill text-success{% else %}bi-circle text-secondary{% endif %} me-1" aria-hidden="true"></i>
+                        <span class="visually-hidden">{% if paso.listo %}Completado{% else %}Pendiente{% endif %}.</span>
+                        <strong>{{ paso.nombre }}</strong>
+                        <div class="small text-body-secondary">{{ paso.detalle }}</div>
+                    </div>
+                    {% if paso.ruta == 'tienda:catalogo' or request.rol_en_empresa == 'admin' or user.is_superuser %}
+                    <a href="{% url paso.ruta %}{{ paso.query }}" class="btn btn-sm btn-outline-secondary"
+                       aria-label="{% if paso.listo %}Revisar{% else %}Configurar{% endif %} {{ paso.nombre }}">
+                        {% if paso.listo %}Revisar{% else %}Configurar{% endif %}
+                    </a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </details>
+
+    <section class="card mb-3" aria-labelledby="tienda-grafica-titulo">
+        <div class="card-body">
+            <h3 id="tienda-grafica-titulo" class="h6 mb-2">Ventas facturadas por día</h3>
+            {% if ventas_facturadas or ventas_anteriores %}
+            <p class="small text-body-secondary mb-2"><span class="badge tienda-grafica-barra" aria-hidden="true">&nbsp;</span> Período seleccionado &nbsp; <span class="badge tienda-grafica-barra tienda-grafica-anterior" aria-hidden="true">&nbsp;</span> Período anterior</p>
+            <div class="tienda-grafica" aria-hidden="true">
+                {% for dia in serie %}
+                <div class="tienda-grafica-dia" title="{{ dia.fecha|date:'d/m/Y' }} · {{ dia.total|floatformat:'-2g' }} {{ moneda }}">
+                    <span class="tienda-grafica-barra tienda-grafica-anterior" style="height: {% widthratio dia.total_anterior maximo_grafica 100 %}%"></span>
+                    <span class="tienda-grafica-barra" style="height: {% widthratio dia.total maximo_grafica 100 %}%"></span>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="d-flex justify-content-between small text-body-secondary mt-1" aria-hidden="true">
+                <span>{{ inicio|date:"d/m" }}</span><span>{{ fin|date:"d/m" }}</span>
+            </div>
+            <details class="small mt-2">
+                <summary>Ver cifras diarias</summary>
+                <div class="table-responsive"><table class="table table-sm mb-0">
+                    <thead><tr><th>Fecha</th><th>Ventas ({{ moneda }})</th><th>Fecha anterior</th><th>Ventas anteriores ({{ moneda }})</th></tr></thead>
+                    <tbody>{% for dia in serie %}<tr>
+                        <td>{{ dia.fecha|date:"d/m/Y" }}</td><td>{{ dia.total|floatformat:"-2g" }}</td>
+                        <td>{{ dia.anterior|date:"d/m/Y" }}</td><td>{{ dia.total_anterior|floatformat:"-2g" }}</td>
+                    </tr>{% endfor %}</tbody>
+                </table></div>
+            </details>
+            {% else %}
+            <p class="small text-body-secondary mb-0">Aún no hay ventas facturadas en estos períodos.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="tienda-pedidos-titulo">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+            <h3 id="tienda-pedidos-titulo" class="h6 mb-0">Pedidos recientes</h3>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:pedidos' %}">Ver pedidos</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
+                <tbody>
+                {% for p in recientes %}
+                    <tr>
+                        <td><a href="{% url 'tienda:pedido_detalle' p.pk %}">{{ p.numero_display }}</a></td>
+                        <td>{{ p.cliente_nombre }}</td>
+                        <td>{{ p.get_tipo_entrega_display }}</td>
+                        <td class="text-nowrap">{{ p.total|floatformat:"-2g" }} {{ moneda }}</td>
+                        <td><span class="badge text-bg-secondary">{{ p.get_estado_display }}</span></td>
+                        <td>{{ p.fecha_creacion|date:"d/m/Y H:i" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-body-secondary py-4">No hay pedidos en este período.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
 {% endblock %}
