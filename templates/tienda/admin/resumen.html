@@ -102,7 +102,8 @@
 
     <section class="card mb-3" aria-labelledby="tienda-grafica-titulo">
         <div class="card-body">
-            <h3 id="tienda-grafica-titulo" class="h6 mb-2">Ventas facturadas por día</h3>
+            <h3 id="tienda-grafica-titulo" class="h6 mb-2">Ventas en línea por día</h3>
+            <p class="small text-body-secondary">{{ ventas_facturadas|floatformat:"-2g" }} {{ moneda }} · {{ pedidos_facturados }} pedidos facturados</p>
             {% if ventas_facturadas or ventas_anteriores %}
             <p class="small text-body-secondary mb-2"><span class="badge tienda-grafica-barra" aria-hidden="true">&nbsp;</span> Período seleccionado &nbsp; <span class="badge tienda-grafica-barra tienda-grafica-anterior" aria-hidden="true">&nbsp;</span> Período anterior</p>
             <div class="tienda-grafica" aria-hidden="true">
@@ -131,6 +132,72 @@
             {% endif %}
         </div>
     </section>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">Ticket promedio</div>
+            <div class="fs-4 fw-semibold">{% if ticket_promedio is not None %}{{ ticket_promedio|floatformat:"2g" }} {{ moneda }}{% else %}—{% endif %}</div>
+            <small class="text-body-secondary">Por pedido facturado</small>
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">Conversión</div>
+            <div class="fs-4 fw-semibold">{% if conversion is not None %}{{ conversion|floatformat:"1" }} %{% else %}—{% endif %}</div>
+            {% if visitantes %}<small class="text-body-secondary">{{ compradores }} de {{ visitantes }} visitantes compraron.</small>{% endif %}
+            {% if facturados_sin_visita %}<div class="small text-body-secondary">Pedidos sin visita atribuida · {{ facturados_sin_visita }}</div>{% endif %}
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body">
+            <div class="small text-body-secondary">Carritos abandonados</div>
+            <div class="fs-4 fw-semibold">{{ carritos_abandonados }}</div>
+            <div class="small text-body-secondary">{{ importe_abandonado|floatformat:"-2g" }} {{ moneda }} en carritos</div>
+            <small class="text-body-secondary">Con productos, sin pedido y con más de una hora de inactividad.</small>
+        </div></div></div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <section class="col-lg-6" aria-labelledby="tienda-visitas-titulo"><div class="card h-100"><div class="card-body">
+            <h3 id="tienda-visitas-titulo" class="h6">Visitantes por día</h3>
+            <p class="small text-body-secondary">{{ visitantes }} únicos en el período · {{ visitantes_anteriores }} en el anterior</p>
+            {% if visitantes or visitantes_anteriores %}
+            <div class="tienda-grafica" aria-hidden="true">
+                {% for dia in serie %}
+                <div class="tienda-grafica-dia" title="{{ dia.fecha|date:'d/m/Y' }} · {{ dia.visitas }} visitantes">
+                    <span class="tienda-grafica-barra tienda-grafica-anterior" style="height: {% widthratio dia.visitas_anteriores maximo_visitantes 100 %}%"></span>
+                    <span class="tienda-grafica-barra" style="height: {% widthratio dia.visitas maximo_visitantes 100 %}%"></span>
+                </div>
+                {% endfor %}
+            </div>
+            <details class="small mt-2">
+                <summary>Ver visitantes por fecha</summary>
+                <div class="table-responsive"><table class="table table-sm mb-0">
+                    <thead><tr><th>Fecha</th><th>Visitantes</th><th>Fecha anterior</th><th>Visitantes anteriores</th></tr></thead>
+                    <tbody>{% for dia in serie %}<tr><td>{{ dia.fecha|date:"d/m/Y" }}</td><td>{{ dia.visitas }}</td><td>{{ dia.anterior|date:"d/m/Y" }}</td><td>{{ dia.visitas_anteriores }}</td></tr>{% endfor %}</tbody>
+                </table></div>
+            </details>
+            {% else %}
+            <p class="small text-body-secondary mb-0">Todavía no hay visitas medidas en estos períodos.</p>
+            {% endif %}
+        </div></div></section>
+        <section class="col-lg-6" aria-labelledby="tienda-pedidos-diarios"><div class="card h-100"><div class="card-body">
+            <h3 id="tienda-pedidos-diarios" class="h6">Pedidos en línea por día</h3>
+            <p class="small text-body-secondary">{{ pedidos_facturados }} facturados en el período</p>
+            {% if pedidos_facturados %}
+            <div class="tienda-grafica" aria-hidden="true">
+                {% for dia in serie %}
+                <div class="tienda-grafica-dia" title="{{ dia.fecha|date:'d/m/Y' }} · {{ dia.facturados }} pedidos">
+                    <span class="tienda-grafica-barra" style="height: {% widthratio dia.facturados maximo_pedidos 100 %}%"></span>
+                </div>
+                {% endfor %}
+            </div>
+            <details class="small mt-2">
+                <summary>Ver pedidos por fecha</summary>
+                <div class="table-responsive"><table class="table table-sm mb-0">
+                    <thead><tr><th>Fecha</th><th>Pedidos facturados</th></tr></thead>
+                    <tbody>{% for dia in serie %}<tr><td>{{ dia.fecha|date:"d/m/Y" }}</td><td>{{ dia.facturados }}</td></tr>{% endfor %}</tbody>
+                </table></div>
+            </details>
+            {% endif %}
+        </div></div></section>
+    </div>
 
     <section class="card" aria-labelledby="tienda-pedidos-titulo">
         <div class="card-header d-flex justify-content-between align-items-center gap-2">

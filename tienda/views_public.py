@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from tenants.models import Empresa
 
-from . import domicilios_services, presentacion, services
+from . import analitica, domicilios_services, presentacion, services
 from .forms import CheckoutForm
 from .models import PedidoOnline, TiendaConfig
 from .pagos import wompi
@@ -73,6 +73,7 @@ def _guardar_carrito(request, empresa, carrito):
     todos[str(empresa.pk)] = {str(k): v for k, v in carrito.items() if v > 0}
     request.session[SESSION_KEY] = todos
     request.session.modified = True
+    analitica.registrar_carrito(request, empresa, _lineas(empresa, carrito)[2] if carrito else 0)
 
 
 def _lineas(empresa, carrito):
@@ -134,6 +135,7 @@ def catalogo(request, slug):
     Los productos salen de `services.productos_publicados`, igual para todos los temas.
     """
     empresa, config = _tienda(slug)
+    analitica.registrar_visita(request, empresa)
     from .views_editor import pagina_del_documento, publicado, render_diseno
 
     documento = publicado(config)
@@ -176,6 +178,7 @@ def catalogo(request, slug):
 
 def producto(request, slug, pk):
     empresa, config = _tienda(slug)
+    analitica.registrar_visita(request, empresa)
     pe = get_object_or_404(
         services.productos_publicados(empresa), producto_id=pk,
     )
@@ -198,6 +201,7 @@ def producto(request, slug, pk):
 
 def carrito(request, slug):
     empresa, config = _tienda(slug)
+    analitica.registrar_visita(request, empresa)
     actual = _leer_carrito(request, empresa)
     lineas, ajustes, total = _lineas(empresa, actual)
     nuevo = {l['producto'].pk: l['cantidad'] for l in lineas}
@@ -259,6 +263,7 @@ def carrito_quitar(request, slug, pk):
 
 def checkout(request, slug):
     empresa, config = _tienda(slug)
+    analitica.registrar_visita(request, empresa)
     actual = _leer_carrito(request, empresa)
     lineas, ajustes, total = _lineas(empresa, actual)
     if not lineas:
@@ -291,6 +296,8 @@ def checkout(request, slug):
                 return render(request, 'tienda/publica/checkout.html', _base(
                     request, empresa, config, form=form, lineas=lineas, total=total,
                 ))
+            if creado:
+                analitica.vincular_pedido(request, empresa, pedido)
             _guardar_carrito(request, empresa, {})
             if creado and pedido.medio_pago == services.MEDIO_EN_LINEA:
                 return _ir_a_pagar(request, empresa, pedido)

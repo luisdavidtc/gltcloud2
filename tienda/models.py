@@ -493,3 +493,6 @@ class SuscripcionNovedades(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['tienda', 'email'], name='tienda_novedades_email_unico')]
+
+
+from .analitica_models import CarritoMedido, VisitaTienda  # noqa: E402,F401
