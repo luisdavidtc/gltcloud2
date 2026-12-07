@@ -103,11 +103,19 @@ def _lineas(empresa, carrito):
     return lineas, ajustes, total
 
 
-def _base(request, empresa, config, *, documento_visual=None, **extra):
+def _diseno_para_tema(config):
+    # Origen tiene portada y estilos propios. El documento publicado se conserva.
+    if config.tema == 'origen':
+        return {}
+
     from .views_editor import publicado
 
+    return publicado(config)
+
+
+def _base(request, empresa, config, *, documento_visual=None, **extra):
     if documento_visual is None:
-        documento_visual = publicado(config)
+        documento_visual = _diseno_para_tema(config)
     carrito = _leer_carrito(request, empresa)
     contexto = {
         'empresa': empresa, 'config': config, 'slug': empresa.slug,
@@ -136,9 +144,9 @@ def catalogo(request, slug):
     """
     empresa, config = _tienda(slug)
     analitica.registrar_visita(request, empresa)
-    from .views_editor import pagina_del_documento, publicado, render_diseno
+    from .views_editor import pagina_del_documento, render_diseno
 
-    documento = publicado(config)
+    documento = _diseno_para_tema(config)
     if documento and not any(request.GET.get(k) for k in ('q', 'categoria', 'page', 'ver')):
         return render_diseno(request, empresa, config, documento, pagina_del_documento(documento, 'inicio'))
     qs = services.productos_publicados(empresa)
