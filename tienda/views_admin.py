@@ -7,6 +7,10 @@ buscan SIEMPRE dentro de `request.empresa`, así que una empresa nunca ve ni
 modifica la tienda, productos o pedidos de otra, aunque manipule los IDs.
 """
 
+import logging
+import os
+from uuid import uuid4
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -19,6 +23,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from core.modulos import requiere_modulo
+from inventory.ia.almacenamiento import ErrorAlmacenamientoIA
 from inventory.models import Category, Product, ProductoEmpresa
 
 from django.http import Http404
@@ -37,6 +42,7 @@ ROLES_PANEL = ('admin', 'vendedor', 'gerente')
 ROLES_AJUSTES = ('admin',)
 ROLES_FACTURAR = ('admin', 'vendedor')
 SECCION = 'tienda_online'
+logger = logging.getLogger(__name__)
 
 
 def _empresa(request):
@@ -50,6 +56,27 @@ def _render(request, plantilla, contexto):
 
 def _url_publica(request, empresa):
     return request.build_absolute_uri(reverse('tienda_publica:catalogo', args=[empresa.slug]))
+
+
+def _preparar_imagen(form, campo):
+    if os.getenv('VERCEL') != '1' or not form.files.get(campo):
+        return
+    archivo = form.cleaned_data[campo]
+    extension = archivo.name.rpartition('.')[2].lower()
+    if not (extension.isascii() and extension.isalnum() and len(extension) <= 10):
+        extension = 'img'
+    archivo.name = f'r2-{uuid4().hex}.{extension}'
+    getattr(form.instance, campo).name = archivo.name
+
+
+def _error_imagen(form, campo, anterior, error):
+    setattr(form.instance, campo, anterior)
+    if isinstance(error, ErrorAlmacenamientoIA):
+        mensaje = str(error)
+    else:
+        logger.warning('No se pudo guardar %s de Tienda Online (%s)', campo, type(error).__name__)
+        mensaje = 'No se pudo guardar la imagen. Verifica el almacenamiento y vuelve a adjuntarla.'
+    form.add_error(campo, mensaje)
 
 
 def _next_seguro(request, por_defecto):
@@ -152,11 +179,21 @@ def diseno(request):
         clase = _FORMS_CONFIG.get(seccion)
         if clase is None:  # banners se editan en sus propias vistas
             return redirect(_url_diseno(seccion))
+        logo_anterior = config.logo.name
         form = clase(request.POST, request.FILES, instance=config)
         if form.is_valid():
-            form.save()
-            messages.success(request, MENSAJES_SECCION[seccion])
-            return redirect(_url_diseno(seccion))
+            if seccion == 'identidad':
+                _preparar_imagen(form, 'logo')
+            try:
+                with transaction.atomic():
+                    form.save()
+            except OSError as error:
+                if seccion != 'identidad' or not request.FILES.get('logo'):
+                    raise
+                _error_imagen(form, 'logo', logo_anterior, error)
+            else:
+                messages.success(request, MENSAJES_SECCION[seccion])
+                return redirect(_url_diseno(seccion))
         messages.error(request, 'Corrige los errores del formulario.')
     else:
         clase = _FORMS_CONFIG.get(seccion)
@@ -348,6 +385,7 @@ def catalogo_producto(request, pk=None):
         )
     producto = disponibilidad.producto if disponibilidad else Product(empresa=empresa)
     compartido = producto.empresa_id != empresa.pk
+    imagen_anterior = producto.imagen.name
     form = ProductoTiendaForm(
         request.POST if request.method == 'POST' else None,
         request.FILES if request.method == 'POST' else None,
@@ -357,6 +395,7 @@ def catalogo_producto(request, pk=None):
         try:
             with transaction.atomic():
                 if not compartido:
+                    _preparar_imagen(form, 'imagen')
                     producto = form.save(commit=False)
                     if producto.categoria_id is None:
                         producto.categoria, _ = Category.obtener_o_crear(empresa=empresa, nombre='Sin categoría')
@@ -368,6 +407,10 @@ def catalogo_producto(request, pk=None):
                 disponibilidad.visible_en_tienda = datos['visible_en_tienda']
                 disponibilidad.dias_entrega_bajo_pedido = datos['dias_entrega'] if datos['bajo_pedido'] else None
                 disponibilidad.save(update_fields=['precio_venta', 'visible_en_tienda', 'dias_entrega_bajo_pedido'])
+        except OSError as error:
+            if compartido or not request.FILES.get('imagen'):
+                raise
+            _error_imagen(form, 'imagen', imagen_anterior, error)
         except IntegrityError:
             if not Product.objects.filter(
                 empresa=empresa, codigo__iexact=form.cleaned_data['codigo'],

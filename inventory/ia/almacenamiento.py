@@ -9,7 +9,7 @@ from django.core.files.storage import FileSystemStorage, Storage
 from django.utils.functional import cached_property
 
 
-RUTA_R2 = re.compile(r'(?:productos/ia-|empresa/(?:logos|favicon)/r2-)[0-9a-f]{32}\.[a-z0-9]{1,10}')
+RUTA_R2 = re.compile(r'(?:productos/(?:ia-|r2-)|(?:empresa/(?:logos|favicon)|tienda/logos)/r2-)[0-9a-f]{32}\.[a-z0-9]{1,10}')
 
 
 class ErrorAlmacenamientoIA(OSError):
