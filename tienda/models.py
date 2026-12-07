@@ -368,6 +368,19 @@ class PedidoOnline(models.Model):
     def numero_display(self):
         return f'WEB-{self.numero:05d}'
 
+    @property
+    def fecha_entrega_estimada(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .resumen import zona_empresa
+
+        dias = max((item.dias_entrega_bajo_pedido or 0 for item in self.items.all()), default=0)
+        if dias:
+            return timezone.localdate(self.fecha_creacion, zona_empresa(self.empresa)) + timedelta(days=dias)
+        return None
+
 
 class PedidoOnlineItem(models.Model):
     """Línea del pedido. Guarda una copia (nombre, código, precio) para que el
@@ -382,6 +395,11 @@ class PedidoOnlineItem(models.Model):
     cantidad = models.PositiveIntegerField(default=1)
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     subtotal = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    dias_entrega_bajo_pedido = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    @property
+    def bajo_pedido(self):
+        return self.dias_entrega_bajo_pedido is not None
 
     class Meta:
         verbose_name = 'Ítem de pedido online'

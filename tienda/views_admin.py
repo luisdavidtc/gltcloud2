@@ -10,6 +10,7 @@ modifica la tienda, productos o pedidos de otra, aunque manipule los IDs.
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from core.modulos import requiere_modulo
-from inventory.models import Category, ProductoEmpresa
+from inventory.models import Category, Product, ProductoEmpresa
 
 from django.http import Http404
 
@@ -27,6 +28,7 @@ from .forms import (
     BannerForm, CategoriasDestacadasForm, ConfiguracionForm, ContactoForm, IdentidadForm, InicioForm, PagosForm,
     TemaForm, preparar_fotos,
 )
+from .forms_producto import ProductoTiendaForm
 from .pagos import wompi
 from .resumen import estado_configuracion, resumen_periodo
 from .models import PagoOnline, PagoWebhook, PedidoOnline, TiendaBanner, TiendaConfig, TiendaProductoDestacado, TiendaProductoImagen
@@ -331,6 +333,54 @@ def catalogo(request):
     return _render(request, 'tienda/admin/catalogo.html', {
         'titulo': 'Catálogo online', 'filas': filas, 'pagina': pagina, 'q': q, 'filtro': filtro,
         'seccion_tienda': 'catalogo', 'categorias': categorias, 'categoria': categoria,
+    })
+
+
+@login_required
+@role_required(*ROLES_AJUSTES)
+@requiere_modulo(services.CODIGO_MODULO)
+def catalogo_producto(request, pk=None):
+    empresa = _empresa(request)
+    disponibilidad = None
+    if pk is not None:
+        disponibilidad = get_object_or_404(
+            ProductoEmpresa.objects.select_related('producto', 'producto__categoria'), pk=pk, empresa=empresa,
+        )
+    producto = disponibilidad.producto if disponibilidad else Product(empresa=empresa)
+    compartido = producto.empresa_id != empresa.pk
+    form = ProductoTiendaForm(
+        request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
+        instance=producto, empresa=empresa, disponibilidad=disponibilidad,
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            with transaction.atomic():
+                if not compartido:
+                    producto = form.save(commit=False)
+                    if producto.categoria_id is None:
+                        producto.categoria, _ = Category.obtener_o_crear(empresa=empresa, nombre='Sin categoría')
+                    producto.save()
+                if disponibilidad is None:
+                    disponibilidad = producto.para_empresa(empresa)
+                datos = form.cleaned_data
+                disponibilidad.precio_venta = datos['precio_venta']
+                disponibilidad.visible_en_tienda = datos['visible_en_tienda']
+                disponibilidad.dias_entrega_bajo_pedido = datos['dias_entrega'] if datos['bajo_pedido'] else None
+                disponibilidad.save(update_fields=['precio_venta', 'visible_en_tienda', 'dias_entrega_bajo_pedido'])
+        except IntegrityError:
+            if not Product.objects.filter(
+                empresa=empresa, codigo__iexact=form.cleaned_data['codigo'],
+            ).exclude(pk=producto.pk).exists():
+                raise
+            form.add_error('codigo', 'Ya hay un producto con este código en la empresa.')
+        else:
+            messages.success(request, 'Producto guardado.')
+            return redirect('tienda:catalogo')
+    return _render(request, 'tienda/admin/producto_form.html', {
+        'titulo': 'Editar producto' if pk is not None else 'Nuevo producto',
+        'form': form, 'compartido': compartido, 'disponibilidad': disponibilidad,
+        'seccion_tienda': 'catalogo',
     })
 
 

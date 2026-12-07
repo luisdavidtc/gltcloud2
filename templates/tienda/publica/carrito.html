@@ -12,12 +12,13 @@
             </a>
             <div class="tv-linea__info">
                 <a class="tv-linea__nombre" href="{% url 'tienda_publica:producto' slug l.producto.pk %}">{{ l.producto.nombre }}</a>
+                {% if l.pe.bajo_pedido %}<div class="small text-muted">Bajo pedido · {{ l.pe.dias_entrega_bajo_pedido }} días estimados</div>{% endif %}
                 {% if l.producto.marca %}<div class="tv-card__marca">{{ l.producto.marca }}</div>{% endif %}
                 <div class="tv-linea__unit">${{ l.pe.precio_venta|floatformat:0 }} c/u</div>
                 <form method="post" action="{% url 'tienda_publica:carrito_actualizar' slug l.producto.pk %}" class="tv-linea__qty">
                     {% csrf_token %}
                     <label class="visually-hidden" for="q-{{ l.producto.pk }}">Cantidad de {{ l.producto.nombre }}</label>
-                    <input id="q-{{ l.producto.pk }}" type="number" name="cantidad" value="{{ l.cantidad }}" min="0" max="{{ l.pe.stock }}" class="form-control form-control-sm">
+                    <input id="q-{{ l.producto.pk }}" type="number" name="cantidad" value="{{ l.cantidad }}" min="0" max="{{ l.limite }}" class="form-control form-control-sm">
                     <button class="btn btn-sm btn-outline-secondary" type="submit">Actualizar</button>
                 </form>
             </div>

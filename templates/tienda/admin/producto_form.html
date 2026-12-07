@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}{{ titulo }} · GLT Cloud{% endblock %}
+{% block page_title %}{{ titulo }}{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<form method="post" enctype="multipart/form-data" class="card">
+    {% csrf_token %}
+    <div class="card-body">
+        {{ form.non_field_errors }}
+        {% if compartido %}<p class="text-body-secondary">Para este producto compartido puedes configurar el precio y la disponibilidad de esta empresa.</p>{% endif %}
+        <div class="row g-3">
+            {% for campo in form %}
+            {% if campo.name != 'bajo_pedido' and campo.name != 'dias_entrega' and campo.name != 'visible_en_tienda' %}
+            <div class="{% if campo.name == 'descripcion' %}col-12{% else %}col-md-6{% endif %}">
+                <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo }}{{ campo.errors }}
+                {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        <fieldset class="mt-4">
+            <legend class="h6">Disponibilidad en tienda</legend>
+            <div class="form-check form-switch mb-2">
+                {{ form.visible_en_tienda }}
+                <label class="form-check-label" for="{{ form.visible_en_tienda.id_for_label }}">{{ form.visible_en_tienda.label }}</label>
+                {{ form.visible_en_tienda.errors }}
+            </div>
+            <div class="form-check form-switch mb-2">
+                {{ form.bajo_pedido }}
+                <label class="form-check-label" for="{{ form.bajo_pedido.id_for_label }}">{{ form.bajo_pedido.label }}</label>
+            </div>
+            <div id="plazoBajoPedido" class="col-md-4">
+                <label class="form-label" for="{{ form.dias_entrega.id_for_label }}">{{ form.dias_entrega.label }}</label>
+                {{ form.dias_entrega }}{{ form.dias_entrega.errors }}
+                <div class="form-text">{{ form.dias_entrega.help_text }}</div>
+            </div>
+            <p class="form-text mb-0 mt-2">Los productos por existencias se publican al tener stock disponible en Inventario.</p>
+        </fieldset>
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+        <button class="btn erp-btn-accent" type="submit">Guardar producto</button>
+        <a class="btn btn-outline-secondary" href="{% url 'tienda:catalogo' %}">Volver al catálogo</a>
+        {% if disponibilidad %}<a class="btn btn-outline-secondary" href="{% url 'tienda:producto_fotos' disponibilidad.pk %}">Fotos adicionales</a>{% endif %}
+    </div>
+</form>
+<script>
+    (() => {
+        const activo = document.getElementById('{{ form.bajo_pedido.id_for_label }}');
+        const plazo = document.getElementById('{{ form.dias_entrega.id_for_label }}');
+        function actualizar() {
+            document.getElementById('plazoBajoPedido').hidden = !activo.checked && !plazo.value;
+            plazo.required = activo.checked;
+        }
+        activo.addEventListener('change', actualizar);
+        actualizar();
+    })();
+</script>
+{% endblock %}

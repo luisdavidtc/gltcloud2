@@ -120,13 +120,15 @@ def razones_no_publicable(pe):
         razones.append('Producto inactivo en esta empresa')
     if pe.precio_venta is None or pe.precio_venta <= 0:
         razones.append('Sin precio de venta')
-    if pe.stock <= 0:
+    if not pe.bajo_pedido and pe.stock <= 0:
         razones.append('Sin existencias')
     return razones
 
 
 def disponibilidad(pe):
-    """'agotado' | 'pocas' | 'disponible' (no expone el stock exacto)."""
+    """Estado visible al cliente, sin exponer el stock exacto."""
+    if pe.bajo_pedido:
+        return 'bajo_pedido'
     if pe.stock < 1:
         return 'agotado'
     if pe.stock <= STOCK_BAJO:
@@ -134,12 +136,17 @@ def disponibilidad(pe):
     return 'disponible'
 
 
+def limite_unidades(pe):
+    return MAX_UNIDADES_POR_LINEA if pe.bajo_pedido else min(int(pe.stock), MAX_UNIDADES_POR_LINEA)
+
+
 def productos_publicados(empresa):
     """Queryset de `ProductoEmpresa` publicables de ESTA empresa. Nunca se
     consulta por otra empresa: el filtro `empresa=` es obligatorio."""
     qs = (
         ProductoEmpresa.objects
-        .filter(empresa=empresa, activo=True, visible_en_tienda=True, precio_venta__gt=0, stock__gt=0)
+        .filter(empresa=empresa, activo=True, visible_en_tienda=True, precio_venta__gt=0)
+        .filter(Q(stock__gt=0) | Q(dias_entrega_bajo_pedido__isnull=False))
         .select_related('producto', 'producto__categoria')
     )
     return qs.order_by('producto__nombre', 'producto_id')
@@ -158,26 +165,13 @@ def categorias_con_productos(empresa):
     """Categorías que tienen al menos un producto publicado en ESTA empresa,
     con `total` = cuántos (para filtros)."""
     from inventory.models import Category
+    disponibles = productos_publicados(empresa).order_by()
     return (
-        Category.objects.filter(
-            productos__disponibilidad__empresa=empresa,
-            productos__disponibilidad__visible_en_tienda=True,
-            productos__disponibilidad__activo=True,
-            productos__disponibilidad__precio_venta__gt=0,
-            productos__disponibilidad__stock__gt=0,
-        )
+        Category.objects.filter(productos__disponibilidad__in=disponibles)
         .annotate(total=Count(
             'productos__disponibilidad',
-            filter=Q(
-                productos__disponibilidad__empresa=empresa,
-                productos__disponibilidad__visible_en_tienda=True,
-                productos__disponibilidad__activo=True,
-                productos__disponibilidad__precio_venta__gt=0,
-                productos__disponibilidad__stock__gt=0,
-            ),
-            distinct=True,
-        ))
-        .order_by('nombre')
+            filter=Q(productos__disponibilidad__in=disponibles), distinct=True,
+        )).order_by('nombre')
     )
 
 
@@ -471,10 +465,10 @@ def crear_pedido(empresa, lineas, datos, clave=None, *, enlace_admin=None):
     # navegador. Se recorre en orden de id para evitar interbloqueos.
     publicables = {
         pe.producto_id: pe
-        for pe in ProductoEmpresa.objects.select_related('producto').filter(
+        for pe in ProductoEmpresa.objects.select_for_update(of=('self',)).select_related('producto').filter(
             empresa=empresa, producto_id__in=list(lineas), activo=True,
             visible_en_tienda=True, precio_venta__gt=0,
-        )
+        ).order_by('producto_id')
     }
     subtotal = Decimal('0')
     for producto_id in sorted(lineas):
@@ -482,20 +476,22 @@ def crear_pedido(empresa, lineas, datos, clave=None, *, enlace_admin=None):
         pe = publicables.get(producto_id)
         if pe is None:
             raise TiendaError('Uno de los productos de tu carrito ya no está disponible.')
-        reservadas = (
-            ProductoEmpresa.objects.filter(pk=pe.pk, empresa=empresa, stock__gte=cantidad)
-            .update(stock=F('stock') - cantidad)
-        )
-        if not reservadas:
-            raise TiendaError(f'No hay existencias suficientes de "{pe.producto.nombre}".')
-        inventory_services.registrar_movimiento_tras_update(
-            pe.pk, -cantidad, 'tienda', documento=pedido.numero_display, detalle='Pedido de tienda online',
-        )
+        if not pe.bajo_pedido:
+            reservadas = (
+                ProductoEmpresa.objects.filter(pk=pe.pk, empresa=empresa, stock__gte=cantidad)
+                .update(stock=F('stock') - cantidad)
+            )
+            if not reservadas:
+                raise TiendaError(f'No hay existencias suficientes de "{pe.producto.nombre}".')
+            inventory_services.registrar_movimiento_tras_update(
+                pe.pk, -cantidad, 'tienda', documento=pedido.numero_display, detalle='Pedido de tienda online',
+            )
         linea = (pe.precio_venta * cantidad).quantize(Decimal('0.01'))
         PedidoOnlineItem.objects.create(
             pedido=pedido, producto=pe.producto, nombre=pe.producto.nombre[:150],
             codigo=pe.producto.codigo[:50], cantidad=cantidad,
             precio_unitario=pe.precio_venta, subtotal=linea,
+            dias_entrega_bajo_pedido=pe.dias_entrega_bajo_pedido,
         )
         subtotal += linea
 
@@ -524,7 +520,7 @@ def crear_pedido(empresa, lineas, datos, clave=None, *, enlace_admin=None):
 
 
 def _devolver_stock(pedido):
-    for item in pedido.items.select_related('producto'):
+    for item in pedido.items.filter(dias_entrega_bajo_pedido__isnull=True).select_related('producto'):
         pe = item.producto.para_empresa(pedido.empresa)
         ProductoEmpresa.objects.filter(pk=pe.pk).update(stock=F('stock') + item.cantidad)
         inventory_services.registrar_movimiento_tras_update(
@@ -643,7 +639,7 @@ def facturar_pedido(pedido_id, empresa, usuario, metodo_pago_id):
         SaleItem(
             venta=venta, producto=producto, cantidad=item.cantidad,
             precio_unitario=item.precio_unitario, precio_compra=pe.precio_compra,
-            descuento=Decimal('0'), iva_porcentaje=iva,
+            descuento=Decimal('0'), iva_porcentaje=iva, movio_inventario=not item.bajo_pedido,
         ).save()
 
     venta.recalcular()
@@ -747,7 +743,7 @@ def iniciar_pago(pedido_id, empresa, url_retorno):
 def _reservar_stock(pedido):
     """Vuelve a descontar el stock de un pedido cancelado (todo o nada)."""
     punto = transaction.savepoint()
-    for item in pedido.items.select_related('producto'):
+    for item in pedido.items.filter(dias_entrega_bajo_pedido__isnull=True).select_related('producto'):
         pe = item.producto.para_empresa(pedido.empresa)
         if not ProductoEmpresa.objects.filter(pk=pe.pk, stock__gte=item.cantidad).update(stock=F('stock') - item.cantidad):
             transaction.savepoint_rollback(punto)

@@ -19,7 +19,7 @@
         <div class="tv-ficha__nota">IVA incluido cuando aplica.</div>
         <div class="tv-ficha__estado tv-disp--{{ pe.disponibilidad }}">
             <i class="bi {% if pe.disponibilidad == 'agotado' %}bi-x-circle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i>
-            {% if pe.disponibilidad == 'agotado' %}Sin existencias por ahora{% elif pe.disponibilidad == 'pocas' %}Quedan pocas unidades{% else %}Disponible{% endif %}
+            {% if pe.bajo_pedido %}Disponible bajo pedido · Entrega en {{ pe.dias_entrega_bajo_pedido }} día{{ pe.dias_entrega_bajo_pedido|pluralize }}{% elif pe.disponibilidad == 'agotado' %}Sin existencias por ahora{% elif pe.disponibilidad == 'pocas' %}Quedan pocas unidades{% else %}Disponible{% endif %}
         </div>
         {% if producto.descripcion %}<p class="tv-ficha__resumen">{{ producto.descripcion|truncatechars:220 }}</p>{% endif %}
 
