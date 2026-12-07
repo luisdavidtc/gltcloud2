@@ -1,0 +1,22 @@
+<div class="table-responsive tienda-mapa-comercial">
+<table class="table table-sm mb-0">
+    <caption class="visually-hidden">{% if modo == 'ventas' %}Ventas netas{% else %}Pedidos facturados{% endif %} por día y hora</caption>
+    <thead><tr><th scope="col">Día</th>
+        {% for celda in panel_comercial.mapa_horas.0.celdas %}
+        <th scope="col">{{ celda.hora|stringformat:"02d" }}</th>
+        {% endfor %}
+    </tr></thead>
+    <tbody>
+        {% for fila in panel_comercial.mapa_horas %}
+        <tr><th scope="row">{{ fila.nombre }}</th>
+            {% for celda in fila.celdas %}
+            <td style="--nivel:{% if modo == 'ventas' %}{{ celda.intensidad_ventas }}{% else %}{{ celda.intensidad_pedidos }}{% endif %}%"
+                title="{% if modo == 'ventas' %}{{ celda.importe|floatformat:'-2g' }} {{ moneda }}{% else %}{{ celda.cantidad }} pedidos{% endif %}">
+                <span class="visually-hidden">{% if modo == 'ventas' %}{{ celda.importe|floatformat:'-2g' }} {{ moneda }}{% else %}{{ celda.cantidad }}{% endif %}</span>
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
