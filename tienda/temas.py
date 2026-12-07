@@ -85,6 +85,13 @@ TEMAS = {
             fuente=_SANS, fuente_titulos='"Avenir Next", "Trebuchet MS", "Segoe UI", Arial, sans-serif',
             icono='bi-bag-heart',
         ),
+        Tema(
+            'editorial', 'Editorial',
+            'Tipografía Jost, tonos crema y una portada editorial con categorías circulares.',
+            primario='#1c1c1c', secundario='#1c1c1c', acento='#ead6a5',
+            fuente='"Jost", sans-serif', fuente_titulos='"Jost", sans-serif',
+            icono='bi-journal-text',
+        ),
     )
 }
 

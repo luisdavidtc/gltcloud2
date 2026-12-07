@@ -1,0 +1,26 @@
+<div class="ed-portada">
+    <section class="ed-apertura" aria-labelledby="ed-titulo">
+        <div class="ed-apertura__intro">
+            <h1 id="ed-titulo">{{ config.nombre_visible }}</h1>
+            {% if config.eslogan %}<p>{{ config.eslogan }}</p>{% endif %}
+            <a href="{{ url_catalogo }}" class="btn btn-tienda">Explorar catálogo</a>
+        </div>
+        {% if banners.principal %}
+        <div class="ed-apertura__imagen">{% include 'tienda/componentes/banner_principal.html' %}</div>
+        {% elif config.mostrar_destacados and productos_destacados.0.producto.imagen %}
+        <div class="ed-apertura__imagen"><img src="{{ productos_destacados.0.producto.imagen.url }}" alt="{{ productos_destacados.0.producto.nombre }}"></div>
+        {% elif productos_novedades.0.producto.imagen %}
+        <div class="ed-apertura__imagen"><img src="{{ productos_novedades.0.producto.imagen.url }}" alt="{{ productos_novedades.0.producto.nombre }}"></div>
+        {% endif %}
+    </section>
+    {% include 'tienda/componentes/categorias_visuales.html' with forma='circulo' titulo='Explora por categoría' %}
+    {% if config.mostrar_destacados %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Selección de la tienda' productos=productos_destacados ver_mas=url_catalogo es_destacado=True %}
+    {% endif %}
+    {% if banners.promocional %}<div class="ed-promos">{% include 'tienda/componentes/banners_laterales.html' with lista=banners.promocional %}</div>{% endif %}
+    {% if config.mostrar_novedades %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Recién llegados' productos=productos_novedades ver_mas=url_catalogo %}
+    {% endif %}
+    {% include 'tienda/componentes/beneficios.html' %}
+    {% include 'tienda/componentes/novedades_contacto.html' %}
+</div>

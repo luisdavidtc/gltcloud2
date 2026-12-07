@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap');
+
+body.tv.tema-editorial {
+    --ed-crema: #f8f5f0;
+    --ed-lino: #eee7db;
+    --ed-tinta: #1c1c1c;
+    --ed-linea: #e3ded6;
+    --tv-radio: 2px;
+    --t-fuente: 'Jost', sans-serif;
+    --t-fuente-titulos: 'Jost', sans-serif;
+    --t-primario: var(--ed-tinta);
+    --t-secundario: var(--ed-tinta);
+    --t-precio: var(--ed-tinta);
+    --t-sobre-primario: #fff;
+    background: #fff;
+    color: var(--ed-tinta);
+    font-family: var(--t-fuente);
+    font-weight: 400;
+}
+
+.tema-editorial .ed-header { background: var(--ed-crema); border-bottom: 1px solid var(--ed-linea); }
+.tema-editorial .ed-cinta { background: var(--ed-tinta); color: #fff; padding: .4rem 1rem; text-align: center; font-size: .78rem; letter-spacing: .07em; }
+.tema-editorial .ed-masthead { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: .75rem; min-height: 4.2rem; }
+.tema-editorial .ed-header a { color: var(--ed-tinta); text-decoration: none; }
+.tema-editorial .ed-header a:hover { text-decoration: underline; }
+.tema-editorial .ed-header .tv-logo { justify-content: center; text-align: center; }
+.tema-editorial .ed-header .tv-logo__nombre { font-size: clamp(1.25rem, 4vw, 2rem); letter-spacing: .06em; font-weight: 600; }
+.tema-editorial .ed-buscar { justify-self: start; }
+.tema-editorial .ed-buscar span { display: none; }
+.tema-editorial .ed-acciones { display: flex; justify-content: end; gap: .85rem; }
+.tema-editorial .ed-menu { display: flex; gap: 1.75rem; overflow-x: auto; white-space: nowrap; padding-block: .6rem .8rem; font-size: .85rem; letter-spacing: .065em; font-weight: 500; }
+.tema-editorial .ed-buscador { max-width: 32rem; padding-bottom: .85rem; }
+.tema-editorial .ed-buscador input { background: transparent; border-color: var(--ed-linea); border-radius: 0; }
+
+.tema-editorial .ed-apertura { display: grid; background: var(--ed-crema); margin-bottom: clamp(2.25rem, 6vw, 5rem); }
+.tema-editorial .ed-apertura__intro { align-self: center; padding: clamp(2rem, 7vw, 5.5rem); }
+.tema-editorial .ed-apertura__intro h1 { font-size: clamp(2.5rem, 6vw, 5.25rem); letter-spacing: -.025em; line-height: 1.02; font-weight: 600; }
+.tema-editorial .ed-apertura__intro p { max-width: 32ch; margin-block: 1rem 1.5rem; font-size: 1.1rem; }
+.tema-editorial .ed-apertura__imagen { min-width: 0; }
+.tema-editorial .ed-apertura__imagen > img,
+.tema-editorial .ed-apertura__imagen .tv-banner__img { display: block; width: 100%; height: clamp(19rem, 52vw, 42rem); object-fit: cover; border-radius: 0; }
+.tema-editorial .ed-apertura__imagen .tv-principal { margin: 0; border-radius: 0; }
+.tema-editorial .ed-portada .tv-bloque { margin-block: clamp(2.25rem, 6vw, 5rem); }
+.tema-editorial .ed-portada .tv-bloque__cab { display: flex; flex-flow: column; align-items: center; gap: .4rem; margin-bottom: 1.35rem; }
+.tema-editorial .ed-portada .tv-bloque__titulo { display: flex; gap: .8rem; align-items: center; font-size: clamp(1rem, 2.8vw, 1.35rem); text-transform: uppercase; letter-spacing: .12em; text-align: center; }
+.tema-editorial .ed-portada .tv-bloque__titulo::before,
+.tema-editorial .ed-portada .tv-bloque__titulo::after { content: ''; width: clamp(.8rem, 4vw, 2rem); height: 1px; background: #aaa095; }
+.tema-editorial .ed-portada .tv-cat__img { border-radius: 50%; overflow: hidden; background: var(--ed-lino); }
+.tema-editorial .ed-catalogo .tv-listado-titulo { font-weight: 600; letter-spacing: -.015em; }
+.tema-editorial .tv-card { background: #fff; border: 0; box-shadow: none; border-radius: 0; }
+.tema-editorial .tv-card__img { background: var(--ed-crema); border-radius: 0; }
+.tema-editorial .tv-card__img .producto-img { aspect-ratio: 4 / 5; }
+.tema-editorial .tv-card__cuerpo { padding-inline: .15rem; }
+.tema-editorial .tv-card__titulo { font-size: .99rem; font-weight: 500; }
+.tema-editorial .tv-card__precio { font-size: 1.03rem; font-weight: 600; }
+.tema-editorial .tv-etiqueta--nuevo { background: #ead6a5; color: #33250e; }
+.tema-editorial .tv-etiqueta--agotado { background: #eee5e2; color: #622721; }
+.tema-editorial .btn-tienda { color: #fff; background: var(--ed-tinta); border-color: var(--ed-tinta); border-radius: 2px; font-weight: 600; }
+.tema-editorial .btn-tienda:hover { color: #fff; background: #3c3935; border-color: #3c3935; }
+.tema-editorial .btn-contorno { color: var(--ed-tinta); border-color: var(--ed-tinta); border-radius: 2px; }
+.tema-editorial .tv-ficha__galeria { border-color: var(--ed-linea); background: var(--ed-crema); }
+.tema-editorial .tv-ficha__titulo { font-weight: 600; }
+.tema-editorial .tv-ficha__precio { font-size: 1.7rem; font-weight: 600; }
+.tema-editorial .tv-resumen,
+.tema-editorial .tv-main .card { background: var(--ed-crema); border-color: var(--ed-linea); box-shadow: none; border-radius: 2px; }
+.tema-editorial .tv-main .card-header { border-color: var(--ed-linea); }
+.tema-editorial .tv-main .form-control,
+.tema-editorial .tv-main .form-select { border-color: #c9c1b6; border-radius: 2px; }
+.tema-editorial .ed-footer { background: var(--ed-crema); border-top: 1px solid var(--ed-linea); margin-top: 3rem; padding-block: 2.5rem; }
+.tema-editorial .ed-footer__contenido { display: grid; gap: 1.5rem; }
+.tema-editorial .ed-footer nav { display: grid; align-content: start; gap: .35rem; }
+.tema-editorial .ed-footer a { color: var(--ed-tinta); }
+
+@media (min-width: 768px) {
+    .tema-editorial .ed-buscar span { display: inline; }
+    .tema-editorial .ed-menu { justify-content: center; }
+    .tema-editorial .ed-apertura:has(.ed-apertura__imagen) { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+    .tema-editorial .ed-footer__contenido { grid-template-columns: 1.35fr 1fr 1fr; }
+}
+@media (min-width: 1024px) {
+    .tema-editorial .tv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2.2vw, 2rem); }
+}
+
+.tema-editorial .tv-shop-layout:has(.ed-portada) { grid-template-columns: minmax(0, 1fr); }
+.tema-editorial .tv-shop-layout:has(.ed-portada) > .tv-sidebar,
+.tema-editorial .tv-shop-layout:has(.ed-portada) > .tv-sidebar-trigger { display: none !important; }

@@ -1,0 +1,13 @@
+<footer class="ed-footer">
+    <div class="container ed-footer__contenido">
+        <div>
+            <strong>{{ config.nombre_visible }}</strong>
+            {% if config.texto_pie %}<p>{{ config.texto_pie }}</p>{% endif %}
+        </div>
+        <nav aria-label="Ayuda de la tienda">
+            <a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Catálogo</a>
+            <a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a>
+        </nav>
+        {% include 'tienda/componentes/contacto_pie.html' %}
+    </div>
+</footer>
