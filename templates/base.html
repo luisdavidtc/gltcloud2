@@ -27,6 +27,26 @@
     <!-- Sin sidebar-rail: queremos el menú completo, no el rail de solo iconos -->
     <!-- Estilos locales del submenú: no alteran POS, Bootstrap ni otros menús. -->
     <style>
+        #erpSidebar > .nav {
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+        }
+        #erpSidebar > .nav > .nav-link { flex-shrink: 0; }
+        #erpSidebar .sidebar-order-toggle {
+            position: absolute;
+            z-index: 2;
+            inset: .3rem .35rem auto auto;
+            border: 0;
+            border-radius: .25rem;
+            background: var(--erp-sidebar-surface);
+            color: var(--erp-sidebar-text);
+            padding: .2rem .35rem;
+        }
+        #erpSidebar .sidebar-order-toggle[aria-pressed="true"] {
+            outline: 2px solid var(--erp-sidebar-active);
+        }
+        #erpSidebar > .nav > [draggable="true"] { cursor: grab; }
+
         #erpSidebar .erp-documentos-trigger {
             width: 100%; border: 0; text-align: left;
             font: inherit; font-size: .8rem; font-weight: 500; display: flex; align-items: center;
@@ -85,6 +105,14 @@
     <!-- ============ SIDEBAR ============ -->
     <aside class="erp-sidebar" id="erpSidebar">
         <div class="sidebar-brand">
+            {% if user.es_dueno and es_dueno_actual and request.empresa and not request.modo_soporte %}
+            <button type="button" class="sidebar-order-toggle" id="erpSidebarOrder"
+                    data-storage-key="glt-sidebar-order:{{ user.pk }}:{{ request.empresa.pk }}"
+                    aria-pressed="false" aria-label="Ordenar menú"
+                    title="Ordenar menú. Arrastra un módulo o usa las flechas arriba y abajo.">
+                <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+            </button>
+            {% endif %}
             <img class="sidebar-brand-bg" src="{% static 'img/glt-logo.png' %}" alt="" aria-hidden="true">
             <div class="sidebar-brand-logo">
                 {% if request.empresa and request.empresa.logo %}
@@ -910,6 +938,9 @@
     <script src="{% static 'js/cash_register.js' %}?v=resumen-caja-pos"></script>
     <script src="{% static 'js/toasts.js' %}"></script>
     <script src="{% static 'js/sidebar.js' %}"></script>
+    {% if user.es_dueno and es_dueno_actual and request.empresa and not request.modo_soporte %}
+    <script src="{% static 'js/sidebar_order.js' %}" defer></script>
+    {% endif %}
     <script src="{% static 'js/theme.js' %}"></script>
     {% include 'platform_admin/_mensaje_popup.html' %}
     {% block extra_js %}{% endblock %}
