@@ -193,6 +193,11 @@
                     </div>
                 </div>
 
+                <button type="button" id="posMostrarAgotados" aria-controls="productoGrid"
+                        class="btn btn-sm text-body-secondary px-0 py-1 mb-1">
+                    Mostrar todos los productos
+                </button>
+
                 <!-- Grid de productos -->
                 <div id="productoGrid" class="erp-product-grid">
                     <div class="erp-product-grid-vacio text-muted small py-4 text-center">Cargando productos…</div>
@@ -1076,7 +1081,7 @@ body:has(#posDocumentoTipo:not([disabled])) #posTotalBoton { display: none; }
 <script src="{% static 'js/cantidades.js' %}?v=1"></script>
 <script src="{% static 'js/pos_asistentes.js' %}"></script>
 <script src="{% static 'js/pos_pin_eliminacion.js' %}?v=2"></script>
-<script src="{% static 'js/sale_form.js' %}?v=avisos-cliente-1"></script>
+<script src="{% static 'js/sale_form.js' %}?v=disponibilidad-pos-1"></script>
 {% if venta_exitosa %}<script src="{% static 'js/pos_venta_exitosa.js' %}?v=fondo-desenfocado"></script>{% endif %}
 {% if pagos_glt_demo %}
 

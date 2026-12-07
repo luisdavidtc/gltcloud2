@@ -254,11 +254,20 @@
         return !esCotizacion() && p.inventariable !== false && Number(p.stock) <= 0;
     }
 
+    const botonMostrarAgotados = document.getElementById('posMostrarAgotados');
+    let mostrarAgotados = false;
+
+    function soloProductosDisponibles() {
+        return Boolean(botonMostrarAgotados) && !esCotizacion() && !mostrarAgotados;
+    }
+
     // ================= Autocompletado de productos =================
     const buscarProductos = debounce(function () {
         const q = productoBuscar.value.trim();
         if (q.length < 1) { productoResultados.style.display = 'none'; return; }
-        fetch(productosUrl + '?q=' + encodeURIComponent(q))
+        const params = new URLSearchParams({q});
+        if (soloProductosDisponibles()) params.set('solo_disponibles', '1');
+        fetch(productosUrl + '?' + params)
             .then(r => r.json())
             .then(data => {
                 productoResultados.innerHTML = '';
@@ -1456,6 +1465,14 @@
         });
     }
     productoOrden?.addEventListener('change', () => cargarGrid(1));
+    botonMostrarAgotados?.addEventListener('click', () => {
+        mostrarAgotados = !mostrarAgotados;
+        botonMostrarAgotados.textContent = mostrarAgotados
+            ? 'Mostrar solo productos disponibles'
+            : 'Mostrar todos los productos';
+        cargarGrid(1);
+        if (productoResultados.style.display === 'block') buscarProductos();
+    });
     const POR_PAGINA = 8;
     let categoriaActual = '';
     let paginaActual = 1;
@@ -1474,6 +1491,7 @@
             por_pagina: POR_PAGINA,
             orden: productoOrden?.value || 'nombre',
         });
+        if (soloProductosDisponibles()) params.set('solo_disponibles', '1');
         if (categoriaActual) params.set('categoria', categoriaActual);
         if (ultimaBusquedaGrid) params.set('q', ultimaBusquedaGrid);
 
@@ -1609,11 +1627,13 @@
         }, 300));
     }
 
+    if (botonMostrarAgotados) botonMostrarAgotados.hidden = esCotizacion();
     if (productoGrid) {
         cargarGrid(1);
     }
 
     form.addEventListener('pos:documento-cambiado', () => {
+        if (botonMostrarAgotados) botonMostrarAgotados.hidden = esCotizacion();
         cargarGrid(1);
         if (productoBuscar.value) buscarProductos();
     });
