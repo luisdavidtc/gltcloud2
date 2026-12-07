@@ -3,6 +3,9 @@
 {% block page_title %}Catálogo online{% endblock %}
 {% block content %}
 {% include 'tienda/admin/_nav.html' %}
+{% if request.rol_en_empresa == 'admin' or user.is_superuser %}
+<div class="mb-3"><a class="btn erp-btn-accent" href="{% url 'tienda:catalogo_producto_nuevo' %}">Nuevo producto</a></div>
+{% endif %}
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-4"><input aria-label="Buscar productos" type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, código o marca"></div>
     <div class="col-md-3">
@@ -23,7 +26,7 @@
     </div>
     <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filtrar</button></div>
 </form>
-<p class="text-muted small">Los productos y existencias son los del inventario. Aquí solo decides cuáles se muestran en la tienda; también puedes hacerlo desde la creación/edición del producto.</p>
+<p class="text-muted small">El catálogo comparte los productos del ERP. Aquí puedes crearlos, publicarlos y configurar su disponibilidad bajo pedido.</p>
 <div class="card"><div class="table-responsive">
     <table class="table table-hover mb-0 align-middle">
         <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio</th><th class="text-end">Stock</th><th>En tienda</th><th></th></tr></thead>
@@ -33,7 +36,7 @@
                 <td>{{ fila.pe.producto.nombre }}<div class="small text-muted">{{ fila.pe.producto.categoria.nombre }}</div></td>
                 <td>{{ fila.pe.producto.codigo }}</td>
                 <td class="text-end">${{ fila.pe.precio_venta|floatformat:0 }}</td>
-                <td class="text-end">{{ fila.pe.stock }}</td>
+                <td class="text-end">{% if fila.pe.bajo_pedido %}Bajo pedido · {{ fila.pe.dias_entrega_bajo_pedido }} días{% else %}{{ fila.pe.stock }}{% endif %}</td>
                 <td>
                     {% if fila.pe.visible_en_tienda %}
                         {% if fila.razones %}
@@ -43,6 +46,9 @@
                     {% else %}<span class="badge text-bg-secondary">Oculto</span>{% endif %}
                 </td>
                 <td class="text-end">
+                    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:catalogo_producto_editar' fila.pe.pk %}">Editar</a>
+                    {% endif %}
                     <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:producto_fotos' fila.pe.pk %}" title="Fotos del producto"><i class="bi bi-images" aria-hidden="true"></i> {{ fila.fotos }}<span class="visually-hidden"> fotos adicionales de {{ fila.pe.producto.nombre }}</span></a>
                     {% if request.rol_en_empresa == 'admin' or user.is_superuser %}{% if fila.pe.visible_en_tienda %}
                     <form method="post" action="{% url 'tienda:destacar_producto' fila.pe.pk %}" class="d-inline">

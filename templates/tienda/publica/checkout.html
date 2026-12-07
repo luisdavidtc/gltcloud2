@@ -65,7 +65,7 @@
         <div class="card mb-3"><div class="card-header bg-white fw-semibold">Resumen</div>
             <ul class="list-group list-group-flush">
             {% for l in lineas %}
-                <li class="list-group-item d-flex justify-content-between"><span>{{ l.cantidad }} × {{ l.producto.nombre }}</span><span>${{ l.subtotal|floatformat:0 }}</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>{{ l.cantidad }} × {{ l.producto.nombre }}{% if l.pe.bajo_pedido %}<small class="d-block text-muted">Bajo pedido · {{ l.pe.dias_entrega_bajo_pedido }} días estimados</small>{% endif %}</span><span>${{ l.subtotal|floatformat:0 }}</span></li>
             {% endfor %}
                 {% if cupon_previo %}
                 <li class="list-group-item d-flex justify-content-between"><span>Cupón {{ cupon_previo.codigo }}</span><span>− ${{ descuento_cupon|floatformat:2 }}</span></li>

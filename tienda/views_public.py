@@ -90,7 +90,7 @@ def _lineas(empresa, carrito):
         if pe is None:
             ajustes.append('Un producto de tu carrito ya no está disponible y fue retirado.')
             continue
-        unidades = int(pe.stock)
+        unidades = services.limite_unidades(pe)
         if not unidades:
             ajustes.append(f'Ya no queda una unidad completa de "{pe.producto.nombre}".')
             continue
@@ -99,7 +99,7 @@ def _lineas(empresa, carrito):
             ajustes.append(f'Ajustamos la cantidad de "{pe.producto.nombre}" a las unidades disponibles.')
         subtotal = (pe.precio_venta * cantidad).quantize(Decimal('0.01'))
         total += subtotal
-        lineas.append({'pe': pe, 'producto': pe.producto, 'cantidad': cantidad, 'subtotal': subtotal})
+        lineas.append({'pe': pe, 'producto': pe.producto, 'cantidad': cantidad, 'subtotal': subtotal, 'limite': unidades})
     return lineas, ajustes, total
 
 
@@ -195,7 +195,7 @@ def producto(request, slug, pk):
         Q(producto__producto_base_id=familia) | Q(producto_id=familia),
     )[:81]
     pe.disponibilidad = _disponibilidad(pe)
-    maximo = min(int(pe.stock), services.MAX_UNIDADES_POR_LINEA)
+    maximo = services.limite_unidades(pe)
     presentacion.anotar_productos([pe], slug)
     relacionados = presentacion.anotar_productos(services.relacionados(empresa, config, pe), slug)
     return render(request, 'tienda/publica/producto.html', _base(
@@ -227,7 +227,7 @@ def carrito(request, slug):
 def carrito_agregar(request, slug, pk):
     empresa, config = _tienda(slug)
     pe = services.productos_publicados(empresa).filter(producto_id=pk).first()
-    if pe is None or pe.stock < 1:
+    if pe is None or not services.limite_unidades(pe):
         messages.error(request, 'Ese producto no está disponible.')
         return redirect('tienda_publica:catalogo', slug=slug)
     try:
@@ -235,7 +235,7 @@ def carrito_agregar(request, slug, pk):
     except (TypeError, ValueError):
         cantidad = 1
     actual = _leer_carrito(request, empresa)
-    nueva = min(actual.get(pe.producto_id, 0) + cantidad, int(pe.stock), services.MAX_UNIDADES_POR_LINEA)
+    nueva = min(actual.get(pe.producto_id, 0) + cantidad, services.limite_unidades(pe))
     actual[pe.producto_id] = nueva
     _guardar_carrito(request, empresa, actual)
     messages.success(request, f'"{pe.producto.nombre}" agregado al carrito.')

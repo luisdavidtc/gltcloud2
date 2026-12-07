@@ -17,7 +17,7 @@ sí existen en `inventory`.
 
 from decimal import Decimal
 
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from tenants.models import Alcance
@@ -335,6 +335,16 @@ class ProductoEmpresa(models.Model):
             'y existencias). No afecta al inventario ni al POS.'
         ),
     )
+
+    dias_entrega_bajo_pedido = models.PositiveSmallIntegerField(
+        'Días de entrega estimados', null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+        help_text='Días calendario. Vacío significa que la tienda requiere existencias.',
+    )
+
+    @property
+    def bajo_pedido(self):
+        return self.dias_entrega_bajo_pedido is not None
 
     fecha_habilitado = models.DateTimeField('Fecha de habilitación', auto_now_add=True)
 

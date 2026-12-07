@@ -14,7 +14,7 @@
         <h3 class="tv-card__titulo"><a href="{{ pe.url_producto }}">{{ pe.producto.nombre }}</a></h3>
         <div class="tv-card__precio">${{ pe.precio_venta|floatformat:0 }}</div>
         <div class="tv-card__disp tv-disp--{{ pe.disponibilidad }}">
-            {% if pe.disponibilidad == 'agotado' %}Agotado{% elif pe.disponibilidad == 'pocas' %}En stock · Pocas unidades{% else %}En stock{% endif %}
+            {% if pe.bajo_pedido %}Bajo pedido · {{ pe.dias_entrega_bajo_pedido }} día{{ pe.dias_entrega_bajo_pedido|pluralize }}{% elif pe.disponibilidad == 'agotado' %}Agotado{% elif pe.disponibilidad == 'pocas' %}En stock · Pocas unidades{% else %}En stock{% endif %}
         </div>
         {% if clase == 'tv-merchandising' %}
         <details class="tv-card__quick">
