@@ -92,6 +92,13 @@ TEMAS = {
             fuente='"Jost", sans-serif', fuente_titulos='"Jost", sans-serif',
             icono='bi-journal-text',
         ),
+        Tema(
+            'origen', 'Origen',
+            'Tema colombiano contemporáneo con tipografía Jost, tonos cálidos y favoritos.',
+            primario='#141414', secundario='#141414', acento='#f5f0e8',
+            fuente='"Jost", sans-serif', fuente_titulos='"Jost", sans-serif',
+            icono='bi-bag-heart',
+        ),
     )
 }
 

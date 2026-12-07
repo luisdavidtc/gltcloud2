@@ -1,0 +1,12 @@
+<footer class="origen-footer">
+    <div class="container origen-footer__columnas">
+        <div><strong>{{ config.nombre_visible }}</strong>
+            {% if config.texto_pie %}<p>{{ config.texto_pie }}</p>{% endif %}
+        </div>
+        <nav aria-label="Ayuda">
+            <a href="{{ url_catalogo }}">Catálogo</a>
+            <a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a>
+        </nav>
+        {% include 'tienda/componentes/contacto_pie.html' %}
+    </div>
+</footer>
