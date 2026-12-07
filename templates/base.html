@@ -33,17 +33,22 @@
         }
         #erpSidebar > .nav > .nav-link { flex-shrink: 0; }
         #erpSidebar .sidebar-order-toggle {
-            position: absolute;
-            z-index: 2;
-            inset: .3rem .35rem auto auto;
+            display: inline-grid;
+            place-items: center;
+            min-width: 24px;
+            min-height: 24px;
+            padding: 0;
             border: 0;
             border-radius: .25rem;
-            background: var(--erp-sidebar-surface);
-            color: var(--erp-sidebar-text);
-            padding: .2rem .35rem;
+            background: transparent;
+            color: var(--erp-sidebar-muted);
+            font-size: .7rem;
+            vertical-align: middle;
         }
-        #erpSidebar .sidebar-order-toggle[aria-pressed="true"] {
-            outline: 2px solid var(--erp-sidebar-active);
+        #erpSidebar .sidebar-order-toggle[aria-pressed="true"],
+        #erpSidebar .sidebar-order-toggle:focus-visible {
+            outline: 1px solid currentColor;
+            outline-offset: -2px;
         }
         #erpSidebar > .nav > [draggable="true"] { cursor: grab; }
 
@@ -105,14 +110,6 @@
     <!-- ============ SIDEBAR ============ -->
     <aside class="erp-sidebar" id="erpSidebar">
         <div class="sidebar-brand">
-            {% if user.es_dueno and es_dueno_actual and request.empresa and not request.modo_soporte %}
-            <button type="button" class="sidebar-order-toggle" id="erpSidebarOrder"
-                    data-storage-key="glt-sidebar-order:{{ user.pk }}:{{ request.empresa.pk }}"
-                    aria-pressed="false" aria-label="Ordenar menú"
-                    title="Ordenar menú. Arrastra un módulo o usa las flechas arriba y abajo.">
-                <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
-            </button>
-            {% endif %}
             <img class="sidebar-brand-bg" src="{% static 'img/glt-logo.png' %}" alt="" aria-hidden="true">
             <div class="sidebar-brand-logo">
                 {% if request.empresa and request.empresa.logo %}
@@ -595,6 +592,14 @@
             <i class="bi bi-c-circle"></i> 2026 {{ erp_nombre }}
             <br>
             <span class="text-muted">Versión {{ erp_version }}</span>
+            {% if user.es_dueno and es_dueno_actual and request.empresa and not request.modo_soporte %}
+            <button type="button" class="sidebar-order-toggle" id="erpSidebarOrder"
+                    data-storage-key="glt-sidebar-order:{{ user.pk }}:{{ request.empresa.pk }}"
+                    aria-pressed="false" aria-label="Ordenar menú"
+                    title="Ordenar menú. Arrastra un módulo o usa las flechas arriba y abajo.">
+                <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+            </button>
+            {% endif %}
         </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
