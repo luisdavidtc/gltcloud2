@@ -1,0 +1,26 @@
+<header class="ed-header">
+    {% if config.mostrar_barra_superior and config.mensaje_promocional %}
+    <div class="ed-cinta">{{ config.mensaje_promocional }}</div>
+    {% endif %}
+    <div class="container ed-masthead">
+        <a href="#buscar-tienda" class="ed-buscar" aria-label="Buscar en la tienda">
+            <i class="bi bi-search" aria-hidden="true"></i><span>Buscar</span>
+        </a>
+        {% include 'tienda/componentes/_logo.html' %}
+        <div class="ed-acciones">
+            <a href="{% url 'tienda_publica:seguimiento' slug %}" aria-label="Consultar pedido"><i class="bi bi-person" aria-hidden="true"></i></a>
+            <a href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} unidades">
+                <i class="bi bi-bag" aria-hidden="true"></i> <span aria-hidden="true">{{ carrito_unidades|default:0 }}</span>
+            </a>
+        </div>
+    </div>
+    <nav class="container ed-menu" aria-label="Navegación de la tienda">
+        <a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Catálogo</a>
+        {% for categoria in categorias_menu|slice:":6" %}
+        <a href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ categoria.pk }}">{{ categoria.nombre }}</a>
+        {% endfor %}
+    </nav>
+    <div id="buscar-tienda" class="container ed-buscador">
+        {% include 'tienda/componentes/buscador.html' with clase='encabezado' placeholder='Buscar en el catálogo' %}
+    </div>
+</header>
