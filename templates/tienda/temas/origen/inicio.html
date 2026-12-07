@@ -1,0 +1,35 @@
+<div class="origen-inicio">
+    <section class="origen-hero" aria-labelledby="origen-titulo">
+        <div>
+            <h1 id="origen-titulo">{{ config.eslogan|default:config.nombre_visible }}</h1>
+            {% if config.descripcion %}<p>{{ config.descripcion|truncatechars:180 }}</p>{% endif %}
+            <div class="origen-hero__acciones">
+                <a class="btn btn-tienda" href="{{ url_catalogo }}">Ver la tienda</a>
+                {% if whatsapp_numero %}<a class="btn btn-contorno" href="https://wa.me/{{ whatsapp_numero }}">Escríbenos</a>
+                {% elif config.email_contacto %}<a class="btn btn-contorno" href="mailto:{{ config.email_contacto }}">Escríbenos</a>{% endif %}
+            </div>
+        </div>
+        {% if banners.principal %}
+        <div class="origen-hero__foto">{% include 'tienda/componentes/banner_principal.html' %}</div>
+        {% elif productos_novedades.0.producto.imagen %}
+        <div class="origen-hero__foto"><img src="{{ productos_novedades.0.producto.imagen.url }}" alt="{{ productos_novedades.0.producto.nombre }}"></div>
+        {% endif %}
+    </section>
+    {% if config.mostrar_novedades %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Novedades' productos=productos_novedades ver_mas=url_catalogo %}
+    {% endif %}
+    {% include 'tienda/componentes/categorias_visuales.html' with forma='cuadro' titulo='Compra por categoría' %}
+    {% if config.mostrar_destacados %}
+        {% include 'tienda/componentes/bloque_productos.html' with titulo='Selección de la tienda' productos=productos_destacados es_destacado=True %}
+    {% endif %}
+    {% if config.permite_envio or config.permite_recogida %}
+    <section class="origen-entregas" aria-labelledby="origen-entrega-titulo">
+        <h2 id="origen-entrega-titulo">Entrega y recogida</h2>
+        <ul class="list-unstyled">
+            {% if config.permite_envio %}<li><i class="bi bi-truck" aria-hidden="true"></i> Envío a domicilio</li>{% endif %}
+            {% if config.permite_recogida %}<li><i class="bi bi-shop" aria-hidden="true"></i> Recogida en tienda</li>{% endif %}
+        </ul>
+        {% if config.instrucciones_entrega %}<p>{{ config.instrucciones_entrega|linebreaksbr }}</p>{% endif %}
+    </section>
+    {% endif %}
+</div>
