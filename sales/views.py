@@ -231,8 +231,11 @@ def product_search(request):
 
     # Productos habilitados en esta empresa (propios o del catálogo maestro
     # compartido vía ProductoEmpresa, p. ej. tras un traslado).
+    disponibles = ProductoEmpresa.objects.filter(empresa=empresa, activo=True)
+    if request.GET.get('solo_disponibles') == '1':
+        disponibles = disponibles.filter(Q(stock__gt=0) | Q(producto__inventariable=False))
     productos = Product.objects.filter(
-        pk__in=ProductoEmpresa.objects.filter(empresa=empresa, activo=True).values('producto_id'),
+        pk__in=disponibles.values('producto_id'),
     ).select_related('categoria')
     if request.GET.get('exacto') == '1':
         productos = productos.filter(Q(codigo__iexact=q) | Q(codigo_barras__iexact=q)) if q else productos.none()
