@@ -1,0 +1,23 @@
+<section class="card mb-3" aria-labelledby="guiasEnvioTitulo">
+    <div class="card-header bg-white fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span id="guiasEnvioTitulo">Guías de envío</span>
+        <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:guia_imprimir' pedido.pk %}" target="_blank" rel="noopener">Imprimir guía</a>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'tienda:guia_nueva' pedido.pk %}">Añadir guía</a>
+        </div>
+    </div>
+    {% if guias_envio %}
+    <ul class="list-group list-group-flush">
+        {% for guia in guias_envio %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>{{ guia }}{% if guia.datos.transportadora %} · {{ guia.datos.transportadora }}{% endif %}</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:guia_editar' pedido.pk guia.pk %}">Editar</a>
+                {% if guia.nombre_archivo %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:guia_adjunto' pedido.pk guia.pk %}">Descargar adjunto</a>{% endif %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'tienda:guia_imprimir_individual' pedido.pk guia.pk %}" target="_blank" rel="noopener">Imprimir</a>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>

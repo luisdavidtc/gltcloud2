@@ -65,7 +65,7 @@ Estado = PedidoOnline.Estado
 TRANSICIONES = {
     Estado.PENDIENTE: (Estado.CONFIRMADO, Estado.CANCELADO),
     Estado.CONFIRMADO: (Estado.EN_PREPARACION, Estado.CANCELADO),
-    Estado.EN_PREPARACION: (Estado.LISTO, Estado.CANCELADO),
+    Estado.EN_PREPARACION: (Estado.LISTO, Estado.ENTREGADO, Estado.CANCELADO),
     Estado.LISTO: (Estado.ENVIADO, Estado.ENTREGADO, Estado.CANCELADO),
     Estado.ENVIADO: (Estado.ENTREGADO, Estado.CANCELADO),
     Estado.ENTREGADO: (),

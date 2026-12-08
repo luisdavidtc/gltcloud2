@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía · {{ pedido.numero_display }}</title>
+<style>
+body { max-width: 46rem; margin: 1.5rem auto; padding: 0 1rem; color: #111; font: 14px/1.45 system-ui, sans-serif; }
+section { border: 1px solid #555; padding: .75rem; margin: .7rem 0; overflow-wrap: anywhere; }
+h1,h2,p { margin: 0 0 .4rem; }
+h2 { font-size: 1.05rem; }
+table { width: 100%; border-collapse: collapse; }
+th,td { text-align: left; border-bottom: 1px solid #bbb; padding: .3rem; }
+.firma { margin-top: 2.5rem; }
+@media print { button { display: none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<button type="button" onclick="window.print()">Imprimir guía</button>
+<h1>Guía de envío · {{ pedido.numero_display }}</h1>
+<p>{{ pedido.fecha_creacion|date:"d/m/Y" }}{% if datos.numero %} · Guía {{ datos.numero }}{% endif %}{% if datos.transportadora %} · {{ datos.transportadora }}{% endif %}</p>
+<section><h2>Remitente</h2><p>{{ datos.envia_nombre }}</p><p>{{ datos.envia_direccion }} {{ datos.envia_ciudad }} · {{ datos.envia_telefono }}</p></section>
+<section><h2>Destinatario</h2><p>{{ datos.recibe_nombre }}{% if datos.recibe_documento %} · Doc. {{ datos.recibe_documento }}{% endif %}</p>
+<p>{{ datos.recibe_direccion }} {{ datos.recibe_ciudad }} {{ datos.recibe_departamento }} · {{ datos.recibe_telefono }}</p>
+{% if datos.observaciones %}<p>{{ datos.observaciones|linebreaksbr }}</p>{% endif %}</section>
+<section><h2>Cobro</h2><strong>{{ cobro }}</strong></section>
+<section><h2>Contenido del pedido</h2>
+<table><thead><tr><th>Producto</th><th>SKU</th><th>Cantidad</th></tr></thead><tbody>
+{% for item in items %}<tr><td>{{ item.nombre }}{% for atributo, valor in item.producto.atributos_variante.items %}<br><small>{{ atributo }} · {{ valor }}</small>{% endfor %}</td><td>{{ item.codigo|default:"—" }}</td><td>{{ item.cantidad }}</td></tr>{% endfor %}
+</tbody></table></section>
+<section><h2>Datos del paquete</h2>
+{% if datos.largo or datos.ancho or datos.alto %}<p>Largo × ancho × alto: {{ datos.largo|default:"—" }} × {{ datos.ancho|default:"—" }} × {{ datos.alto|default:"—" }} {{ datos.unidad }}</p>{% endif %}
+{% if datos.peso %}<p>Peso: {{ datos.peso }} {{ datos.unidad_peso }}</p>{% endif %}
+{% if datos.valor_declarado %}<p>Valor declarado: {{ datos.valor_declarado }} {{ pedido.empresa.moneda }}</p>{% endif %}
+{% if datos.fecha_emision %}<p>Emisión: {{ datos.fecha_emision }}</p>{% endif %}
+{% if datos.fecha_estimada %}<p>Entrega estimada: {{ datos.fecha_estimada }}</p>{% endif %}
+<p class="firma">Nombre y firma de quien recibe __________________________ &nbsp; Fecha __________</p>
+</section>
+</body>
+</html>

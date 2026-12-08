@@ -555,6 +555,8 @@ def pedido_detalle(request, pk):
         for valor in services.TRANSICIONES[pedido.estado]
         if not (valor == PedidoOnline.Estado.ENVIADO and pedido.tipo_entrega != PedidoOnline.Entrega.ENVIO)
         and not (domicilio_abierto and valor in (PedidoOnline.Estado.ENVIADO, PedidoOnline.Estado.ENTREGADO, PedidoOnline.Estado.CANCELADO))
+        and (pedido.medio_pago != services.MEDIO_EN_LINEA or pedido.estado_pago == 'aprobado'
+             or valor == PedidoOnline.Estado.CANCELADO)
     ]
     puede_facturar = (
         pedido.estado == PedidoOnline.Estado.ENTREGADO and pedido.venta_id is None
@@ -574,6 +576,7 @@ def pedido_detalle(request, pk):
         'siguientes': siguientes, 'puede_facturar': puede_facturar, 'reparto': reparto,
         'metodos_pago': metodos, 'caja_abierta': caja_abierta, 'seccion_tienda': 'pedidos',
         'pagos': pedido.pagos.all(), 'pago_en_linea': pago_en_linea,
+        'guias_envio': pedido.guias_envio.defer('contenido_archivo'),
     })
 
 

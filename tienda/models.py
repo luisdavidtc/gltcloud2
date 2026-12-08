@@ -514,3 +514,4 @@ class SuscripcionNovedades(models.Model):
 
 
 from .analitica_models import CarritoMedido, VisitaTienda  # noqa: E402,F401
+from .guias_models import GuiaEnvio  # noqa: E402,F401
