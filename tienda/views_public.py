@@ -285,15 +285,17 @@ def checkout(request, slug):
     cupon_previo = None
     descuento = 0
     if request.method == 'POST':
-        from sales.cupones import buscar_cupon
+        from sales.cupones import aplicar_cupon
 
         form = CheckoutForm(request.POST, config=config)
         aplicar = request.POST.get('accion') == 'aplicar_cupon'
         if aplicar:
             try:
-                cupon_previo = buscar_cupon(empresa, request.POST.get('cupon_codigo'))
-                if cupon_previo:
-                    descuento = (total * cupon_previo.porcentaje / 100).quantize(Decimal('0.01'))
+                cupon_previo, descuento, _, _ = aplicar_cupon(
+                    empresa, request.POST.get('cupon_codigo'),
+                    [(linea['producto'], linea['subtotal']) for linea in lineas],
+                    request.POST.get('cliente_documento', ''),
+                )
             except ValueError as exc:
                 messages.error(request, str(exc))
         elif form.is_valid():

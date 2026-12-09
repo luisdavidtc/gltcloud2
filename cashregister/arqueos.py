@@ -266,6 +266,7 @@ def arqueo_pos(request, pk):
         return JsonResponse({'ok': True})
     return render(request, 'cashregister/_arqueo_pos_form.html', {
         'sesion': sesion, 'form': form, 'filas': filas, 'esperado': resumen['saldo_actual'],
+        'convenios': [fila for fila in ventas if fila.get('es_convenio')],
     }, status=422 if request.method == 'POST' else 200)
 
 

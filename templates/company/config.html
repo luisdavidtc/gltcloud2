@@ -462,6 +462,14 @@
                                         <label class="form-check-label" for="activo{{ metodo.pk }}">Activo</label>
                                     </div>
                                 </div>
+                                <details class="col-12"{% if metodo.es_convenio %} open{% endif %}>
+                                    <summary>Convenio, subsidio o bono</summary>
+                                    {% for campo in metodo.form_convenio %}
+                                        {% if campo.name in metodo.form_convenio.campos_convenio %}
+                                        <div class="mt-2">{{ campo.label_tag }} {{ campo }}</div>
+                                        {% endif %}
+                                    {% endfor %}
+                                </details>
                             </div>
                         </div>
                         <div class="modal-footer">
@@ -473,6 +481,28 @@
             </div>
         </div>
         {% endfor %}
+
+        <details class="mt-3" id="cupones"{% if cupon_form.instance.pk %} open{% endif %}>
+            <summary class="fw-semibold">Cupones para POS y Tienda Online</summary>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <a class="btn btn-sm btn-outline-secondary" href="?tab=metodos_pago#cupones">Nuevo cupón</a>
+                {% for cupon in cupones %}
+                <a class="btn btn-sm btn-outline-primary" href="?tab=metodos_pago&amp;cupon={{ cupon.pk }}#cupones">
+                    {{ cupon.codigo }} · {{ cupon.usos }} uso{{ cupon.usos|pluralize }}{% if not cupon.activo %} · Inactivo{% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            <form class="mt-3" method="post" action="{% url 'company:cupon_guardar' %}">
+                {% csrf_token %}
+                <input type="hidden" name="cupon_id" value="{{ cupon_form.instance.pk|default_if_none:'' }}">
+                <div class="row g-2">
+                    {% for campo in cupon_form %}
+                    <div class="col-sm-6 col-lg-4">{{ campo.label_tag }} {{ campo }}</div>
+                    {% endfor %}
+                </div>
+                <button class="btn btn-sm btn-primary mt-3" type="submit">Guardar cupón</button>
+            </form>
+        </details>
 
         <!-- Modal: Crear método de pago -->
         <div class="modal fade" id="modalCrearMetodoPago" tabindex="-1" aria-hidden="true">

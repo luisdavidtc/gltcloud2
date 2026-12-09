@@ -118,6 +118,8 @@ def registrar(metodo, tipo, valor, concepto, *, origen=MovimientoMetodoPago.Orig
     se bloquea la fila del método para que dos egresos simultáneos no
     gasten el mismo dinero. Lanza `ValueError` si el valor no es positivo
     o el saldo no alcanza."""
+    if metodo.es_convenio:
+        raise ValueError('Registra el recaudo del convenio en la cuenta bancaria que recibió la transferencia.')
     valor = Decimal(valor)
     if valor <= 0:
         raise ValueError('El valor del movimiento debe ser mayor que cero.')
@@ -177,7 +179,7 @@ def acreditar_cierre(sesion):
     filas, _ = calcular_ventas_por_metodo(sesion)
     for fila in filas:
         metodo = metodos.get(fila['metodo_pago'])
-        if metodo is None or metodo.afecta_caja or metodo.codigo == CODIGO_CAJA_MAYOR:
+        if metodo is None or fila['es_convenio'] or metodo.afecta_caja or metodo.codigo == CODIGO_CAJA_MAYOR:
             continue  # el efectivo se acredita aparte, como neto, en CAJA MAYOR
         acreditar(metodo, fila['total'], f'Ventas del cierre {sesion.numero} ({fila["cantidad"]} ventas)')
 
@@ -285,7 +287,7 @@ def cuentas_tesoreria(empresa):
     company = Company.para_empresa(empresa)
     excluir = {'credito', 'saldo-favor', 'saldo_favor', 'plan-separe', 'plan_separe'}
     metodos = (
-        company.metodos_pago.filter(activo=True)
+        company.metodos_pago.filter(activo=True, tercero_convenio__isnull=True)
         .exclude(codigo__in=excluir)
         .order_by('orden', 'nombre')
     )

@@ -143,6 +143,8 @@ class Sale(models.Model):
 
     subtotal = models.DecimalField('Subtotal', max_digits=14, decimal_places=2, default=0)
     cupon_codigo = models.CharField('Cupón aplicado', max_length=40, blank=True)
+    cupon_documento = models.CharField(max_length=30, blank=True, editable=False)
+    cupon_productos = models.JSONField(default=list, blank=True, editable=False)
     descuento_porcentaje = models.DecimalField('Descuento (%)', max_digits=5, decimal_places=2, default=0)
     descuento_valor = models.DecimalField('Descuento ($)', max_digits=14, decimal_places=2, default=0)
     iva_porcentaje = models.DecimalField('IVA (%)', max_digits=5, decimal_places=2, default=IVA_POR_DEFECTO)
@@ -315,7 +317,14 @@ class Sale(models.Model):
             factor_descuento = (subtotal - descuento_valor) / subtotal
         else:
             factor_descuento = Decimal('1')
-        iva_valor = (iva_bruto * factor_descuento).quantize(Decimal('0.01'))
+        if self.cupon_productos:
+            elegibles = [it for it in items if it.producto_id in self.cupon_productos]
+            subtotal_elegible = sum((it.subtotal for it in elegibles), Decimal('0'))
+            iva_elegible = sum((it.iva_valor for it in elegibles), Decimal('0'))
+            rebaja_iva = iva_elegible * descuento_valor / subtotal_elegible if subtotal_elegible else 0
+            iva_valor = (iva_bruto - rebaja_iva).quantize(Decimal('0.01'))
+        else:
+            iva_valor = (iva_bruto * factor_descuento).quantize(Decimal('0.01'))
 
         # % de IVA efectivo (promedio ponderado, solo informativo para
         # mostrar en el detalle/impresión; no se usa en ningún cálculo).
@@ -487,6 +496,19 @@ class SalePayment(models.Model):
     )
     valor = models.DecimalField('Valor', max_digits=14, decimal_places=2)
     efectivo_recibido = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    tercero_convenio = models.ForeignKey(
+        'clients.Client', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    cuenta_convenio = models.ForeignKey(
+        'accounting.CuentaContable', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    autorizacion_convenio = models.CharField(max_length=80, blank=True)
+    voucher_convenio = models.CharField(max_length=80, blank=True)
+    beneficiario_convenio = models.CharField(max_length=30, blank=True)
+    extracto_convenio = models.ForeignKey(
+        'accounting.LineaExtracto', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='pagos_convenio',
+    )
 
     @property
     def cambio_entregado(self):
@@ -505,6 +527,12 @@ class SalePayment(models.Model):
             sesion = validar_sesion_actual(self.venta.sesion_caja, self.venta.vendedor, self.venta.empresa,
                                            roles=('admin', 'vendedor', 'cajero', 'tecnico'))
             sesion.validar_metodo(self.metodo_pago)
+            if not self.pk and self.metodo_pago.es_convenio and not (
+                self.cuenta_convenio_id == self.metodo_pago.cuenta_convenio_id
+                and self.tercero_convenio_id == self.metodo_pago.tercero_convenio_id
+                and self.cuenta_convenio_id
+            ):
+                raise ValueError('Registra el convenio desde el cobro del POS con sus datos de autorización.')
             return super().save(*args, **kwargs)
 
     def __str__(self):
@@ -734,7 +762,14 @@ class GarantiaVenta(models.Model):
 class CuponDescuento(models.Model):
     empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
     codigo = models.CharField('Código', max_length=40)
-    porcentaje = models.DecimalField(max_digits=5, decimal_places=2)
+    porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    valor_fijo = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    compra_minima = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    descuento_maximo = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    inicia_en = models.DateTimeField('Válido desde', null=True, blank=True)
+    max_usos_cliente = models.PositiveIntegerField('Límite por documento', null=True, blank=True)
+    producto = models.ForeignKey('inventory.Product', on_delete=models.PROTECT, null=True, blank=True)
+    categoria = models.ForeignKey('inventory.Category', on_delete=models.PROTECT, null=True, blank=True)
     activo = models.BooleanField(default=True)
     vence_en = models.DateTimeField('Vence el', null=True, blank=True)
     max_usos = models.PositiveIntegerField('Límite de usos', null=True, blank=True)
@@ -745,8 +780,11 @@ class CuponDescuento(models.Model):
         verbose_name_plural = 'cupones de descuento'
         constraints = [
             models.UniqueConstraint(fields=['empresa', 'codigo'], name='sales_cupon_codigo_empresa'),
-            models.CheckConstraint(condition=models.Q(porcentaje__gte=Decimal('0.01'), porcentaje__lte=Decimal('99.99')),
-                                   name='sales_cupon_porcentaje_valido'),
+            models.CheckConstraint(
+                condition=(models.Q(porcentaje__gte=Decimal('0.01'), porcentaje__lte=Decimal('99.99'), valor_fijo=0)
+                           | models.Q(porcentaje=0, valor_fijo__gt=0)),
+                name='sales_cupon_importe_valido',
+            ),
         ]
 
     def clean(self):
@@ -759,8 +797,19 @@ class CuponDescuento(models.Model):
             raise ValidationError({'codigo': str(exc)}) from exc
         if not self.codigo:
             raise ValidationError({'codigo': 'Ingresa un código.'})
-        if self.porcentaje is not None and not Decimal('0.01') <= self.porcentaje <= Decimal('99.99'):
-            raise ValidationError({'porcentaje': 'Ingresa un porcentaje entre 0,01 y 99,99.'})
+        if not (
+            self.valor_fijo == 0 and Decimal('0.01') <= (self.porcentaje or 0) <= Decimal('99.99')
+            or self.porcentaje == 0 and (self.valor_fijo or 0) > 0
+        ):
+            raise ValidationError('Indica un porcentaje de 0,01 a 99,99 o un valor fijo positivo.')
+        if (self.compra_minima or 0) < 0 or self.descuento_maximo is not None and self.descuento_maximo <= 0:
+            raise ValidationError('La compra mínima y el tope deben ser importes válidos.')
+        if self.inicia_en and self.vence_en and self.inicia_en >= self.vence_en:
+            raise ValidationError('La vigencia debe terminar después de la fecha de inicio.')
+        for campo in ('producto', 'categoria'):
+            objeto = getattr(self, campo, None)
+            if objeto and objeto.empresa_id != self.empresa_id:
+                raise ValidationError({campo: 'Selecciona un registro de la empresa del cupón.'})
 
     def __str__(self):
         return self.codigo

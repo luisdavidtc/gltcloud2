@@ -88,7 +88,7 @@ def _registrar_efectivo_recibido(venta, recibido):
     SalePayment.objects.filter(pk=pago.pk).update(efectivo_recibido=monto)
 
 
-def _crear_pagos_de_venta(venta, empresa, metodos_pago_ids, valores_pago):
+def _crear_pagos_de_venta(venta, empresa, metodos_pago_ids, valores_pago, *, post=None):
     """Valida y crea las líneas de pago (`SalePayment`) de una venta ya
     guardada y recalculada (`venta.total` definitivo), a partir de los
     arrays paralelos `pago_metodo`/`pago_valor` enviados por el modal
@@ -148,8 +148,13 @@ def _crear_pagos_de_venta(venta, empresa, metodos_pago_ids, valores_pago):
         ultimo_metodo, ultimo_valor = lineas[-1]
         lineas[-1] = (ultimo_metodo, ultimo_valor + diferencia)
 
+    from .convenios import datos_convenio
+
     return [
-        SalePayment.objects.create(venta=venta, metodo_pago=metodo, valor=valor)
+        SalePayment.objects.create(
+            venta=venta, metodo_pago=metodo, valor=valor,
+            **datos_convenio(metodo, empresa, post or {}, mixto=len(lineas) > 1),
+        )
         for metodo, valor in lineas
     ]
 
@@ -410,18 +415,45 @@ def _render_pos(request, template_name, contexto):
 def validar_cupon_pos(request):
     from django.http import HttpResponseNotAllowed
 
-    from .cupones import buscar_cupon
+    from .cupones import aplicar_cupon
 
     if request.method != 'POST':
         return HttpResponseNotAllowed(['POST'])
     empresa = obtener_empresa_actual(request)
     try:
-        cupon = buscar_cupon(empresa, request.POST.get('cupon_codigo'))
+        ids = request.POST.getlist('producto_id')
+        productos = {
+            str(pe.producto_id): pe.producto for pe in ProductoEmpresa.objects.filter(
+                empresa=empresa, producto_id__in=[pk for pk in ids if pk.isascii() and pk.isdecimal() and len(pk) < 19],
+                activo=True,
+            ).select_related('producto')
+        }
+        lineas = []
+        for pk, cantidad, precio, descuento in zip(
+            ids, request.POST.getlist('cantidad'), request.POST.getlist('precio_unitario'),
+            request.POST.getlist('descuento_item'),
+        ):
+            producto = productos.get(pk)
+            if producto is None:
+                continue
+            item = SaleItem(producto=producto, cantidad=cantidad_decimal(cantidad, producto.unidad_medida),
+                            precio_unitario=_to_decimal(precio), descuento=_to_decimal(descuento))
+            if not all(v.is_finite() for v in (item.cantidad, item.precio_unitario, item.descuento)):
+                raise ValueError('Revisa los importes de los productos.')
+            if item.cantidad > 0 and item.calcular_subtotal() > 0:
+                lineas.append((producto, item.subtotal))
+        cliente_pk = request.POST.get('cliente', '')
+        cliente = ClienteEmpresa.objects.filter(
+            empresa=empresa, cliente_id=cliente_pk, activo=True,
+        ).select_related('cliente').first() if cliente_pk.isascii() and cliente_pk.isdecimal() and len(cliente_pk) < 19 else None
+        cupon, descuento, productos, _ = aplicar_cupon(
+            empresa, request.POST.get('cupon_codigo'), lineas, cliente.cliente.documento if cliente else '',
+        )
         if cupon is None:
             raise ValueError('Ingresa el código del cupón.')
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
-    return JsonResponse({'codigo': cupon.codigo, 'porcentaje': str(cupon.porcentaje)})
+    except (ValueError, InvalidOperation) as exc:
+        return JsonResponse({'error': str(exc) or 'Revisa los importes.'}, status=400)
+    return JsonResponse({'codigo': cupon.codigo, 'descuento': str(descuento), 'productos': productos})
 
 
 @login_required
@@ -467,7 +499,7 @@ def sale_create(request):
                 'categorias': Category.objects.filter(
                     pk__in=CategoriaEmpresa.objects.filter(empresa=empresa, activo=True).values('categoria_id'),
                 ).order_by('nombre'),
-                'metodos_pago': sesion_caja.filtrar_metodos(PaymentMethod.activos_de(empresa)),
+                'metodos_pago': sesion_caja.filtrar_metodos(PaymentMethod.activos_de(empresa, incluir_convenios=True)),
             })
 
         if form.is_valid():
@@ -484,7 +516,7 @@ def sale_create(request):
                         messages.error(request, 'La caja del POS cambió. Revisa la caja activa antes de registrar la venta.')
                         return redirect('sales:sale_create')
 
-                    from .cupones import buscar_cupon
+                    from .cupones import aplicar_cupon
 
                     venta = form.save(commit=False)
                     venta.empresa = empresa
@@ -588,17 +620,29 @@ def sale_create(request):
                             )
 
                     # Recalcular totales en el servidor (fuente de verdad)
-                    cupon = buscar_cupon(empresa, request.POST.get('cupon_codigo'), redimir=True)
+                    items = list(venta.items.select_related('producto'))
+                    cupon, descuento, productos, documento = aplicar_cupon(
+                        empresa, request.POST.get('cupon_codigo'),
+                        [(item.producto, item.subtotal) for item in items],
+                        venta.cliente.documento, redimir=True,
+                    )
                     if cupon is not None:
                         venta.cupon_codigo = cupon.codigo
-                        venta.descuento_porcentaje = cupon.porcentaje
-                        venta.save(update_fields=['cupon_codigo', 'descuento_porcentaje'])
+                        venta.cupon_documento = documento
+                        venta.cupon_productos = productos
+                        venta.descuento_porcentaje = 0
+                        venta.descuento_valor = descuento
                     venta.recalcular()
-                    factor = venta.total / venta.subtotal if venta.subtotal > 0 else Decimal('0')
+                    if cupon is not None:
+                        venta.save(update_fields=['cupon_codigo', 'cupon_documento', 'cupon_productos', 'descuento_porcentaje'])
+                    base_cupon = sum(item.subtotal for item in items if item.producto_id in productos)
+                    factor = (1 - descuento / base_cupon if base_cupon else
+                              venta.total / venta.subtotal if venta.subtotal > 0 else Decimal('0'))
                     bajo_costo = []
-                    for item in venta.items.select_related('producto'):
+                    for item in items:
                         costo = item.precio_compra * item.cantidad
-                        neto = (item.subtotal * factor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                        factor_item = 1 if cupon is not None and item.producto_id not in productos else factor
+                        neto = (item.subtotal * factor_item).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                         if costo > 0 and neto < costo:
                             bajo_costo.append(item.producto.nombre)
                     if bajo_costo:
@@ -628,7 +672,9 @@ def sale_create(request):
                         # (`venta.monto_pagado_con`).
                         metodos_pago_ids = request.POST.getlist('pago_metodo')
                         valores_pago = request.POST.getlist('pago_valor')
-                        pagos_creados = _crear_pagos_de_venta(venta, empresa, metodos_pago_ids, valores_pago)
+                        pagos_creados = _crear_pagos_de_venta(
+                            venta, empresa, metodos_pago_ids, valores_pago, post=request.POST,
+                        )
 
                         venta.metodo_pago = (
                             pagos_creados[0].metodo_pago.codigo if len(pagos_creados) == 1
@@ -713,7 +759,7 @@ def sale_create(request):
             defaults={'nombre': 'Cliente', 'apellido': 'Mostrador'},
         )
 
-    metodos = PaymentMethod.activos_de(empresa)
+    metodos = PaymentMethod.activos_de(empresa, incluir_convenios=True)
     if sesion_caja is not None:
         metodos = sesion_caja.filtrar_metodos(metodos)
     venta_exitosa = None
@@ -932,6 +978,9 @@ def sale_void(request, pk):
             venta = Sale.objects.select_for_update().get(pk=venta.pk, empresa=empresa)
             if venta.estado == Sale.Estado.ANULADA:
                 messages.warning(request, 'La venta ya está anulada.')
+                return redirect('sales:sale_detail', pk=venta.pk)
+            if venta.pagos.filter(extracto_convenio__isnull=False).exists():
+                messages.error(request, 'Deshaz el cruce del recaudo del convenio en Contabilidad antes de anular la venta.')
                 return redirect('sales:sale_detail', pk=venta.pk)
             if venta.notas.exists():
                 messages.error(request, 'No se puede anular una venta con notas crédito/débito emitidas.')

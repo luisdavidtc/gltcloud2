@@ -659,7 +659,12 @@
                     {% for metodo in metodos_pago %}
                     <option value="{{ metodo.pk }}" data-metodo-id="{{ metodo.pk }}"
                             data-metodo-nombre="{{ metodo.nombre }}"
-                            data-metodo-codigo="{{ metodo.codigo }}">{{ metodo.nombre }}</option>
+                            data-metodo-codigo="{{ metodo.codigo }}"
+                            {% if metodo.es_convenio %}data-convenio="1"
+                            data-admite-mixto="{{ metodo.admite_mixto|yesno:'1,0' }}"
+                            data-autorizacion="{{ metodo.exige_autorizacion|yesno:'1,0' }}"
+                            data-voucher="{{ metodo.exige_voucher|yesno:'1,0' }}"
+                            data-beneficiario="{{ metodo.exige_beneficiario|yesno:'1,0' }}"{% endif %}>{{ metodo.nombre }}</option>
                     {% endfor %}
                 </select>
                 {% if not metodos_pago %}

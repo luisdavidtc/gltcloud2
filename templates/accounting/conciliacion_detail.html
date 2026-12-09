@@ -21,6 +21,18 @@
   </div>
 </div>
 
+{% if extracto.estado != 'conciliado' and pendientes %}
+{% if pagos_convenio or filtro_convenio %}
+<form class="d-flex flex-wrap gap-2 align-items-center mb-3" method="get" role="search">
+  <label for="buscar-convenio" class="form-label mb-0">Filtrar pagos de convenio</label>
+  <input type="search" class="form-control form-control-sm w-auto" id="buscar-convenio" name="convenio"
+         value="{{ filtro_convenio }}" placeholder="NIT, método o número de venta" maxlength="50">
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Buscar</button>
+  {% if filtro_convenio and not pagos_convenio %}<span class="small text-muted">Sin pagos pendientes con ese filtro.</span>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+
 <div class="row g-3 mb-3">
   <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Saldo inicial</div><div class="fs-5 fw-semibold">${{ extracto.saldo_inicial|importe_cop }}</div></div></div>
   <div class="col-md-3"><div class="erp-card p-3"><div class="text-muted small">Saldo final</div><div class="fs-5 fw-semibold">${{ extracto.saldo_final|importe_cop }}</div></div></div>
@@ -65,6 +77,26 @@
                 </select>
                 <button class="btn btn-sm btn-outline-primary">Conciliar</button>
               </form>
+              {% if pagos_convenio and l.valor > 0 %}
+              <details class="text-start mt-2">
+                <summary class="small">Conciliar convenios</summary>
+                <form method="post" action="{% url 'accounting:conciliacion_linea' l.pk %}" class="vstack gap-2 mt-2">
+                  {% csrf_token %}
+                  <input type="hidden" name="accion" value="convenios">
+                  <label>Pagos del mismo tercero
+                    <select name="pago_convenio" class="form-select form-select-sm" multiple required>
+                      {% for pago in pagos_convenio %}
+                      <option value="{{ pago.pk }}">{{ pago.venta.numero }} · {{ pago.tercero_convenio.nombre_completo }} · {{ pago.metodo_pago.nombre }} · ${{ pago.valor|importe_cop }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>ID de la línea de débito a bancos
+                    <input name="linea_asiento_id" type="number" min="1" class="form-control form-control-sm" required>
+                  </label>
+                  <button class="btn btn-sm btn-outline-primary align-self-start">Cruzar pagos</button>
+                </form>
+              </details>
+              {% endif %}
               {% elif l.conciliado and extracto.estado != 'conciliado' %}
               <form method="post" action="{% url 'accounting:conciliacion_desconciliar' l.pk %}">{% csrf_token %}
                 <button class="btn btn-sm btn-link text-muted">Deshacer</button>

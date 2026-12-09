@@ -184,16 +184,23 @@
                     <dd class="col-5 text-end">{{ venta.vendedor.get_full_name|default:venta.vendedor.username|default:"—" }}</dd>
                     <dt class="col-7 fw-normal text-muted">Método de pago</dt>
                     <dd class="col-5 text-end">{{ venta.forma_pago_display }}</dd>
-                    {% if venta.es_pago_mixto %}
+                    {% for pago in venta.pagos.all %}
+                    {% if venta.es_pago_mixto or pago.tercero_convenio_id %}
                     <dd class="col-12 text-end small text-muted mb-2">
-                        {% for pago in venta.pagos.all %}
                         <div>{{ pago.metodo_pago.nombre }}: $ {{ pago.valor|floatformat:0 }}</div>
-                        {% endfor %}
+                        {% if pago.tercero_convenio_id %}
+                        <div>{{ pago.tercero_convenio.nombre_completo }} ·
+                            {% if venta.estado == 'anulada' %}Anulado{% elif pago.extracto_convenio_id %}Recaudo conciliado{% else %}Pendiente de recaudo{% endif %}
+                        </div>
+                        {% if pago.autorizacion_convenio %}<div>Autorización {{ pago.autorizacion_convenio }}</div>{% endif %}
+                        {% if pago.voucher_convenio %}<div>Voucher {{ pago.voucher_convenio }}</div>{% endif %}
+                        {% endif %}
                     </dd>
                     {% endif %}
+                    {% endfor %}
                     <dt class="col-7 fw-normal text-muted">Subtotal</dt>
                     <dd class="col-5 text-end">$ {{ venta.subtotal|floatformat:0 }}</dd>
-                    <dt class="col-7 fw-normal text-muted">Descuento ({{ venta.descuento_porcentaje|floatformat:0 }}%)</dt>
+                    <dt class="col-7 fw-normal text-muted">Descuento {% if venta.cupon_codigo %}· {{ venta.cupon_codigo }}{% else %}({{ venta.descuento_porcentaje|floatformat:0 }}%){% endif %}</dt>
                     <dd class="col-5 text-end">- $ {{ venta.descuento_valor|floatformat:0 }}</dd>
                     <dt class="col-7 fw-normal text-muted">IVA incluido ({{ venta.iva_porcentaje|floatformat:0 }}%)</dt>
                     <dd class="col-5 text-end">$ {{ venta.iva_valor|floatformat:0 }}</dd>

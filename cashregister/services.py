@@ -275,7 +275,7 @@ def calcular_ventas_por_metodo(sesion):
     agrupado = (
         SalePayment.objects
         .filter(venta__in=sesion.ventas_del_periodo())
-        .values('metodo_pago_id', 'metodo_pago__nombre', 'metodo_pago__codigo')
+        .values('metodo_pago_id', 'metodo_pago__nombre', 'metodo_pago__codigo', 'metodo_pago__tercero_convenio_id')
         .order_by('metodo_pago__orden', 'metodo_pago__nombre')
         .annotate(total=Sum('valor'), cantidad=Count('id'))
     )
@@ -284,6 +284,7 @@ def calcular_ventas_por_metodo(sesion):
             'metodo_pago': fila['metodo_pago_id'],
             'metodo_pago_display': fila['metodo_pago__nombre'],
             'metodo_pago_codigo': fila['metodo_pago__codigo'],
+            'es_convenio': bool(fila['metodo_pago__tercero_convenio_id']),
             'total': fila['total'] or Decimal('0'),
             'cantidad': fila['cantidad'],
         }

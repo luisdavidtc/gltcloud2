@@ -93,16 +93,22 @@ def resumen_pos(request, pk):
     ventas, _ = services.calcular_ventas_por_metodo(sesion)
     if request.GET.get('detalle') == '1':
         por_metodo = {pago['metodo_pago']: pago['total'] for pago in ventas}
-        metodos = sesion.filtrar_metodos(PaymentMethod.activos_de(empresa))
+        metodos = list(sesion.filtrar_metodos(PaymentMethod.activos_de(empresa, incluir_convenios=True)))
+        ids = {metodo.pk for metodo in metodos}
         resumen, _ = services.calcular_resumen_movimientos(sesion)
         return JsonResponse({
             'efectivo_esperado': str(resumen['saldo_actual']),
             'metodos': [
                 {'nombre': metodo.nombre, 'total': f'{por_metodo.get(metodo.pk, 0):.2f}'}
                 for metodo in metodos
+            ] + [
+                {'nombre': fila['metodo_pago_display'], 'total': f"{fila['total']:.2f}"}
+                for fila in ventas if fila['es_convenio'] and fila['metodo_pago'] not in ids
             ],
         })
     for pago in ventas:
+        if pago['es_convenio']:
+            continue
         codigo, nombre = pago['metodo_pago_codigo'], pago['metodo_pago_display']
         nombres = set(slugify(nombre).split('-')) | set(slugify(codigo).split('-'))
         if 'addi' in nombres:
@@ -345,11 +351,12 @@ def session_close(request, pk):
     resumen, _movimientos = _calcular_resumen(sesion)
     ventas, _ = services.calcular_ventas_por_metodo(sesion)
     por_metodo = {fila['metodo_pago']: fila for fila in ventas}
-    metodos = sesion.filtrar_metodos(PaymentMethod.activos_de(empresa))
+    metodos = list(sesion.filtrar_metodos(PaymentMethod.activos_de(empresa, incluir_convenios=True)))
+    ids = {metodo.pk for metodo in metodos}
     ventas_por_metodo = [
         por_metodo.get(metodo.pk, {'metodo_pago_display': metodo.nombre, 'cantidad': 0, 'total': 0})
         for metodo in metodos
-    ]
+    ] + [fila for fila in ventas if fila['es_convenio'] and fila['metodo_pago'] not in ids]
     total_ventas = sum(fila['total'] for fila in ventas_por_metodo)
     return render(request, 'cashregister/session_confirm_close.html', {
         'sesion': sesion,

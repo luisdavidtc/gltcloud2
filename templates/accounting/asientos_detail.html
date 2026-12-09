@@ -37,7 +37,8 @@
         <tbody>
         {% for l in lineas %}
           <tr>
-            <td><code>{{ l.cuenta.codigo }}</code> {{ l.cuenta.nombre }}{% if l.descripcion %}<div class="small text-muted">{{ l.descripcion }}</div>{% endif %}</td>
+            <td><code>{{ l.cuenta.codigo }}</code> {{ l.cuenta.nombre }}
+                {% if l.debito %}<span class="small text-muted">· Línea #{{ l.pk }}</span>{% endif %}{% if l.descripcion %}<div class="small text-muted">{{ l.descripcion }}</div>{% endif %}</td>
             <td class="text-end">{% if l.debito %}${{ l.debito|importe_cop }}{% endif %}</td>
             <td class="text-end">{% if l.credito %}${{ l.credito|importe_cop }}{% endif %}</td>
           </tr>

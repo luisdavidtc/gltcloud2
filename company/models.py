@@ -419,6 +419,16 @@ class PaymentMethod(models.Model):
         help_text='Indica si este método representa entrada de efectivo físico (ej. Efectivo). Solo debería marcarse en métodos realmente en billetes/monedas.',
     )
     activo = models.BooleanField('Activo', default=True)
+    tercero_convenio = models.ForeignKey(
+        'clients.Client', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    cuenta_convenio = models.ForeignKey(
+        'accounting.CuentaContable', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    exige_autorizacion = models.BooleanField(default=False)
+    exige_voucher = models.BooleanField(default=False)
+    exige_beneficiario = models.BooleanField(default=False)
+    admite_mixto = models.BooleanField(default=True)
     orden = models.PositiveIntegerField('Orden', default=0)
     fecha_creacion = models.DateTimeField('Fecha de creación', auto_now_add=True)
 
@@ -438,6 +448,10 @@ class PaymentMethod(models.Model):
             from django.utils.text import slugify
             self.codigo = slugify(self.nombre)[:50]
         super().save(*args, **kwargs)
+
+    @property
+    def es_convenio(self):
+        return bool(self.tercero_convenio_id)
 
     @property
     def en_uso(self):
@@ -471,13 +485,16 @@ class PaymentMethod(models.Model):
             )
 
     @classmethod
-    def activos_de(cls, empresa):
+    def activos_de(cls, empresa, *, incluir_convenios=False):
         """Métodos de pago activos de la empresa, en el orden de
         despliegue configurado (para el modal de pago del POS). CAJA MAYOR
         no se ofrece: es una cuenta interna de saldo, no un medio con el
         que un cliente pague (ver `company.tesoreria`)."""
         company = Company.para_empresa(empresa)
-        return company.metodos_pago.filter(activo=True).exclude(codigo='caja-mayor').order_by('orden', 'nombre')
+        metodos = company.metodos_pago.filter(activo=True).exclude(codigo='caja-mayor')
+        if not incluir_convenios:
+            metodos = metodos.filter(tercero_convenio__isnull=True)
+        return metodos.order_by('orden', 'nombre')
 
     @classmethod
     def por_codigo(cls, empresa, codigo):

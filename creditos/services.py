@@ -171,8 +171,13 @@ def registrar_venta_financiada(venta, empresa, usuario, post, forma='credito'):
             )
         _ajustar_saldo_cliente(cliente, empresa, saldo)
 
+    from sales.convenios import datos_convenio
+
     for metodo, valor in lineas:
-        SalePayment.objects.create(venta=venta, metodo_pago=metodo, valor=valor)
+        SalePayment.objects.create(
+            venta=venta, metodo_pago=metodo, valor=valor,
+            **datos_convenio(metodo, empresa, post, mixto=True),
+        )
     SalePayment.objects.create(venta=venta, metodo_pago=metodo_sistema(empresa, forma), valor=saldo)
 
     venta.metodo_pago = Sale.MetodoPago.CREDITO if not lineas else Sale.MetodoPago.MIXTO

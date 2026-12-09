@@ -59,6 +59,8 @@ def cambiar_forma_pago(venta, usuario, lineas, motivo):
     if sum((v for _, v in lineas), Decimal('0')) != venta.total:
         raise ValueError(f'Los pagos deben sumar exactamente el total de la venta (${venta.total}).')
     anteriores = list(venta.pagos.select_related('metodo_pago'))
+    if any(p.tercero_convenio_id for p in anteriores) or any(m.es_convenio for m, _ in lineas):
+        raise ValueError('Los pagos de convenios requieren revisión contable y conservan su autorización original.')
     if any(p.metodo_pago.codigo == CODIGO_CREDITO for p in anteriores):
         raise ValueError('Esta venta tiene una porción a crédito; ese saldo no se cambia desde aquí.')
 

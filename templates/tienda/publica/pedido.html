@@ -32,7 +32,7 @@
         </tbody>
         <tfoot>
             {% if pedido.cupon_codigo %}
-            <tr><th>Cupón {{ pedido.cupon_codigo }} ({{ pedido.cupon_porcentaje|floatformat:-2 }} %)</th>
+            <tr><th>Cupón {{ pedido.cupon_codigo }} {% if pedido.cupon_porcentaje %}({{ pedido.cupon_porcentaje|floatformat:-2 }} %){% endif %}</th>
                 <td class="text-end"></td></tr>
             {% endif %}
             <tr><th>Total</th><th class="text-end">${{ pedido.total|floatformat:-2 }}</th></tr>

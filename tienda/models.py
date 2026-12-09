@@ -319,6 +319,9 @@ class PedidoOnline(models.Model):
     notas_cliente = models.TextField('Notas del cliente', blank=True)
 
     cupon_codigo = models.CharField('Cupón aplicado', max_length=40, blank=True)
+    cupon_documento = models.CharField(max_length=30, blank=True, editable=False)
+    cupon_productos = models.JSONField(default=list, blank=True, editable=False)
+    cupon_descuento = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     cupon_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     subtotal = models.DecimalField('Subtotal', max_digits=14, decimal_places=2, default=0)
     total = models.DecimalField('Total', max_digits=14, decimal_places=2, default=0)

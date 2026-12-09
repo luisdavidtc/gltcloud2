@@ -495,10 +495,14 @@ def crear_pedido(empresa, lineas, datos, clave=None, *, enlace_admin=None):
         )
         subtotal += linea
 
-    from sales.cupones import buscar_cupon
+    from sales.cupones import aplicar_cupon
 
     try:
-        cupon = buscar_cupon(empresa, datos.get('cupon_codigo'), redimir=True)
+        cupon, descuento, productos, documento = aplicar_cupon(
+            empresa, datos.get('cupon_codigo'),
+            [(item.producto, item.subtotal) for item in pedido.items.select_related('producto')],
+            pedido.cliente_documento, redimir=True,
+        )
     except ValueError as exc:
         raise TiendaError(str(exc)) from exc
     pedido.subtotal = subtotal
@@ -506,12 +510,13 @@ def crear_pedido(empresa, lineas, datos, clave=None, *, enlace_admin=None):
     if cupon is not None:
         pedido.cupon_codigo = cupon.codigo
         pedido.cupon_porcentaje = cupon.porcentaje
-        descuento = (subtotal * cupon.porcentaje / Decimal('100')).quantize(Decimal('0.01'))
+        pedido.cupon_documento = documento
+        pedido.cupon_productos = productos
+        pedido.cupon_descuento = descuento
         pedido.total -= descuento
-        if pedido.total <= 0:
-            raise TiendaError('El importe final del pedido debe ser mayor que cero.')
     pedido.stock_reservado = True
-    pedido.save(update_fields=['subtotal', 'total', 'cupon_codigo', 'cupon_porcentaje', 'stock_reservado', 'fecha_actualizacion'])
+    pedido.save(update_fields=['subtotal', 'total', 'cupon_codigo', 'cupon_porcentaje', 'cupon_documento', 'cupon_productos',
+                               'cupon_descuento', 'stock_reservado', 'fecha_actualizacion'])
     _evento(pedido, '', Estado.PENDIENTE, nota='Pedido recibido desde la tienda online')
     destinatario = (config.email_contacto or empresa.email or '').strip()
     if destinatario:
@@ -627,7 +632,10 @@ def facturar_pedido(pedido_id, empresa, usuario, metodo_pago_id):
     venta = Sale(
         empresa=empresa, cliente=_cliente_para(pedido), vendedor=usuario, sesion_caja=sesion,
         estado=Sale.Estado.COMPLETADA, observaciones=f'Pedido tienda online {pedido.numero_display}',
-        cupon_codigo=pedido.cupon_codigo, descuento_porcentaje=pedido.cupon_porcentaje,
+        cupon_codigo=pedido.cupon_codigo, cupon_productos=pedido.cupon_productos,
+        cupon_documento=pedido.cupon_documento,
+        descuento_porcentaje=0 if pedido.cupon_productos else pedido.cupon_porcentaje,
+        descuento_valor=pedido.cupon_descuento,
     )
     venta.save()
     venta.asignar_numero_factura()

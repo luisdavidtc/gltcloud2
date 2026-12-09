@@ -270,15 +270,55 @@ class PaymentMethodForm(forms.ModelForm):
     empresa actual, nunca este formulario); `orden` se gestiona con los
     botones de subir/bajar del listado."""
 
+    campos_convenio = ('tercero_convenio', 'cuenta_convenio', 'exige_autorizacion',
+                       'exige_voucher', 'exige_beneficiario', 'admite_mixto')
+
+    def __init__(self, *args, company=None, **kwargs):
+        from accounting.models import CuentaContable
+        from clients.models import Client
+
+        super().__init__(*args, **kwargs)
+        company = company or (self.instance.company if self.instance.company_id else None)
+        empresa = company.empresa if company else None
+        self.fields['tercero_convenio'].queryset = Client.objects.filter(empresa=empresa) if empresa else Client.objects.none()
+        self.fields['cuenta_convenio'].queryset = (
+            CuentaContable.objects.filter(empresa=empresa, activa=True, acepta_movimiento=True, clase='1')
+            if empresa else CuentaContable.objects.none()
+        )
+
+    def clean(self):
+        datos = super().clean()
+        tercero, cuenta = datos.get('tercero_convenio'), datos.get('cuenta_convenio')
+        if bool(tercero) != bool(cuenta):
+            raise forms.ValidationError('Indica el tercero y la cuenta puente para configurar un convenio.')
+        from django.utils.text import slugify
+
+        codigo = datos.get('codigo') or slugify(datos.get('nombre', ''))
+        if tercero and (datos.get('afecta_caja') or codigo in {
+            'efectivo', 'credito', 'plan_separe', 'plan-separe', 'saldo-favor', 'saldo_favor', 'caja-mayor', 'wompi',
+        }):
+            raise forms.ValidationError('Usa un método propio para el convenio y deja desactivado Afecta caja.')
+        if self.instance.pk and bool(tercero) != self.instance.es_convenio:
+            if self.instance.en_uso or self.instance.movimientos.exists():
+                raise forms.ValidationError('Crea un método nuevo para cambiar la clase de un medio de pago ya usado.')
+        return datos
+
     class Meta:
         model = PaymentMethod
-        fields = ('nombre', 'codigo', 'icono', 'afecta_caja', 'activo')
+        fields = ('nombre', 'codigo', 'icono', 'afecta_caja', 'activo', 'tercero_convenio',
+                  'cuenta_convenio', 'exige_autorizacion', 'exige_voucher', 'exige_beneficiario', 'admite_mixto')
         widgets = {
             'nombre': _TEXT,
             'codigo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Se genera solo si se deja en blanco'}),
             'icono': forms.TextInput(attrs={'class': 'form-control', 'maxlength': 10, 'placeholder': '💳'}),
             'afecta_caja': _CHECK,
             'activo': _CHECK,
+            'tercero_convenio': forms.Select(attrs={'class': 'form-select'}),
+            'cuenta_convenio': forms.Select(attrs={'class': 'form-select'}),
+            'exige_autorizacion': _CHECK,
+            'exige_voucher': _CHECK,
+            'exige_beneficiario': _CHECK,
+            'admite_mixto': _CHECK,
         }
         help_texts = {
             'afecta_caja': 'Márcalo solo si este método entrega dinero físico (ej. Efectivo): suma al saldo de caja.',

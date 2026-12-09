@@ -515,6 +515,8 @@
     // del subtotal para mostrarlo (efectos tributarios/informativos).
     function recalcularTotales() {
         let subtotal = 0;
+        let ivaElegible = 0;
+        let baseElegible = 0;
         let ivaBruto = 0; // IVA contenido en el subtotal, antes del descuento global
         itemsBody.querySelectorAll('.item-fila').forEach(fila => {
             const cant = Number(fila.querySelector('.cantidad').value || fila.dataset.cantidadValida) || 0;
@@ -525,17 +527,28 @@
             const lineaBase = ivaPct > 0 ? (lineaSubtotal / (1 + ivaPct / 100)) : lineaSubtotal;
             subtotal += lineaSubtotal;
             ivaBruto += (lineaSubtotal - lineaBase);
+            if (cuponAplicado?.productos.includes(Number(fila.querySelector('.prod-id').value))) {
+                baseElegible += lineaSubtotal;
+                ivaElegible += lineaSubtotal - lineaBase;
+            }
         });
 
+        if (cuponAplicado && cuponAplicado.firma !== datosCupon().toString()) {
+            quitarCupon(false);
+            cuponMensaje.textContent = 'El carrito o cliente cambió. Aplica el cupón otra vez.';
+        }
         const descPct = parseFloat(descPctInput.value) || 0;
         // Los importes llegan en centavos. Redondeo a par, como Decimal en Django.
         const numerador = Math.round(subtotal * 100) * Math.round(descPct * 100);
         const resto = numerador % 10000;
         const base = Math.floor(numerador / 10000);
-        const descValor = (base + Number(resto > 5000 || (resto === 5000 && base % 2 === 1))) / 100;
+        const descValor = cuponAplicado?.descuento ?? (base + Number(resto > 5000 || (resto === 5000 && base % 2 === 1))) / 100;
         const total = Math.max(Math.round((subtotal - descValor) * 100) / 100, 0);
         const factorDescuento = subtotal > 0 ? (total / subtotal) : 1;
-        const ivaValor = Math.round(ivaBruto * factorDescuento * 100) / 100;
+        const ivaNeto = cuponAplicado && baseElegible
+            ? ivaBruto - ivaElegible * descValor / baseElegible
+            : ivaBruto * factorDescuento;
+        const ivaValor = Math.round(ivaNeto * 100) / 100;
 
         const subtotalSinIva = Math.round((subtotal - ivaBruto) * 100) / 100;
         const baseNeta = Math.round((total - ivaValor) * 100) / 100;
@@ -547,7 +560,7 @@
         if (importeTotalBoton) importeTotalBoton.textContent = resTotal.textContent;
 
         guardarCarrito();
-        return { subtotal, descValor, ivaValor, total };
+        return { subtotal, descValor, ivaValor, total, baseElegible };
     }
 
     if (descPctInput) descPctInput.addEventListener('input', recalcularTotales);
@@ -562,8 +575,20 @@
     const cuponImagen = document.getElementById('posCuponImagen');
     let descuentoPrevio = null;
     let intentoCupon = 0;
+    let cuponAplicado = null;
 
-    function quitarCupon() {
+    function datosCupon() {
+        const valores = new URLSearchParams();
+        valores.set('cupon_codigo', cuponEntrada.value.trim());
+        valores.set('cliente', clienteSelect.value);
+        for (const campo of itemsBody.querySelectorAll('.prod-id, .cantidad, .precio, .descuento')) {
+            valores.append(campo.name, campo.value || (campo.matches('.cantidad') ? campo.closest('.item-fila').dataset.cantidadValida : '') || '0');
+        }
+        return valores;
+    }
+
+    function quitarCupon(recalcular = true) {
+        cuponAplicado = null;
         intentoCupon++;
         cuponCodigo.value = '';
         cuponMensaje.textContent = '';
@@ -573,7 +598,7 @@
             descPctInput.value = descuentoPrevio;
             descPctInput.readOnly = false;
             descuentoPrevio = null;
-            recalcularTotales();
+            if (recalcular) recalcularTotales();
         }
     }
 
@@ -585,20 +610,22 @@
         cuponAplicar.disabled = true;
         try {
             const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+            const parametros = datosCupon();
             const respuesta = await fetch(form.dataset.cuponUrl, {
                 method: 'POST',
                 headers: {'X-CSRFToken': csrf},
-                body: new URLSearchParams({cupon_codigo: codigo}),
+                body: parametros,
             });
             const datos = await respuesta.json();
-            if (intento !== intentoCupon) return;
+            if (intento !== intentoCupon || parametros.toString() !== datosCupon().toString()) return;
             if (!respuesta.ok) throw new Error(datos.error || 'No se pudo validar el cupón.');
             descuentoPrevio = descPctInput.value;
-            descPctInput.value = datos.porcentaje;
+            descPctInput.value = '0';
             descPctInput.readOnly = true;
             cuponCodigo.value = datos.codigo;
             cuponEntrada.value = datos.codigo;
-            cuponMensaje.textContent = datos.codigo + ' · ' + Number(datos.porcentaje).toLocaleString('es-CO') + ' % aplicado';
+            cuponAplicado = {descuento: Number(datos.descuento), productos: datos.productos, firma: datosCupon().toString()};
+            cuponMensaje.textContent = datos.codigo + ' · ' + formatear(cuponAplicado.descuento) + ' de descuento';
             cuponQuitar.hidden = false;
             recalcularTotales();
         } catch (error) {
@@ -682,14 +709,16 @@
     });
     window.addEventListener('pageshow', () => { enviandoVenta = false; });
 
-    function mostrarBloqueoPorCosto({subtotal, total}) {
+    function mostrarBloqueoPorCosto({subtotal, total, descValor, baseElegible}) {
         const factor = subtotal > 0 ? total / subtotal : 0;
         const productos = [...itemsBody.querySelectorAll('.item-fila')].filter(fila => {
             const costo = Number(fila.dataset.precioCompra);
             const unidades = Number(fila.querySelector('.cantidad').value);
             const precio = Number(fila.querySelector('.precio').value);
             const descuento = Number(fila.querySelector('.descuento').value);
-            const ventaNeta = Math.max(precio * unidades - descuento, 0) * factor;
+            const aplica = cuponAplicado?.productos.includes(Number(fila.querySelector('.prod-id').value));
+            const factorItem = cuponAplicado ? (aplica && baseElegible ? 1 - descValor / baseElegible : 1) : factor;
+            const ventaNeta = Math.max(precio * unidades - descuento, 0) * factorItem;
             return costo > 0 && unidades > 0 && Math.round(ventaNeta * 100) < Math.round(costo * unidades * 100);
         }).map(fila => fila.querySelector('.nombre-prod').textContent.trim());
         const bloqueada = productos.length > 0;
@@ -729,6 +758,7 @@
     });
 
     function validarAntesDeConfirmar() {
+        if (cuponAplicado) recalcularTotales();
         if ([...itemsBody.querySelectorAll('.item-fila')].some(fila =>
             fila.dataset.inventariable !== 'false' &&
             Number(fila.querySelector('.cantidad').value) > Number(fila.dataset.stock))) {
@@ -1183,6 +1213,15 @@
                     <div class="small text-muted mt-2">Cupo disponible: <strong>${formatear(cupo)}</strong></div>
                     <div class="text-danger small mt-1 d-none" id="pagoAvisoCupo${idx}">Cupo insuficiente para esta línea.</div>`;
             }
+            if (linea.convenio) {
+                extra += Object.entries(linea.campos).map(([campo, obligatorio]) => `
+                    <label class="form-label small mt-2 mb-0">
+                        ${{autorizacion: 'Autorización', voucher: 'Número de voucher', beneficiario: 'Documento del beneficiario'}[campo]}
+                        <input type="text" class="form-control form-control-sm linea-convenio" data-idx="${idx}"
+                            data-campo="${campo}" maxlength="${campo === 'beneficiario' ? 30 : 80}"
+                            ${obligatorio ? 'required' : ''}>
+                    </label>`).join('');
+            }
             return `
                 <div class="erp-linea-pago">
                     <div class="erp-linea-pago-header">
@@ -1194,6 +1233,12 @@
                 </div>`;
         }).join('');
 
+        lineasPagoContenedor.querySelectorAll('.linea-convenio').forEach(input => {
+            const linea = lineasPago[Number(input.dataset.idx)];
+            const campo = input.dataset.campo;
+            input.value = linea.referencias[campo] || '';
+            input.addEventListener('input', () => { linea.referencias[campo] = input.value.trim(); });
+        });
         lineasPagoContenedor.querySelectorAll('.linea-metodo-nombre').forEach((etiqueta, idx) => {
             etiqueta.textContent = lineasPago[idx].nombre;
         });
@@ -1319,6 +1364,12 @@
                 id: boton.dataset.metodoId,
                 nombre: boton.dataset.metodoNombre,
                 codigo: codigo,
+                convenio: boton.dataset.convenio === '1',
+                admiteMixto: boton.dataset.admiteMixto !== '0',
+                campos: Object.fromEntries(['autorizacion', 'voucher', 'beneficiario'].map(
+                    campo => [campo, boton.dataset[campo] === '1'],
+                )),
+                referencias: {},
                 valor: valorInicial,
                 recibido: codigo === 'efectivo' ? valorInicial : null,
             });
@@ -1363,6 +1414,24 @@
     }
 
     function puedeFinalizarVenta() {
+        if (cuponAplicado && cuponAplicado.firma !== datosCupon().toString()) {
+            avisoPagoIncompleto.textContent = 'El cliente o el carrito cambió. Vuelve a validar el cupón.';
+            avisoPagoIncompleto.classList.remove('d-none');
+            return false;
+        }
+        for (const linea of lineasPago) {
+            if (!linea.convenio) continue;
+            if (!linea.admiteMixto && (creditoActivo() || lineasPago.length > 1)) {
+                avisoPagoIncompleto.textContent = linea.nombre + ' solo admite pago individual.';
+                avisoPagoIncompleto.classList.remove('d-none');
+                return false;
+            }
+            if (Object.keys(linea.campos).some(campo => linea.campos[campo] && !linea.referencias[campo])) {
+                avisoPagoIncompleto.textContent = 'Completa los datos requeridos del convenio ' + linea.nombre + '.';
+                avisoPagoIncompleto.classList.remove('d-none');
+                return false;
+            }
+        }
         if (creditoActivo()) return puedeFinalizarVentaCredito();
         if (lineasPago.length === 0) {
             avisoSinMetodo.classList.remove('d-none');
@@ -1413,6 +1482,15 @@
               (creditoVence && creditoVence.value ? '<input type="hidden" name="fecha_vencimiento" value="' + creditoVence.value + '">' : '') +
               camposCuotasCredito()
             : '');
+        for (const linea of lineasPago.filter(pago => pago.convenio)) {
+            for (const [campo, valor] of Object.entries(linea.referencias)) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'pago_' + campo + '_' + linea.id;
+                input.value = valor;
+                pagosHiddenInputs.appendChild(input);
+            }
+        }
         form.requestSubmit ? form.requestSubmit() : form.submit();
     }
 

@@ -26,6 +26,14 @@
         </table>
     </div>
     {% endif %}
+    {% if convenios %}
+    <h3 class="h6 mt-4">Ventas por convenio</h3>
+    <dl class="small">
+        {% for convenio in convenios %}
+        <div class="d-flex justify-content-between gap-2"><dt>{{ convenio.metodo_pago_display }}</dt><dd>${{ convenio.total|floatformat:2 }}</dd></div>
+        {% endfor %}
+    </dl>
+    {% endif %}
     <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
         <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-outline-secondary btn-sm" href="{% url 'cashregister:session_detail' sesion.pk %}">Ver sesión</a>

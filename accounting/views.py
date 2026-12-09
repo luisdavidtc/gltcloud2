@@ -1157,6 +1157,15 @@ def conciliacion_detail(request, pk):
     lineas = list(extracto.lineas.all())
     pendientes = sum(1 for l in lineas if not l.conciliado)
     movimientos = mov.movimientos_tesoreria_periodo(extracto)
+    pagos = mov.pagos_convenio_pendientes(empresa)
+    filtro = request.GET.get('convenio', '').strip()[:50]
+    if filtro:
+        from django.db.models import Q
+
+        criterio = Q(tercero_convenio__documento__icontains=filtro) | Q(metodo_pago__nombre__icontains=filtro)
+        if filtro.isascii() and filtro.isdecimal() and len(filtro) <= 9:
+            criterio |= Q(venta__invoice_number=int(filtro))
+        pagos = pagos.filter(criterio)
     return render(request, 'accounting/conciliacion_detail.html', {
         'titulo': f'Extracto · {extracto.metodo_pago.nombre}',
         'seccion_activa': 'contabilidad',
@@ -1164,6 +1173,10 @@ def conciliacion_detail(request, pk):
         'lineas': lineas,
         'pendientes': pendientes,
         'movimientos': movimientos,
+        'filtro_convenio': filtro,
+        'pagos_convenio': pagos.select_related(
+            'venta', 'tercero_convenio', 'metodo_pago',
+        ).order_by('-pk')[:100],
     })
 
 
@@ -1214,11 +1227,17 @@ def conciliacion_linea(request, linea_id):
     empresa = obtener_empresa_actual(request)
     linea = get_object_or_404(LineaExtracto, pk=linea_id, extracto__empresa=empresa)
     try:
-        mov.conciliar_linea(
-            linea,
-            movimiento_id=request.POST.get('movimiento_id') or None,
-            linea_asiento_id=request.POST.get('linea_asiento_id') or None,
-        )
+        if request.POST.get('accion') == 'convenios':
+            ids = request.POST.getlist('pago_convenio')
+            if any(not pk.isascii() or not pk.isdecimal() or len(pk) > 18 for pk in ids):
+                raise ValueError('Selecciona pagos válidos.')
+            mov.conciliar_convenios(linea, [int(pk) for pk in ids], request.POST.get('linea_asiento_id'))
+        else:
+            mov.conciliar_linea(
+                linea,
+                movimiento_id=request.POST.get('movimiento_id') or None,
+                linea_asiento_id=request.POST.get('linea_asiento_id') or None,
+            )
         messages.success(request, 'Línea conciliada.')
     except ValueError as e:
         messages.error(request, str(e))

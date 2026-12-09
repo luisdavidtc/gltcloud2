@@ -138,13 +138,17 @@ def crear_nota_credito(venta, usuario, devoluciones, motivo, detalle='', metodo=
         raise ValueError('Indica al menos una unidad a devolver.')
 
     base = sum((i.subtotal for i in items.values()), CERO) or Decimal('1')
-    ratio = venta.total / base                                  # incluye el descuento global de la venta
+    ratio = venta.total / base
+    base_cupon = sum((i.subtotal for i in items.values() if i.producto_id in venta.cupon_productos), CERO)
     ya_acreditado = NotaVenta.objects.filter(venta=venta, tipo=NotaVenta.Tipo.CREDITO).aggregate(s=Sum('valor'))['s'] or CERO
     detalle_lineas, valor = [], CERO
     for item, cant in lineas:
         resto_total = cant + _devuelto(item) == item.cantidad
-        unitario = (item.subtotal * ratio / item.cantidad).quantize(CENTAVO)
-        sub = (item.subtotal * ratio - unitario * _devuelto(item)).quantize(CENTAVO) if resto_total else unitario * cant
+        ratio_item = ratio
+        if base_cupon:
+            ratio_item = 1 - venta.descuento_valor / base_cupon if item.producto_id in venta.cupon_productos else 1
+        unitario = (item.subtotal * ratio_item / item.cantidad).quantize(CENTAVO)
+        sub = (item.subtotal * ratio_item - unitario * _devuelto(item)).quantize(CENTAVO) if resto_total else unitario * cant
         detalle_lineas.append((item, cant, unitario, sub))
         valor += sub
     if ya_acreditado + valor > venta.total:

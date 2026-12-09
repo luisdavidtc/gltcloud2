@@ -132,10 +132,21 @@ def company_config(request):
         metodos = list(company.metodos_pago.filter(activo=not ver_inactivos).order_by('orden', 'nombre'))
         for metodo in metodos:
             metodo.saldo_actual = tesoreria.saldo(metodo)
+            metodo.form_convenio = PaymentMethodForm(instance=metodo, auto_id=f'metodo_{metodo.pk}_%s')
         contexto['metodos_pago'] = metodos
         contexto['ver_metodos_inactivos'] = ver_inactivos
         contexto['puede_desactivar_catalogo'] = es_dueno(request) and not ver_inactivos and bool(metodos)
-        contexto['metodo_pago_form'] = PaymentMethodForm()
+        contexto['metodo_pago_form'] = PaymentMethodForm(company=company)
+        from sales.forms_cupones import CuponDescuentoForm
+        from sales.models import CuponDescuento
+
+        cupones = CuponDescuento.objects.filter(empresa=company.empresa).order_by('codigo')
+        contexto['cupones'] = cupones
+        seleccion = request.GET.get('cupon', '')
+        cupon = None
+        if seleccion.isascii() and seleccion.isdecimal() and len(seleccion) < 19:
+            cupon = cupones.filter(pk=seleccion).first()
+        contexto['cupon_form'] = CuponDescuentoForm(empresa=company.empresa, instance=cupon, auto_id='cupon_%s')
     return render(request, 'company/config.html', contexto)
 
 
@@ -153,7 +164,7 @@ def payment_method_create(request):
     empresa_actual = obtener_empresa_actual(request)
     company = Company.para_empresa(empresa_actual)
     if request.method == 'POST':
-        form = PaymentMethodForm(request.POST)
+        form = PaymentMethodForm(request.POST, company=company)
         if form.is_valid():
             metodo = form.save(commit=False)
             metodo.company = company
@@ -170,6 +181,35 @@ def payment_method_create(request):
                 for error in errores:
                     messages.error(request, error)
     return redirect(f"{reverse('company:config')}?tab=metodos_pago")
+
+
+@admin_required
+@require_POST
+def cupon_guardar(request):
+    from sales.forms_cupones import CuponDescuentoForm
+    from sales.models import CuponDescuento
+
+    empresa = obtener_empresa_actual(request)
+    pk = request.POST.get('cupon_id', '')
+    destino = f"{reverse('company:config')}?tab=metodos_pago"
+    if pk and (not pk.isascii() or not pk.isdecimal() or len(pk) >= 19):
+        raise PermissionDenied
+    with transaction.atomic():
+        cupon = get_object_or_404(CuponDescuento.objects.select_for_update(), empresa=empresa, pk=pk) if pk else None
+        form = CuponDescuentoForm(request.POST, empresa=empresa, instance=cupon)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                messages.error(request, 'Ese código ya existe en esta empresa.')
+            else:
+                messages.success(request, 'Cupón guardado.')
+        else:
+            for errores in form.errors.values():
+                for error in errores:
+                    messages.error(request, error)
+    return redirect(f'{destino}&cupon={pk}#cupones' if pk else f'{destino}#cupones')
 
 
 @admin_required

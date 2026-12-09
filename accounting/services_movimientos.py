@@ -635,6 +635,57 @@ def sugerencias_conciliacion(linea: LineaExtracto):
     return list(candidatos_tes), list(candidatos_asiento)
 
 
+def pagos_convenio_pendientes(empresa):
+    from sales.models import Sale, SalePayment
+
+    return SalePayment.objects.filter(
+        venta__empresa=empresa, venta__estado=Sale.Estado.COMPLETADA,
+        tercero_convenio__isnull=False, extracto_convenio__isnull=True,
+    )
+
+
+@transaction.atomic
+def conciliar_convenios(linea, pagos_ids, linea_asiento_id):
+    from sales.models import Sale
+    from .integraciones import _liquidez
+
+    linea = LineaExtracto.objects.select_for_update().select_related('extracto__metodo_pago').get(pk=linea.pk)
+    if linea.conciliado or linea.extracto.estado == EstadoExtracto.CONCILIADO or linea.valor <= 0:
+        raise ValueError('Selecciona un abono pendiente en un extracto abierto.')
+    id_debito = str(linea_asiento_id or '')
+    if not pagos_ids or not id_debito.isascii() or not id_debito.isdecimal() or len(id_debito) > 18:
+        raise ValueError('Selecciona los pagos y el débito bancario de un asiento contabilizado.')
+    empresa = linea.extracto.empresa
+    pendientes = pagos_convenio_pendientes(empresa).filter(pk__in=pagos_ids)
+    ventas_ids = list(pendientes.order_by().values_list('venta_id', flat=True))
+    list(Sale.objects.filter(pk__in=ventas_ids).order_by('pk').select_for_update())
+    pagos = list(pendientes.select_for_update(of=('self',)).order_by('pk'))
+    if (
+        len(pagos) != len(set(pagos_ids)) or sum((p.valor for p in pagos), CERO) != linea.valor
+        or len({p.tercero_convenio_id for p in pagos}) != 1
+    ):
+        raise ValueError('Los pagos pendientes deben corresponder al mismo tercero y sumar el abono exacto.')
+    metodo = linea.extracto.metodo_pago
+    cuenta_banco = _liquidez(_cfg(empresa), metodo)
+    if metodo.es_convenio or metodo.afecta_caja or metodo.codigo in ('efectivo', 'caja-mayor') or not cuenta_banco:
+        raise ValueError('El extracto debe corresponder a la cuenta bancaria que recibió la transferencia.')
+    debito = LineaAsiento.objects.select_for_update(of=('self',)).filter(
+        pk=linea_asiento_id, asiento__empresa=empresa, asiento__estado=EstadoAsiento.CONTABILIZADO,
+        cuenta_id=cuenta_banco, debito=linea.valor,
+    ).first()
+    if not debito or LineaExtracto.objects.filter(linea_asiento__asiento_id=debito.asiento_id).exists():
+        raise ValueError('El asiento debe tener un débito al banco por el abono exacto y estar libre.')
+    por_cuenta = {}
+    for p in pagos:
+        por_cuenta[p.cuenta_convenio_id] = por_cuenta.get(p.cuenta_convenio_id, CERO) + p.valor
+    creditos = debito.asiento.lineas.filter(credito__gt=0).values('cuenta_id').annotate(total=Sum('credito'))
+    if dict((c['cuenta_id'], c['total']) for c in creditos) != por_cuenta:
+        raise ValueError('Los créditos del asiento deben cancelar las cuentas puente de los pagos seleccionados.')
+    conciliada = conciliar_linea(linea, linea_asiento_id=debito.pk)
+    pagos_convenio_pendientes(empresa).filter(pk__in=pagos_ids).update(extracto_convenio=conciliada)
+    return conciliada
+
+
 @transaction.atomic
 def conciliar_linea(linea: LineaExtracto, *, movimiento_id=None, linea_asiento_id=None) -> LineaExtracto:
     if linea.conciliado:
@@ -670,9 +721,12 @@ def conciliar_linea(linea: LineaExtracto, *, movimiento_id=None, linea_asiento_i
     return linea
 
 
+@transaction.atomic
 def desconciliar_linea(linea: LineaExtracto) -> LineaExtracto:
+    linea = LineaExtracto.objects.select_for_update().get(pk=linea.pk)
     if linea.extracto.estado == EstadoExtracto.CONCILIADO:
         raise ValueError('El extracto está cerrado; no se puede desconciliar.')
+    linea.pagos_convenio.update(extracto_convenio=None)
     linea.conciliado = False
     linea.movimiento_tesoreria = None
     linea.linea_asiento = None

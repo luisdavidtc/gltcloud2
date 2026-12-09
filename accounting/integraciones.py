@@ -140,18 +140,21 @@ def _pagos_historicos(empresa, datos):
 def _destino_venta(cfg, metodo):
     if metodo.codigo in ('credito', 'plan_separe', 'plan-separe'):
         return cfg.cuenta_clientes_id
-    return _liquidez(cfg, metodo)
+    return metodo.cuenta_convenio_id if metodo.es_convenio else _liquidez(cfg, metodo)
 
 
 def _venta(cfg, venta):
     cambio = venta.historial.filter(accion='cambio_pago').order_by('fecha', 'id').first()
     if cambio:
         pagos = list(_pagos_historicos(venta.empresa, cambio.anterior))
+        partidas = [(_destino_venta(cfg, metodo), valor, metodo.nombre) for metodo, valor in pagos]
     else:
-        pagos = [(p.metodo_pago, p.valor) for p in venta.pagos.select_related('metodo_pago')]
-    if sum((valor for _, valor in pagos), CERO) != venta.total:
+        partidas = [
+            (p.cuenta_convenio_id or _destino_venta(cfg, p.metodo_pago), p.valor, p.metodo_pago.nombre)
+            for p in venta.pagos.select_related('metodo_pago')
+        ]
+    if sum((valor for _, valor, _ in partidas), CERO) != venta.total:
         raise ValueError('La venta aún no tiene todos sus pagos registrados.')
-    partidas = [(_destino_venta(cfg, metodo), valor, metodo.nombre) for metodo, valor in pagos]
     partidas.extend([
         (cfg.cuenta_ingresos_ventas_id, -(venta.total - venta.iva_valor), 'ingresos por ventas'),
         (cfg.cuenta_iva_generado_id, -venta.iva_valor, 'IVA generado'),

@@ -17,6 +17,7 @@ urlpatterns = [
     path('migraciones/<int:pk>/', views_migraciones.detalle, name='migracion_detalle'),
     path('migraciones/<int:pk>/fila/<int:numero>/', views_migraciones.fila, name='migracion_fila'),
     path('sucursales/', views.sucursales_lista, name='sucursales'),
+    path('metodos-pago/cupones/guardar/', views.cupon_guardar, name='cupon_guardar'),
     path('metodos-pago/crear/', views.payment_method_create, name='payment_method_create'),
     path('metodos-pago/<int:pk>/editar/', views.payment_method_edit, name='payment_method_edit'),
     path('metodos-pago/<int:pk>/movimientos/', views_tesoreria.metodo_pago_movimientos, name='metodo_pago_movimientos'),
