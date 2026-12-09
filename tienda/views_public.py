@@ -22,6 +22,7 @@ from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -136,6 +137,7 @@ def _disponibilidad(pe):
 
 # ------------------------------------------------------------------ catálogo
 
+@never_cache
 def catalogo(request, slug):
     """Portada del tema (sin filtros) o listado con buscador/categorías/paginación.
 
@@ -147,21 +149,23 @@ def catalogo(request, slug):
     from .views_editor import pagina_del_documento, render_diseno
 
     documento = _diseno_para_tema(config)
-    if documento and not any(request.GET.get(k) for k in ('q', 'categoria', 'page', 'ver')):
+    q = (request.GET.get('q') or '').strip()
+    categoria_id = request.GET.get('categoria') or ''
+    orden = request.GET.get('orden') or ''
+    if orden not in services.ORDENES:
+        orden = ''
+    es_inicio = not (q or categoria_id or orden or request.GET.get('page') or request.GET.get('ver'))
+    if documento and es_inicio:
         return render_diseno(request, empresa, config, documento, pagina_del_documento(documento, 'inicio'))
     qs = services.productos_publicados(empresa)
-    q = (request.GET.get('q') or '').strip()
     if q:
         qs = qs.filter(
             Q(producto__nombre__icontains=q) | Q(producto__marca__icontains=q)
             | Q(producto__modelo__icontains=q) | Q(producto__descripcion__icontains=q)
+            | Q(producto__codigo__icontains=q) | Q(producto__codigo_barras__icontains=q)
         )
-    categoria_id = request.GET.get('categoria') or ''
     if categoria_id.isdigit():
         qs = qs.filter(producto__categoria_id=int(categoria_id))
-    orden = request.GET.get('orden') or ''
-    if orden not in services.ORDENES:
-        orden = ''
     qs = services.ordenar_productos(qs, orden)
     pagina = Paginator(qs, 12).get_page(request.GET.get('page'))
     presentacion.anotar_productos(pagina, slug)
@@ -170,7 +174,6 @@ def catalogo(request, slug):
         categoria_id=int(categoria_id) if categoria_id.isdigit() else None,
     )
     base['categorias'] = base['categorias_menu']
-    es_inicio = not (q or categoria_id or request.GET.get('page') or request.GET.get('ver'))
     if es_inicio:
         base.update(
             banners=services.banners_inicio(empresa, config),
@@ -184,6 +187,7 @@ def catalogo(request, slug):
     return render(request, 'tienda/publica/catalogo.html', base)
 
 
+@never_cache
 def producto(request, slug, pk):
     empresa, config = _tienda(slug)
     analitica.registrar_visita(request, empresa)

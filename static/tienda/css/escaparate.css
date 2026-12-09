@@ -466,3 +466,33 @@ body.tema-lifestyle { --store-radius: 14px; --store-hero: #edf3ff; }
 @media (min-width: 1200px) {
     .tv.tv .tv-shop-content .tv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.tv .tv-card__img { aspect-ratio: 1; }
+.tv .tv-card__img .tv-card__placeholder,
+.tv .tv-galeria__slide .tv-card__placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    height: 100%;
+}
+.tv .tv-card__principal { position: relative; }
+.tv .tv-galeria__slide > img { position: relative; }
+.tv img.tv-foto-fallida { visibility: hidden; }
+.tv .tv-card__titulo { overflow-wrap: anywhere; }
+.tv .tv-categorias-filtro {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-block: .25rem 1rem;
+}
+.tv .tv-categorias-filtro a {
+    border: 1px solid currentColor;
+    border-radius: 100px;
+    padding: .3rem .8rem;
+    font-size: .9rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+.tv .tv-categorias-filtro a:hover { text-decoration: underline; }
+.tv .tv-card__img:has(.tv-card__principal.tv-foto-fallida) .tv-card__alt { opacity: 1; }

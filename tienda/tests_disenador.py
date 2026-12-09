@@ -51,6 +51,31 @@ class DisenadorTests(TiendaBase):
         self.entrar(self.admin_b, self.b)
         self.assertEqual(self.post(accion='restaurar', version=1, revision=0).status_code, 400)
 
+    def test_producto_nuevo_aparece_en_diseno_publicado_y_catalogo(self):
+        for i in range(12):
+            self._producto(self.a, f'Artículo {i:02d}', f'ART-{i}', 1, '1000', True)
+        self.assertEqual(self.post(
+            accion='publicar', documento=self.documento, revision=0, confirmar=True,
+        ).status_code, 200)
+        inicio = self.client.get(self.publica)
+        self.assertNotContains(inicio, 'Zapato de prueba')
+        self.assertIn('no-store', inicio['Cache-Control'])
+
+        alta = reverse('tienda:catalogo_producto_nuevo')
+        self.assertEqual(self.client.post(alta, {
+            'nombre': 'Zapato de prueba', 'codigo': 'SKU-ZAPATO', 'unidad_medida': 'UND',
+            'precio_venta': '11000', 'visible_en_tienda': 'on', 'bajo_pedido': 'on', 'dias_entrega': 5,
+        }).status_code, 302)
+        pe = ProductoEmpresa.objects.get(empresa=self.a, producto__codigo='SKU-ZAPATO')
+
+        self.assertContains(self.client.get(self.publica), 'Zapato de prueba')
+        ordenado = self.client.get(self.publica, {'orden': 'recientes'})
+        self.assertEqual(ordenado.context['pagina'][0].pk, pe.pk)
+        for filtros in ({'q': 'SKU-ZAPATO'}, {'categoria': pe.producto.categoria_id}):
+            self.assertContains(self.client.get(self.publica, filtros), 'Zapato de prueba')
+        ficha = reverse('tienda_publica:producto', args=[self.a.slug, pe.producto_id])
+        self.assertContains(self.client.get(ficha), 'Entrega en 5 días')
+
     def test_valida_enlaces_y_propiedades_de_apariencia(self):
         self.inicio['bloques'][1]['props'] = {'enlace': 'javascript:void(0)'}
         self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=0).status_code, 400)

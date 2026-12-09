@@ -256,8 +256,8 @@ def banners_inicio(empresa, config=None):
 ORDENES = {
     'nombre': ('producto__nombre', 'producto_id'),
     'recientes': ('-fecha_habilitado', '-id'),
-    'precio_asc': ('precio_venta', 'producto__nombre'),
-    'precio_desc': ('-precio_venta', 'producto__nombre'),
+    'precio_asc': ('precio_venta', 'producto__nombre', 'producto_id'),
+    'precio_desc': ('-precio_venta', 'producto__nombre', 'producto_id'),
 }
 ETIQUETAS_ORDEN = (
     ('nombre', 'Nombre (A-Z)'), ('recientes', 'Más recientes'),

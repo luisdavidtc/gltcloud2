@@ -1,8 +1,8 @@
 <article class="tv-card{% if pe.disponibilidad == 'agotado' %} is-agotado{% endif %}{% if pe.imagen_alterna %} tv-card--alt{% endif %}">
     <a class="tv-card__img" href="{{ pe.url_producto }}" tabindex="-1" aria-hidden="true">
-        {% if pe.producto.imagen %}<img src="{{ pe.producto.imagen.url }}" alt="" loading="lazy" width="400" height="400" class="producto-img">
-        {% else %}<div class="producto-img tv-sinfoto"><i class="bi bi-image" aria-hidden="true"></i></div>{% endif %}
-        {% if pe.imagen_alterna %}<img src="{{ pe.imagen_alterna }}" alt="" loading="lazy" width="400" height="400" class="producto-img tv-card__alt">{% endif %}
+        <span class="producto-img tv-sinfoto tv-card__placeholder" aria-hidden="true"><i class="bi bi-image"></i></span>
+        {% if pe.imagen_tarjeta %}<img src="{{ pe.imagen_tarjeta }}" alt="" loading="lazy" decoding="async" width="400" height="400" class="producto-img tv-card__principal" data-foto-producto>{% endif %}
+        {% if pe.imagen_alterna %}<img src="{{ pe.imagen_alterna }}" alt="" loading="lazy" width="400" height="400" class="producto-img tv-card__alt" data-foto-producto>{% endif %}
         <span class="tv-etiquetas">
             {% if pe.disponibilidad == 'agotado' %}<span class="tv-etiqueta tv-etiqueta--agotado">Agotado</span>
             {% elif es_destacado %}<span class="tv-etiqueta tv-etiqueta--destacado">Destacado</span>
@@ -14,7 +14,7 @@
         <h3 class="tv-card__titulo"><a href="{{ pe.url_producto }}">{{ pe.producto.nombre }}</a></h3>
         <div class="tv-card__precio">${{ pe.precio_venta|floatformat:0 }}</div>
         <div class="tv-card__disp tv-disp--{{ pe.disponibilidad }}">
-            {% if pe.bajo_pedido %}Bajo pedido · {{ pe.dias_entrega_bajo_pedido }} día{{ pe.dias_entrega_bajo_pedido|pluralize }}{% elif pe.disponibilidad == 'agotado' %}Agotado{% elif pe.disponibilidad == 'pocas' %}En stock · Pocas unidades{% else %}En stock{% endif %}
+            {% if pe.bajo_pedido %}Bajo pedido · Entrega en {{ pe.dias_entrega_bajo_pedido }} día{{ pe.dias_entrega_bajo_pedido|pluralize }}{% elif pe.disponibilidad == 'agotado' %}Agotado{% elif pe.disponibilidad == 'pocas' %}En stock · Pocas unidades{% else %}En stock{% endif %}
         </div>
         {% if clase == 'tv-merchandising' %}
         <details class="tv-card__quick">

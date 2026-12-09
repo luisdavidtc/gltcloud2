@@ -2,6 +2,17 @@
    JavaScript sin librerías. Sin JS la primera foto se ve y todo el contenido sigue accesible. */
 (function () {
     'use strict';
+    function ocultarFotoFallida(foto) {
+        foto.classList.add('tv-foto-fallida');
+    }
+
+    document.addEventListener('error', function (e) {
+        if (e.target.matches?.('[data-foto-producto]')) ocultarFotoFallida(e.target);
+    }, true);
+    document.querySelectorAll('[data-foto-producto]').forEach(function (foto) {
+        if (foto.complete && !foto.naturalWidth) ocultarFotoFallida(foto);
+    });
+
     var reducir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var lb = document.querySelector('[data-lightbox]');
     var activa = null;   // galería que controla la vista ampliada
@@ -9,7 +20,10 @@
     function mostrarEnLb() {
         if (!lb || !activa) return;
         var img = activa.slides[activa.i()].querySelector('img');
-        if (!img) return;
+        if (!img || img.classList.contains('tv-foto-fallida')) {
+            if (lb.open) lb.close();
+            return;
+        }
         var destino = lb.querySelector('img');
         destino.src = img.currentSrc || img.src;
         destino.alt = img.alt;
@@ -35,7 +49,7 @@
             if (lb && lb.open && activa && activa.slides === slides) mostrarEnLb();
         }
         function ampliar() {
-            if (!lb || !slides[idx].querySelector('img')) return;
+            if (!lb || !slides[idx].querySelector('img:not(.tv-foto-fallida)')) return;
             activa = { slides: slides, i: function () { return idx; }, ir: ir };
             mostrarEnLb();
             lb.showModal();

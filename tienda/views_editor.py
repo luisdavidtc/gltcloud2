@@ -270,7 +270,7 @@ def render_diseno(request, empresa, config, documento, pagina, *, previa=False):
     tipos = {b['tipo'] for b in pagina['bloques']}
     slug = empresa.slug
     if tipos & {'catalogo', 'marcas'}:
-        productos = list(services.productos_publicados(empresa)[:12])
+        productos = services.novedades(empresa, config, limite=12)
         contexto['productos_diseno'] = presentacion.anotar_productos(productos, slug, previa=previa)
         contexto['marcas_diseno'] = list(dict.fromkeys(pe.producto.marca for pe in productos if pe.producto.marca))
     if tipos & {'banner', 'carrusel', 'promociones'}:
@@ -281,10 +281,11 @@ def render_diseno(request, empresa, config, documento, pagina, *, previa=False):
     if 'destacados' in tipos:
         contexto['productos_destacados'] = presentacion.anotar_productos(services.destacados(empresa, config), slug, previa=previa)
     return render(request, 'tienda/publica/diseno_visual.html', {
-        **contexto, 'diseno_visual': documento, 'pagina_visual': pagina,
+        **contexto, 'diseno_visual': documento, 'pagina_visual': pagina, 'tipos_visual': tipos,
     })
 
 
+@never_cache
 @require_safe
 def pagina_publica(request, slug, pagina):
     from .views_public import _tienda

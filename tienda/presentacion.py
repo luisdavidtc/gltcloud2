@@ -52,7 +52,10 @@ def anotar_productos(pes, slug, previa=False):
     for pe in lista:
         pe.disponibilidad = services.disponibilidad(pe)
         pe.es_nuevo = bool(getattr(pe, 'fecha_habilitado', None) and pe.fecha_habilitado >= limite_nuevo)
-        pe.imagen_alterna = alternas.get(pe.producto_id, '')
+        foto_adicional = alternas.get(pe.producto_id, '')
+        foto_principal = pe.producto.imagen
+        pe.imagen_tarjeta = foto_principal.url if foto_principal else foto_adicional
+        pe.imagen_alterna = foto_adicional if foto_principal else ''
         if previa:
             pe.url_producto = '#'
         else:
@@ -80,6 +83,6 @@ def datos_de_ejemplo():
                 nombre=f'Producto de ejemplo {i}', marca='Marca', modelo='', imagen=None,
                 categoria=categorias[(i - 1) % len(categorias)],
             ),
-            es_nuevo=i in (1, 4),
+            es_nuevo=i in (1, 4), bajo_pedido=False,
         ))
     return categorias, productos

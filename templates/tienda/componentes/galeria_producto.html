@@ -3,7 +3,8 @@
     <div class="tv-galeria__vista" tabindex="0" role="group" aria-roledescription="carrusel" aria-label="Fotos de {{ producto.nombre }}">
         {% for url in fotos %}
         <figure class="tv-galeria__slide{% if forloop.first %} is-activa{% endif %}">
-            <img src="{{ url }}" alt="{{ producto.nombre }}{% if fotos|length > 1 %}, foto {{ forloop.counter }} de {{ fotos|length }}{% endif %}" width="800" height="800"{% if not forloop.first %} loading="lazy"{% endif %}>
+            <span class="producto-img tv-sinfoto tv-card__placeholder" aria-hidden="true"><i class="bi bi-image"></i></span>
+            <img data-foto-producto src="{{ url }}" alt="{{ producto.nombre }}{% if fotos|length > 1 %}, foto {{ forloop.counter }} de {{ fotos|length }}{% endif %}" width="800" height="800"{% if not forloop.first %} loading="lazy"{% endif %}>
         </figure>
         {% empty %}
         <figure class="tv-galeria__slide is-activa"><div class="producto-img tv-sinfoto"><i class="bi bi-image" aria-hidden="true"></i></div></figure>
@@ -17,7 +18,7 @@
     </div>
     {% if fotos|length > 1 %}
     <ul class="tv-galeria__miniaturas" aria-label="Miniaturas">
-        {% for url in fotos %}<li><button type="button" data-ir="{{ forloop.counter0 }}" aria-label="Ver foto {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><img src="{{ url }}" alt="" width="84" height="84" loading="lazy"></button></li>{% endfor %}
+        {% for url in fotos %}<li><button type="button" data-ir="{{ forloop.counter0 }}" aria-label="Ver foto {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><img data-foto-producto src="{{ url }}" alt="" width="84" height="84" loading="lazy"></button></li>{% endfor %}
     </ul>
     {% endif %}
 </div>

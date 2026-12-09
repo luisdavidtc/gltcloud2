@@ -595,6 +595,7 @@ class GaleriaFotosTests(TemasBase):
         self.assertNotContains(Client().get(self.publica(self.b, 'producto', self.pb_visible.producto_id)), url_foto)
 
     def test_la_tarjeta_usa_la_primera_foto_adicional_como_alterna(self):
+        self.pa_visible.producto.imagen.save('principal.png', png(), save=True)
         self.entrar(self.admin_a, self.a)
         self.subir(png(), png())
         primera = self.fotos().first()

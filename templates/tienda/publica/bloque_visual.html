@@ -1,5 +1,5 @@
 {% if bloque.tipo == 'encabezado' %}
-    <div class="dv-header">
+    <div class="dv-header"{% if forloop.first %} id="buscar-tienda"{% endif %}>
         {% if p.imagen or p.titulo %}
         <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}{{ p.titulo }}{% endif %}</a>
         {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
@@ -20,6 +20,8 @@
 {% elif bloque.tipo == 'logo' %}
     {% if p.imagen %}<img class="dv-logo" src="{{ p.imagen }}" alt="{{ p.titulo|default:config.nombre_visible }}" referrerpolicy="no-referrer">
     {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
+{% elif bloque.tipo == 'banner' and banners.principal and not p.imagen and not p.titulo and not p.texto and not p.enlace and not p.boton %}
+    {% include 'tienda/componentes/banner_principal.html' with carrusel_id=bloque.id %}
 {% elif bloque.tipo == 'carrusel' and not p.imagen and not p.titulo and not p.texto %}
     {% include 'tienda/componentes/banner_principal.html' with carrusel_id=bloque.id %}
 {% elif bloque.tipo == 'promociones' and not p.imagen and banners.promocional %}

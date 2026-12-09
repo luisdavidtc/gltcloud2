@@ -1,7 +1,7 @@
 {% extends 'tienda/publica/base.html' %}
 {% block title %}{{ pagina_visual.nombre }} · {{ config.nombre_visible }}{% endblock %}
-{% block encabezado %}{% endblock %}
-{% block pie %}{% endblock %}
+{% block encabezado %}{% if 'encabezado' not in tipos_visual %}{{ block.super }}{% endif %}{% endblock %}
+{% block pie %}{% if 'pie' not in tipos_visual %}{{ block.super }}{% endif %}{% endblock %}
 {% block content_wrap %}
 <div class="dv-contenido">
     <h1 class="visually-hidden">{{ pagina_visual.nombre }} · {{ config.nombre_visible }}</h1>

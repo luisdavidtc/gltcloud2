@@ -1,6 +1,15 @@
-<h2>{{ titulo }}</h2>
+<div class="tv-bloque__cab">
+    <h2>{{ titulo }}</h2>
+    <a class="tv-bloque__vermas" href="{{ url_catalogo }}">Ver catálogo completo</a>
+</div>
+{% if not es_destacado and categorias_menu %}
+<nav class="tv-categorias-filtro" aria-label="Filtrar productos por categoría">
+    {% for c in categorias_menu|slice:":8" %}
+    <a href="{{ url_catalogo }}&amp;categoria={{ c.pk }}">{{ c.nombre }}</a>
+    {% endfor %}
+</nav>
+{% endif %}
 <div class="dv-productos">
     {% for pe in lista %}{% include 'tienda/componentes/tarjeta_producto.html' %}
     {% empty %}{% if editor_previa %}<p>Los productos disponibles aparecen aquí.</p>{% endif %}{% endfor %}
 </div>
-<a class="btn btn-contorno mt-3" href="{{ url_catalogo }}">Ver catálogo completo</a>
