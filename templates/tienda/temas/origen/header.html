@@ -13,7 +13,7 @@
         </nav>
         <div class="origen-acciones">
             <a href="#origen-buscar" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></a>
-            <a href="{% url 'tienda_publica:seguimiento' slug %}" aria-label="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
+            <a href="{% url 'tienda_publica:consulta' slug %}" aria-label="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
             {% if not modo_previa %}
             <button type="button" hidden data-origen-favoritos aria-controls="origen-lista-favoritos" aria-expanded="false" aria-label="Favoritos">
                 <i class="bi bi-heart" aria-hidden="true"></i>

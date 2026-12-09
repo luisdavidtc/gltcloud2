@@ -7,7 +7,7 @@
             <ul class="tv-footer__lista">
                 <li><a href="{% url 'tienda_publica:catalogo' slug %}?ver=catalogo">Catálogo</a></li>
                 <li><a href="{% url 'tienda_publica:carrito' slug %}">Mi carrito</a></li>
-                <li><a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a></li>
+                <li><a href="{% url 'tienda_publica:consulta' slug %}">Seguimiento de pedido</a></li>
             </ul>
         </div>
         <div class="tv-footer__legal">© {% now 'Y' %} {{ config.nombre_visible }}</div>

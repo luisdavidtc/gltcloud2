@@ -1,0 +1,33 @@
+{% extends 'tienda/publica/base.html' %}
+{% block title %}Consulta de documentos · {{ config.nombre_visible }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <section class="col-lg-8">
+        <h1 class="h4">Consulta de documentos</h1>
+        <form method="post" class="card card-body mb-4">
+            {% csrf_token %}
+            {% if error %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}
+            <div class="row g-3">
+                {% for campo in form %}
+                <div class="col-md-4">
+                    <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                    {{ campo }}{{ campo.errors }}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mt-3"><button type="submit" class="btn btn-tienda">Consultar</button></div>
+        </form>
+        {% if resultado %}
+        <div class="card card-body">
+            {% include 'tienda/publica/_consulta_resumen.html' %}
+            <form method="post" target="_blank" rel="noopener" class="mt-3">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="imprimir">
+                <input type="hidden" name="comprobante" value="{{ comprobante }}">
+                <button class="btn btn-contorno" type="submit">Imprimir o guardar PDF</button>
+            </form>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

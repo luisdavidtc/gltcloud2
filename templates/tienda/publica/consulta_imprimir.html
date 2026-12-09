@@ -1,0 +1,21 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ resultado.titulo }} · {{ resultado.codigo }}</title>
+<link rel="stylesheet" href="{% static 'vendor/ui/bootstrap.min.css' %}">
+<style>
+body { overflow-wrap: anywhere; }
+@media print { .acciones { display: none; } tr, li { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main class="container py-4">
+    <p class="h5">{{ nombre_emisor }}</p>
+    {% include 'tienda/publica/_consulta_resumen.html' %}
+    <div class="acciones mt-4"><button class="btn btn-outline-dark" type="button" onclick="window.print()">Imprimir o guardar PDF</button></div>
+</main>
+</body>
+</html>

@@ -10,8 +10,10 @@ from django.views.generic import TemplateView
 
 from purchases.views_facturas import scan_factura
 from sales.pin_eliminacion import validar_pin_eliminacion
+from tienda.consulta_publica import consulta_general
 
 urlpatterns = [
+    path('consulta/', consulta_general, name='consulta_general'),
     path('integraciones/whatsapp/webhook/', include('whatsapp_bot.urls')),
     path('privacidad/', TemplateView.as_view(template_name='legal/privacidad.html'), name='privacidad'),
     path('terminos/', TemplateView.as_view(template_name='legal/terminos.html'), name='terminos'),

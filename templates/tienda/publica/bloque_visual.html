@@ -11,7 +11,7 @@
         <a href="{% if enlace.slug == 'inicio' %}{% url 'tienda_publica:catalogo' slug %}{% else %}{% url 'tienda_publica:pagina_visual' slug enlace.slug %}{% endif %}"{% if enlace.slug == pagina_visual.slug %} aria-current="page"{% endif %}>{{ enlace.nombre }}</a>
         {% endfor %}
         <a href="{{ url_catalogo }}">Catálogo</a>
-        <a href="{% url 'tienda_publica:seguimiento' slug %}">Mis pedidos</a>
+        <a href="{% url 'tienda_publica:consulta' slug %}">Mis pedidos</a>
     </nav>
 {% elif bloque.tipo == 'pie' %}
     {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}

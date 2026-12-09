@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views_editor, views_public as views
+from . import consulta_publica, views_editor, views_public as views
 
 app_name = 'tienda_publica'
 
@@ -20,5 +20,6 @@ urlpatterns = [
     path('<slug:slug>/pedido/<uuid:token>/pagar/', views.pedido_pagar, name='pedido_pagar'),
     path('<slug:slug>/pedido/<uuid:token>/reparto/', views.pedido_reparto, name='pedido_reparto'),
     path('<slug:slug>/pagos/wompi/eventos/', views.wompi_eventos, name='wompi_eventos'),
+    path('<slug:slug>/consulta/', consulta_publica.consulta, name='consulta'),
     path('<slug:slug>/seguimiento/', views.seguimiento, name='seguimiento'),
 ]

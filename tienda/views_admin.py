@@ -570,13 +570,24 @@ def pedido_detalle(request, pk):
     if puede_facturar:
         metodos = [m for m in PaymentMethod.activos_de(empresa) if m.codigo != 'credito']
         caja_abierta = cashregister_services.caja_abierta_de(request.user, empresa) is not None
+    from urllib.parse import urlencode
+
+    guias = list(pedido.guias_envio.defer('contenido_archivo'))
+    guia_propia = next((guia for guia in guias if guia.interna), None)
+    from django.conf import settings
+
+    portal = settings.CONSULTA_URL_PUBLICA or request.build_absolute_uri(reverse('consulta_general'))
+    seguimiento_url = portal.rstrip('/') + '/?' + urlencode({
+        'tipo': 'guia', 'codigo': guia_propia.numero if guia_propia else pedido.numero_display,
+        'empresa': empresa.slug,
+    })
     return _render(request, 'tienda/admin/pedido_detalle.html', {
         'titulo': f'Pedido {pedido.numero_display}', 'pedido': pedido,
         'items': pedido.items.all(), 'eventos': pedido.eventos.select_related('usuario'),
         'siguientes': siguientes, 'puede_facturar': puede_facturar, 'reparto': reparto,
         'metodos_pago': metodos, 'caja_abierta': caja_abierta, 'seccion_tienda': 'pedidos',
         'pagos': pedido.pagos.all(), 'pago_en_linea': pago_en_linea,
-        'guias_envio': pedido.guias_envio.defer('contenido_archivo'),
+        'guias_envio': guias, 'guia_propia': guia_propia, 'seguimiento_url': seguimiento_url,
     })
 
 

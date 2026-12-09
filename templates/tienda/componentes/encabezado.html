@@ -19,7 +19,7 @@
             </a>
             {% endif %}
 
-            <a class="tv-icon-link" href="{% url 'tienda_publica:seguimiento' slug %}" aria-label="Mis pedidos" title="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
+            <a class="tv-icon-link" href="{% url 'tienda_publica:consulta' slug %}" aria-label="Mis pedidos" title="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
             <a class="tv-icon-link tv-header-bag" href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} productos">
                 <i class="bi bi-bag" aria-hidden="true"></i><span aria-hidden="true">{{ carrito_unidades|default:0 }}</span>
             </a>

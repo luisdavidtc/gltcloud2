@@ -2,39 +2,95 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guía · {{ pedido.numero_display }}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guía {{ datos.numero|default:pedido.numero_display }}</title>
 <style>
-body { max-width: 46rem; margin: 1.5rem auto; padding: 0 1rem; color: #111; font: 14px/1.45 system-ui, sans-serif; }
-section { border: 1px solid #555; padding: .75rem; margin: .7rem 0; overflow-wrap: anywhere; }
-h1,h2,p { margin: 0 0 .4rem; }
-h2 { font-size: 1.05rem; }
-table { width: 100%; border-collapse: collapse; }
-th,td { text-align: left; border-bottom: 1px solid #bbb; padding: .3rem; }
-.firma { margin-top: 2.5rem; }
-@media print { button { display: none; } section { break-inside: avoid; } }
+@page { size: 100mm 150mm; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 8pt/1.16 system-ui, sans-serif; color: #111; background: #eee; }
+.etiqueta { width: 100mm; max-width: 100%; margin: auto; padding: 3mm; background: #fff; overflow-wrap: anywhere; }
+.marco { border: 1px solid; }
+.bloque, .col { padding: 1mm; }
+.bloque + .bloque, .fila, .fila + .bloque { border-top: 1px solid; }
+.fila { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); break-inside: avoid; }
+.col + .col { border-left: 1px solid; }
+.cuatro { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr) minmax(0,.65fr) minmax(0,1.25fr); }
+.bloque.paquete { padding: 0; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 12pt; }
+h2 { font-size: 8pt; margin-bottom: .6mm; }
+.encabezado { display: flex; align-items: center; gap: 2mm; min-height: 10mm; }
+.logo { width: 21mm; max-height: 11mm; object-fit: contain; }
+.identificacion { text-align: center; break-inside: avoid; }
+.barras { height: 14mm; width: 81mm; max-width: 100%; display: block; margin: 1mm auto 0; }
+.numero { font: bold 11pt monospace; letter-spacing: .4mm; }
+.detalle p { margin-bottom: .45mm; }
+.contenido { margin: 0 0 .7mm; padding-left: 4mm; }
+.contenido li { break-inside: avoid; }
+.acciones { margin: 1rem auto; text-align: center; }
+@media print { body { background: #fff; } .acciones { display: none; } }
 </style>
 </head>
 <body>
-<button type="button" onclick="window.print()">Imprimir guía</button>
-<h1>Guía de envío · {{ pedido.numero_display }}</h1>
-<p>{{ pedido.fecha_creacion|date:"d/m/Y" }}{% if datos.numero %} · Guía {{ datos.numero }}{% endif %}{% if datos.transportadora %} · {{ datos.transportadora }}{% endif %}</p>
-<section><h2>Remitente</h2><p>{{ datos.envia_nombre }}</p><p>{{ datos.envia_direccion }} {{ datos.envia_ciudad }} · {{ datos.envia_telefono }}</p></section>
-<section><h2>Destinatario</h2><p>{{ datos.recibe_nombre }}{% if datos.recibe_documento %} · Doc. {{ datos.recibe_documento }}{% endif %}</p>
-<p>{{ datos.recibe_direccion }} {{ datos.recibe_ciudad }} {{ datos.recibe_departamento }} · {{ datos.recibe_telefono }}</p>
-{% if datos.observaciones %}<p>{{ datos.observaciones|linebreaksbr }}</p>{% endif %}</section>
-<section><h2>Cobro</h2><strong>{{ cobro }}</strong></section>
-<section><h2>Contenido del pedido</h2>
-<table><thead><tr><th>Producto</th><th>SKU</th><th>Cantidad</th></tr></thead><tbody>
-{% for item in items %}<tr><td>{{ item.nombre }}{% for atributo, valor in item.producto.atributos_variante.items %}<br><small>{{ atributo }} · {{ valor }}</small>{% endfor %}</td><td>{{ item.codigo|default:"—" }}</td><td>{{ item.cantidad }}</td></tr>{% endfor %}
-</tbody></table></section>
-<section><h2>Datos del paquete</h2>
-{% if datos.largo or datos.ancho or datos.alto %}<p>Largo × ancho × alto: {{ datos.largo|default:"—" }} × {{ datos.ancho|default:"—" }} × {{ datos.alto|default:"—" }} {{ datos.unidad }}</p>{% endif %}
-{% if datos.peso %}<p>Peso: {{ datos.peso }} {{ datos.unidad_peso }}</p>{% endif %}
-{% if datos.valor_declarado %}<p>Valor declarado: {{ datos.valor_declarado }} {{ pedido.empresa.moneda }}</p>{% endif %}
-{% if datos.fecha_emision %}<p>Emisión: {{ datos.fecha_emision }}</p>{% endif %}
-{% if datos.fecha_estimada %}<p>Entrega estimada: {{ datos.fecha_estimada }}</p>{% endif %}
-<p class="firma">Nombre y firma de quien recibe __________________________ &nbsp; Fecha __________</p>
-</section>
+<div class="acciones"><button type="button" onclick="window.print()">Imprimir guía · 10 × 15 cm</button></div>
+<main class="etiqueta">
+<div class="marco">
+    <header class="bloque encabezado">
+        {% if logo %}<img src="{{ logo.url }}" class="logo" alt="">{% endif %}
+        <div><h1>{{ datos.envia_nombre }}</h1>{% if datos.transportadora %}<p>{{ datos.transportadora }}</p>{% endif %}</div>
+    </header>
+    <section class="bloque identificacion">
+        <h2>NÚMERO DE GUÍA</h2>
+        {% if barcode %}<img class="barras" src="data:image/png;base64,{{ barcode }}" alt="Código de barras Code128">{% endif %}
+        <p class="numero">{{ datos.numero|default:'Sin asignar' }}</p>
+        <p>Pedido {{ pedido.numero_display }}{% if datos.fecha_emision %} · {{ datos.fecha_emision }}{% endif %}
+            {% if datos.fecha_estimada %} · Entrega estimada {{ datos.fecha_estimada|date:'d/m/Y'|default:datos.fecha_estimada }}{% endif %}</p>
+    </section>
+    <section class="fila">
+        <div class="col"><h2>ORIGEN</h2>{{ datos.envia_ciudad|default:'—' }}</div>
+        <div class="col"><h2>DESTINO</h2>{{ datos.recibe_ciudad|default:'—' }}{% if datos.recibe_departamento %} · {{ datos.recibe_departamento }}{% endif %}</div>
+    </section>
+    <section class="fila detalle">
+        <div class="col"><h2>DATOS DE ORIGEN</h2>
+            <p>CP: {{ datos.envia_cp|default:'—' }}</p>
+            <p>Dirección: {{ datos.envia_direccion|default:'—' }}</p>
+            <p>Barrio: {{ datos.envia_barrio|default:'—' }}</p>
+            <p>Nombre: {{ datos.envia_nombre|default:'—' }}</p>
+            <p>Teléfono: {{ datos.envia_telefono|default:'—' }}</p>
+            <p>NIT / Documento: {{ datos.envia_documento|default:'—' }}</p>
+        </div>
+        <div class="col"><h2>DATOS DE DESTINO</h2>
+            <p>CP: {{ datos.recibe_cp|default:'—' }}</p>
+            <p>Dirección: {{ datos.recibe_direccion|default:'—' }}</p>
+            <p>Barrio: {{ datos.recibe_barrio|default:'—' }}</p>
+            <p>Nombre: {{ datos.recibe_nombre|default:'—' }}</p>
+            <p>Teléfono: {{ datos.recibe_telefono|default:'—' }}</p>
+            <p>NIT / Cédula: {{ datos.recibe_documento|default:'—' }}</p>
+        </div>
+    </section>
+    <section class="bloque">
+        <h2>OBSERVACIONES</h2>
+        <ul class="contenido">{% for item in items %}<li>{{ item.cantidad|floatformat:'-3' }} × {{ item.nombre }}{% if item.codigo %} · {{ item.codigo }}{% endif %}{% for atributo, valor in item.producto.atributos_variante.items %} · {{ atributo }} {{ valor }}{% endfor %}</li>{% endfor %}</ul>
+        {% if datos.observaciones %}<p>{{ datos.observaciones|linebreaksbr }}</p>{% endif %}
+    </section>
+    <section class="bloque"><h2>REFERENCIAS</h2>{{ datos.referencias|default:'—'|linebreaksbr }}
+        {% if guia_externa %}<p>Recibido por ____________________</p>{% endif %}
+    </section>
+    <section class="bloque paquete">
+        <h2 class="col">DATOS DEL PAQUETE</h2>
+        <div class="fila cuatro">
+            <div class="col"><h2>Tipo</h2>{{ datos.tipo_paquete|default:'—' }}</div>
+            <div class="col"><h2>Volumen / peso</h2>
+                {% if datos.volumen %}{{ datos.volumen }}{% endif %}
+                {% if datos.largo or datos.ancho or datos.alto %}<p>{{ datos.largo|default:'—' }} × {{ datos.ancho|default:'—' }} × {{ datos.alto|default:'—' }} {{ datos.unidad }}</p>{% endif %}
+                {% if datos.peso %}<p>{{ datos.peso }} {{ datos.unidad_peso }}</p>{% endif %}
+                {% if datos.valor_declarado %}<p>Declarado: {{ datos.valor_declarado }} {{ pedido.empresa.moneda }}</p>{% endif %}
+            </div>
+            <div class="col"><h2>Cantidad</h2>{{ datos.cantidad_paquetes|default:'1' }}</div>
+            <div class="col"><h2>Total</h2><strong>{% if monto is not None %}${{ monto|floatformat:2 }}<br>{% endif %}{{ cobro }}</strong></div>
+        </div>
+    </section>
+</div>
+</main>
 </body>
 </html>

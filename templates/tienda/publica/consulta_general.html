@@ -1,0 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta GLT</title>
+<link rel="stylesheet" href="{% static 'vendor/ui/bootstrap.min.css' %}">
+<link rel="icon" href="{% static 'img/favicon.ico' %}">
+</head>
+<body class="bg-light">
+<main class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8 col-xl-7">
+            <header class="d-flex align-items-center gap-3 mb-4">
+                <img src="{% static 'img/glt-logo.png' %}" width="46" height="46" class="object-fit-contain" alt="">
+                <h1 class="h3 mb-0">Consulta GLT</h1>
+            </header>
+            <form method="post" class="card card-body mb-4">
+                {% csrf_token %}
+                {% if error %}<div class="alert alert-warning" role="alert">{{ error }}</div>{% endif %}
+                <div class="row g-3">
+                    {% for campo in form %}
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        {{ campo }}{{ campo.errors }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-3"><button class="btn btn-primary" type="submit">Consultar</button></div>
+            </form>
+            {% if resultado %}
+            <section class="card card-body">
+                <p class="text-muted">{{ emisor }}</p>
+                {% include 'tienda/publica/_consulta_resumen.html' %}
+                <form method="post" target="_blank" rel="noopener">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="imprimir">
+                    <input type="hidden" name="comprobante" value="{{ comprobante }}">
+                    <button class="btn btn-outline-primary" type="submit">Imprimir o guardar PDF</button>
+                </form>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

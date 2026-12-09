@@ -7,11 +7,13 @@
     {% csrf_token %}
     <div class="card-body">
         {{ form.non_field_errors }}
+        {% if not guia.interna %}
         <label class="form-label" for="{{ form.archivo.id_for_label }}">{{ form.archivo.label }}</label>
         <div class="d-flex flex-wrap gap-2">{{ form.archivo }}<button type="button" class="btn btn-outline-secondary" id="leerGuia">Leer con IA</button></div>
         {{ form.archivo.errors }}
         <p class="form-text">Hasta 3 MB. Revisa los datos antes de guardar.</p>
         <p id="estadoLecturaGuia" class="small" role="status"></p>
+        {% endif %}
         {% for titulo, campos in form.grupos %}
         <fieldset class="mt-3"><legend class="h6">{{ titulo }}</legend>
             <div class="row g-2">
@@ -39,7 +41,7 @@
         const form = document.getElementById('guiaEnvio');
         const boton = document.getElementById('leerGuia');
         const estado = document.getElementById('estadoLecturaGuia');
-        boton.addEventListener('click', async () => {
+        boton?.addEventListener('click', async () => {
             const archivo = form.elements.archivo.files[0];
             if (!archivo || archivo.size > 3 * 1024 * 1024) {
                 estado.textContent = 'Selecciona una imagen o PDF de hasta 3 MB.';

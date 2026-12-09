@@ -1,0 +1,37 @@
+<h2 class="h5">{{ resultado.titulo }} · {{ resultado.codigo }}</h2>
+<p><strong>{{ resultado.estado }}</strong></p>
+<dl class="row">
+    {% if resultado.origen %}<dt class="col-5">Origen</dt><dd class="col-7">{{ resultado.origen }}</dd>{% endif %}
+    {% if resultado.destino %}<dt class="col-5">Destino</dt><dd class="col-7">{{ resultado.destino }}</dd>{% endif %}
+    {% if resultado.transportadora %}<dt class="col-5">Entrega</dt><dd class="col-7">{{ resultado.transportadora }}</dd>{% endif %}
+    {% if resultado.equipo %}<dt class="col-5">Equipo</dt><dd class="col-7">{{ resultado.equipo }}</dd>{% endif %}
+    {% if resultado.servicio %}<dt class="col-5">Servicio</dt><dd class="col-7">{{ resultado.servicio }}</dd>{% endif %}
+    <dt class="col-5">Pago</dt><dd class="col-7">{{ resultado.pago }}</dd>
+    {% if resultado.monto_recaudo %}<dt class="col-5">Por recaudar</dt><dd class="col-7">${{ resultado.monto_recaudo|floatformat:2 }} {{ resultado.moneda }}</dd>{% endif %}
+</dl>
+{% if resultado.lineas %}
+<div class="table-responsive">
+    <table class="table table-sm">
+        <thead><tr><th scope="col">Producto</th><th scope="col" class="text-end">Cantidad</th><th scope="col" class="text-end">Importe</th></tr></thead>
+        <tbody>{% for nombre, cantidad, subtotal in resultado.lineas %}
+            <tr><td>{{ nombre }}</td><td class="text-end">{{ cantidad|floatformat:'-3' }}</td><td class="text-end">${{ subtotal|floatformat:2 }}</td></tr>
+        {% endfor %}</tbody>
+    </table>
+</div>
+{% endif %}
+<dl class="row">
+    {% if resultado.descuento %}<dt class="col-5">Descuento</dt><dd class="col-7">${{ resultado.descuento|floatformat:2 }}</dd>{% endif %}
+    {% if resultado.iva != None %}<dt class="col-5">IVA incluido</dt><dd class="col-7">${{ resultado.iva|floatformat:2 }}</dd>{% endif %}
+    {% if resultado.total != None %}<dt class="col-5">Total</dt><dd class="col-7">${{ resultado.total|floatformat:2 }} {{ resultado.moneda }}</dd>{% endif %}
+</dl>
+{% if resultado.eventos %}
+<h3 class="h6">Historial</h3>
+<ol class="list-group list-group-flush">
+    {% for fecha, texto in resultado.eventos %}
+    <li class="list-group-item border-start ps-3">
+        <time datetime="{{ fecha|date:'c' }}" class="small text-muted">{{ fecha|date:"d/m/Y H:i" }}</time><br>
+        <strong>{{ texto }}</strong>
+    </li>
+    {% endfor %}
+</ol>
+{% endif %}

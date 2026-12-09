@@ -8,6 +8,6 @@
                 <ul class="tv-footer__lista">{% for c in categorias_menu|slice:':6' %}<li><a href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}">{{ c.nombre }}</a></li>{% endfor %}</ul>
             </div>
         </div>
-        <div class="tv-footer__legal">© {% now 'Y' %} {{ config.nombre_visible }} · <a href="{% url 'tienda_publica:seguimiento' slug %}">Seguimiento de pedido</a></div>
+        <div class="tv-footer__legal">© {% now 'Y' %} {{ config.nombre_visible }} · <a href="{% url 'tienda_publica:consulta' slug %}">Seguimiento de pedido</a></div>
     </div>
 </footer>

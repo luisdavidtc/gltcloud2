@@ -8,7 +8,7 @@
         </a>
         {% include 'tienda/componentes/_logo.html' %}
         <div class="ed-acciones">
-            <a href="{% url 'tienda_publica:seguimiento' slug %}" aria-label="Consultar pedido"><i class="bi bi-person" aria-hidden="true"></i></a>
+            <a href="{% url 'tienda_publica:consulta' slug %}" aria-label="Consultar pedido"><i class="bi bi-person" aria-hidden="true"></i></a>
             <a href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} unidades">
                 <i class="bi bi-bag" aria-hidden="true"></i> <span aria-hidden="true">{{ carrito_unidades|default:0 }}</span>
             </a>

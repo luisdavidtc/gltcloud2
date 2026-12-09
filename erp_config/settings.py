@@ -30,6 +30,10 @@ SECRET_KEY = os.getenv(
 DEBUG = env_bool('DEBUG', 'True')
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0').split(',')
+CONSULTA_HOST = 'consultaglt.filtrosafar.com'
+if CONSULTA_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(CONSULTA_HOST)
+CONSULTA_URL_PUBLICA = os.getenv('CONSULTA_URL_PUBLICA', '').strip()
 
 # Producción con dominio propio: todo queda APAGADO/vacío por defecto y se activa
 # desde el .env del servidor, sin tocar el código.
@@ -46,6 +50,8 @@ if os.getenv('VERCEL_ENV') == 'preview':
             origen = f'https://{host}'
             if origen not in CSRF_TRUSTED_ORIGINS:
                 CSRF_TRUSTED_ORIGINS.append(origen)
+if f'https://{CONSULTA_HOST}' not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{CONSULTA_HOST}')
 if env_bool('USE_HTTPS', 'False'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
@@ -98,6 +104,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'tienda.consulta_middleware.DominioConsultaMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',  # CSRF habilitado

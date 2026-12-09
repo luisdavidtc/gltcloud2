@@ -182,7 +182,7 @@ MODULOS = [
         _p('tienda.panel', 'Ver resumen, catálogo y pedidos', ('vendedor', 'gerente'),
            ('tienda:resumen', 'tienda:catalogo', 'tienda:catalogo_visibilidad', 'tienda:producto_fotos',
             'tienda:producto_foto_eliminar', 'tienda:pedidos', 'tienda:pedido_detalle', 'tienda:pedido_estado',
-            'tienda:guia_nueva', 'tienda:guia_editar', 'tienda:guia_imprimir', 'tienda:guia_imprimir_individual',
+            'tienda:guia_nueva', 'tienda:guia_interna', 'tienda:guia_editar', 'tienda:guia_imprimir', 'tienda:guia_imprimir_individual',
             'tienda:guia_adjunto')),
         _p('tienda.facturar', 'Facturar pedidos online', ('vendedor',), ('tienda:pedido_facturar',)),
         _p('tienda.ajustes', 'Diseño, banners, pagos y configuración', (),

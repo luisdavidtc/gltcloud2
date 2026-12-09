@@ -28,6 +28,7 @@ urlpatterns = [
     path('catalogo/<int:pk>/fotos/<int:foto_pk>/eliminar/', views.producto_foto_eliminar, name='producto_foto_eliminar'),
     path('pedidos/', views.pedidos, name='pedidos'),
     path('pedidos/<int:pk>/', views.pedido_detalle, name='pedido_detalle'),
+    path('pedidos/<int:pk>/guias/interna/', guias_views.interna, name='guia_interna'),
     path('pedidos/<int:pk>/guias/nueva/', guias_views.editar, name='guia_nueva'),
     path('pedidos/<int:pk>/guias/imprimir/', guias_views.imprimir, name='guia_imprimir'),
     path('pedidos/<int:pk>/guias/<int:guia_id>/', guias_views.editar, name='guia_editar'),

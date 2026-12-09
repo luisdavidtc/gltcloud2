@@ -294,6 +294,9 @@ def asignar(*, empresa, pedido_id, domiciliario_id, usuario, enlace_base):
     if config.exigir_pin_entrega:
         servicio.pin_cifrado = _nuevo_pin(servicio)
     servicio.save()
+    from .guias_servicio import generar_interna
+
+    generar_interna(pedido, usuario, origen=config)
     _evento(servicio, usuario, enlace_base=enlace_base)
     return servicio
 
