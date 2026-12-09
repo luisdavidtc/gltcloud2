@@ -76,6 +76,48 @@ class DisenadorTests(TiendaBase):
         ficha = reverse('tienda_publica:producto', args=[self.a.slug, pe.producto_id])
         self.assertContains(self.client.get(ficha), 'Entrega en 5 días')
 
+    def test_bloques_nuevos_ocultar_y_renderizar_con_inventario_real(self):
+        documento = disenador.plantilla('catalogo_tech')
+        pagina = documento['paginas'][0]
+        fila = next(b for b in pagina['bloques'] if b['tipo'] == 'productos')
+        fila['props']['categoria'] = str(self.pa_visible.producto.categoria_id)
+        fila['props']['titulo'] = 'Seleccionados por categoría'
+        banner = next(b for b in pagina['bloques'] if b['tipo'] == 'banner_dividido')
+        banner['oculto'] = True
+        banner['props']['titulo'] = 'Una promoción oculta'
+        documento['estilo'].update(aspecto='vertical', compra_rapida='ocultar', fuente_titulos='clasica')
+        previa = self.post(accion='previa', documento=documento, pagina='inicio')
+        self.assertContains(previa, 'Sección oculta en la tienda')
+        self.assertContains(previa, 'Seleccionados por categoría')
+        self.assertContains(previa, self.pa_visible.producto.nombre)
+        self.assertNotContains(previa, self.pb_visible.producto.nombre)
+        self.assertContains(previa, '--dv-aspecto:4/5')
+        self.assertEqual(self.post(accion='publicar', documento=documento, revision=0, confirmar=True).status_code, 200)
+        publica = self.client.get(self.publica)
+        self.assertContains(publica, 'Seleccionados por categoría')
+        self.assertNotContains(publica, 'Una promoción oculta')
+        self.assertNotContains(publica, f'data-bloque="{banner["id"]}"')
+
+    def test_ia_propone_estructura_sin_publicar_y_valida_las_referencias(self):
+        datos = dict(accion='ia', documento=self.documento, pagina='inicio', alcance='pagina',
+                     dispositivo='escritorio', instruccion='Agrega una pregunta frecuente')
+        propuesto = {
+            'mensaje': 'Agregué una pregunta', 'cambios': {},
+            'agregar': [{'tipo': 'preguntas', 'props': {'titulo': '¿Cómo compro?', 'texto': 'Explora el catálogo.'}}],
+        }
+        with patch.dict('os.environ', {'OPENAI_API_KEY': 'prueba'}):
+            with patch('tienda.views_editor.consultar_ia', return_value=propuesto):
+                respuesta = self.post(**datos)
+            with patch('tienda.views_editor.consultar_ia', return_value={
+                'mensaje': 'Cambio inválido', 'cambios': {},
+                'editar': [{'id': 'otro', 'props': {'titulo': 'Ajeno'}}],
+            }):
+                self.assertEqual(self.post(**datos).status_code, 400)
+        self.assertEqual(respuesta.status_code, 200)
+        pagina = respuesta.json()['documento']['paginas'][0]
+        self.assertEqual(pagina['bloques'][-2]['tipo'], 'preguntas')
+        self.assertFalse(DisenoTienda.objects.exists())
+
     def test_valida_enlaces_y_propiedades_de_apariencia(self):
         self.inicio['bloques'][1]['props'] = {'enlace': 'javascript:void(0)'}
         self.assertEqual(self.post(accion='guardar', documento=self.documento, revision=0).status_code, 400)

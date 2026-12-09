@@ -1,7 +1,46 @@
-{% if bloque.tipo == 'encabezado' %}
+{% load diseno_visual %}
+{% if bloque.tipo == 'portada' or bloque.tipo == 'banner_dividido' %}
+    <div class="dv-portada{% if bloque.tipo == 'banner_dividido' %} dv-portada--dividida{% endif %}">
+        {% if p.video and bloque.tipo == 'portada' %}
+        <video controls playsinline preload="none" {% if p.imagen %}poster="{{ p.imagen }}"{% endif %} src="{{ p.video }}" data-ed-campo="video"></video>
+        {% elif p.imagen %}
+        <img src="{{ p.imagen }}" alt="{{ p.titulo }}" data-ed-campo="imagen" referrerpolicy="no-referrer">
+        {% endif %}
+        <div class="dv-portada__texto">
+            <h2 data-ed-campo="titulo">{{ p.titulo|default:config.nombre_visible }}</h2>
+            {% if p.subtitulo %}<p data-ed-campo="subtitulo">{{ p.subtitulo }}</p>{% endif %}
+            {% if p.texto %}<p data-ed-campo="texto">{{ p.texto|linebreaksbr }}</p>{% endif %}
+            <a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton|default:'Ver catálogo' }}</a>
+        </div>
+    </div>
+{% elif bloque.tipo == 'anuncios' %}
+    <div class="dv-anuncios">
+        {% if p.titulo %}<strong data-ed-campo="titulo">{{ p.titulo }}</strong>{% endif %}
+        {% if p.texto %}<span data-ed-campo="texto">{{ p.texto }}</span>{% endif %}
+        {% if p.boton %}<a data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton }}</a>{% endif %}
+    </div>
+{% elif bloque.tipo == 'productos' %}
+    {% with lista=filas_diseno|fila_visual:bloque.id %}
+        {% include 'tienda/publica/productos_visual.html' with titulo=p.titulo|default:'Novedades' %}
+    {% endwith %}
+{% elif bloque.tipo == 'preguntas' %}
+    <details class="dv-pregunta" {% if editor_previa %}open{% endif %}>
+        <summary data-ed-campo="titulo">{{ p.titulo|default:'Pregunta frecuente' }}</summary>
+        {% if p.texto %}<div data-ed-campo="texto">{{ p.texto|linebreaksbr }}</div>{% endif %}
+    </details>
+{% elif bloque.tipo == 'envios' %}
+    <h2 data-ed-campo="titulo">{{ p.titulo|default:'Envíos y recogida' }}</h2>
+    {% if p.texto %}<p data-ed-campo="texto">{{ p.texto|linebreaksbr }}</p>{% endif %}
+    {% if config.permite_envio %}
+        {% if ciudades_envio %}<p>Cobertura local · {{ ciudades_envio|join:', ' }}</p>{% endif %}
+        {% if config.instrucciones_entrega %}<p>{{ config.instrucciones_entrega|linebreaksbr }}</p>{% endif %}
+    {% endif %}
+    {% if config.permite_recogida %}<p>Recogida en tienda{% if config.direccion_contacto %} · {{ config.direccion_contacto }}{% endif %}</p>{% endif %}
+    {% if p.boton %}<a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton }}</a>{% endif %}
+{% elif bloque.tipo == 'encabezado' %}
     <div class="dv-header"{% if forloop.first %} id="buscar-tienda"{% endif %}>
         {% if p.imagen or p.titulo %}
-        <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}{{ p.titulo }}{% endif %}</a>
+        <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" data-ed-campo="imagen" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}{{ p.titulo }}{% endif %}</a>
         {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
         {% include 'tienda/componentes/buscador.html' with clase=bloque.id %}
         {% include 'tienda/componentes/_carrito_boton.html' %}
@@ -14,11 +53,11 @@
         <a href="{% url 'tienda_publica:consulta' slug %}">Mis pedidos</a>
     </nav>
 {% elif bloque.tipo == 'pie' %}
-    {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}
+    {% if p.titulo %}<h2 data-ed-campo="titulo">{{ p.titulo }}</h2>{% endif %}
     {% include tema_dir|add:'/footer.html' %}
     {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% endif %}
 {% elif bloque.tipo == 'logo' %}
-    {% if p.imagen %}<img class="dv-logo" src="{{ p.imagen }}" alt="{{ p.titulo|default:config.nombre_visible }}" referrerpolicy="no-referrer">
+    {% if p.imagen %}<img class="dv-logo" data-ed-campo="imagen" src="{{ p.imagen }}" alt="{{ p.titulo|default:config.nombre_visible }}" referrerpolicy="no-referrer">
     {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
 {% elif bloque.tipo == 'banner' and banners.principal and not p.imagen and not p.titulo and not p.texto and not p.enlace and not p.boton %}
     {% include 'tienda/componentes/banner_principal.html' with carrusel_id=bloque.id %}
@@ -28,7 +67,7 @@
     {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% endif %}
     <div class="dv-productos">{% include 'tienda/componentes/banners_laterales.html' with lista=banners.promocional %}</div>
 {% elif bloque.tipo == 'categorias' %}
-    <h2>{{ p.titulo|default:'Categorías' }}</h2>
+    <h2 data-ed-campo="titulo">{{ p.titulo|default:'Categorías' }}</h2>
     <div class="dv-productos">
         {% for c in categorias_inicio %}
         <a class="dv-categoria" href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}">
@@ -53,10 +92,10 @@
     {% elif bloque.tipo == 'social' %}
     <div class="dv-links">{% for nombre, icono, url in redes %}<a href="{{ url }}"><i class="bi {{ icono }}" aria-hidden="true"></i> {{ nombre }}</a>{% endfor %}</div>
     {% elif whatsapp_numero %}
-    <a class="btn btn-tienda" href="https://wa.me/{{ whatsapp_numero }}">{{ p.boton|default:'Escríbenos por WhatsApp' }}</a>
+    <a class="btn btn-tienda" data-ed-campo="boton" href="https://wa.me/{{ whatsapp_numero }}">{{ p.boton|default:'Escríbenos por WhatsApp' }}</a>
     {% endif %}
 {% elif bloque.tipo == 'suscripcion' %}
-    <h2>{{ p.titulo|default:'Novedades de la tienda' }}</h2>
+    <h2 data-ed-campo="titulo">{{ p.titulo|default:'Novedades de la tienda' }}</h2>
     {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% endif %}
     <form method="post" action="{% url 'tienda_publica:suscribir_novedades' slug %}">
         {% csrf_token %}<input type="hidden" name="pagina" value="{{ pagina_visual.slug }}">
@@ -67,12 +106,13 @@
     </form>
 {% else %}
     <div class="dv-media">
-        {% if p.imagen %}<img src="{{ p.imagen }}" alt="{{ p.titulo }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        {% if p.imagen %}<img src="{{ p.imagen }}" data-ed-campo="imagen" alt="{{ p.titulo }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         <div>
-            {% if p.titulo %}<h2>{{ p.titulo }}</h2>{% elif bloque.tipo == 'banner' %}<h2>{{ config.eslogan|default:config.nombre_visible }}</h2>{% endif %}
-            {% if p.texto %}<p>{{ p.texto|linebreaksbr }}</p>{% elif bloque.tipo == 'banner' and config.descripcion %}<p>{{ config.descripcion }}</p>{% endif %}
+            {% if p.titulo %}<h2 data-ed-campo="titulo">{{ p.titulo }}</h2>{% elif bloque.tipo == 'banner' %}<h2 data-ed-campo="titulo">{{ config.eslogan|default:config.nombre_visible }}</h2>{% endif %}
+            {% if p.subtitulo %}<p data-ed-campo="subtitulo">{{ p.subtitulo }}</p>{% endif %}
+            {% if p.texto %}<p data-ed-campo="texto">{{ p.texto|linebreaksbr }}</p>{% elif bloque.tipo == 'banner' and config.descripcion %}<p>{{ config.descripcion }}</p>{% endif %}
             {% if p.boton or bloque.tipo == 'boton' or bloque.tipo == 'banner' %}
-            <a class="btn btn-tienda" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton|default:'Ver catálogo' }}</a>
+            <a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton|default:'Ver catálogo' }}</a>
             {% endif %}
         </div>
     </div>

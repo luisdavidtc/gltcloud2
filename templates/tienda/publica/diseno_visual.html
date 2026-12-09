@@ -8,9 +8,13 @@
     {% if not editor_previa %}{% for message in messages %}
     <p class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="status">{{ message }}</p>
     {% endfor %}{% endif %}
-    {% for bloque in pagina_visual.bloques %}
+    {% for bloque in bloques_visual %}
     <section class="dv-bloque dv-bloque--{{ bloque.tipo }}" data-bloque="{{ bloque.id }}">
-        {% include 'tienda/publica/bloque_visual.html' with p=bloque.props %}
+        {% if bloque.oculto %}
+            <p class="dv-oculto">Sección oculta en la tienda</p>
+        {% else %}
+            {% include 'tienda/publica/bloque_visual.html' with p=bloque.props %}
+        {% endif %}
     </section>
     {% empty %}{% if editor_previa %}<p>Agrega un componente desde la biblioteca.</p>{% endif %}{% endfor %}
 </div>

@@ -6,6 +6,11 @@ from tienda import disenador, temas
 register = template.Library()
 
 
+@register.filter
+def fila_visual(filas, identificador):
+    return filas.get(identificador, ()) if isinstance(filas, dict) else ()
+
+
 @register.simple_tag
 def css_diseno(documento, pagina=None):
     # Las claves, tipos y valores pasan por la lista blanca al guardar y previsualizar.
@@ -51,15 +56,21 @@ def css_diseno(documento, pagina=None):
                     'borde': ['--dv-card-borde:1px solid #dbe3ef'],
                     'elevada': ['--dv-card-sombra:0 6px 18px #14223a25'],
                 }.get(valor, []))
-            elif clave == 'fuente' and valor in fuentes:
-                fragmentos.append(f'--dv-fuente:{fuentes[valor][0]}')
+            elif clave in ('fuente', 'fuente_titulos') and valor in fuentes:
+                fragmentos.append(f'--dv-{clave.replace("_", "-")}:{fuentes[valor][0]}')
+            elif clave == 'aspecto':
+                fragmentos.append('--dv-aspecto:' + ('4/5' if valor == 'vertical' else '1/1'))
+            elif clave == 'imagen_ajuste':
+                fragmentos.append('--dv-imagen-ajuste:' + ('cover' if valor == 'recortar' else 'contain'))
+            elif clave in ('compra_rapida', 'etiquetas', 'segunda_foto') and valor == 'ocultar':
+                fragmentos.append(f'--dv-{clave.replace("_", "-")}:none')
         return ';'.join(fragmentos)
 
     globales = reglas(documento['estilo'])
     salida = [f'.dv-publica{{{globales}}}']
     if pagina:
         for bloque in pagina['bloques']:
-            if not disenador.ID.fullmatch(bloque['id']):
+            if bloque.get('oculto') or not disenador.ID.fullmatch(bloque['id']):
                 continue
             selector = f'.dv-publica [data-bloque="{bloque["id"]}"]'
             salida.append(f'{selector}{{{reglas(bloque["props"])}}}')

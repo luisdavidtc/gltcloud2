@@ -8,8 +8,10 @@
 <div id="editorTienda" data-url="{% url 'tienda:editor_acciones' %}" data-imagen-url="{% url 'tienda:editor_imagen' %}">
     <div hidden>{% csrf_token %}</div>
     <header class="ed-toolbar">
-        <div><strong>{{ config.nombre_visible }}</strong><p id="edEstado" role="status" class="small text-muted mb-0">Borrador</p></div>
+        <div><strong>{{ config.nombre_visible }}</strong><p id="edEstado" role="status" class="small text-muted mb-0">Borrador</p>
+            <p id="edPublicacion" class="small text-muted mb-0"></p></div>
         <div class="ed-acciones">
+            <select class="form-select form-select-sm ed-dispositivo" id="edPaginas" aria-label="Página"></select>
             <div class="btn-group btn-group-sm" aria-label="Historial local">
                 <button type="button" class="btn btn-outline-secondary" id="edDeshacer" aria-label="Deshacer" title="Deshacer"><i class="bi bi-arrow-counterclockwise"></i></button>
                 <button type="button" class="btn btn-outline-secondary" id="edRehacer" aria-label="Rehacer" title="Rehacer"><i class="bi bi-arrow-clockwise"></i></button>
@@ -27,7 +29,6 @@
         <aside class="ed-panel ed-library" aria-label="Biblioteca y estructura">
             <h2>Páginas</h2>
             <div class="d-flex gap-1 mb-2">
-                <select class="form-select form-select-sm" id="edPaginas" aria-label="Página"></select>
                 <button class="btn btn-sm btn-outline-primary" id="edAgregarPagina" type="button" aria-label="Agregar página"><i class="bi bi-plus-lg"></i></button>
             </div>
             <div class="d-flex gap-1 mb-3">
@@ -39,10 +40,9 @@
                 <select class="form-select form-select-sm" id="edPlantillas" aria-label="Plantilla"></select>
                 <button class="btn btn-sm btn-outline-primary" id="edAplicarPlantilla" type="button">Aplicar</button>
             </div>
-            <h2>Componentes</h2>
-            <div class="ed-componentes" id="edComponentes"></div>
+            <button class="btn btn-sm btn-outline-primary w-100 mb-2" id="edAgregarSeccion" type="button">+ Agregar sección</button>
             <h2 class="mt-3">Estructura</h2>
-            <button class="btn btn-sm btn-outline-secondary w-100 mb-2" id="edGlobal" type="button">Diseño global</button>
+            <button class="btn btn-sm btn-outline-secondary w-100 mb-2" id="edGlobal" type="button">Estilos globales / Tema</button>
             <ol id="edBloques" class="ed-bloques"></ol>
         </aside>
         <section class="ed-canvas" aria-label="Lienzo de la tienda">
@@ -57,6 +57,13 @@
             <details class="mt-3"><summary>Versiones guardadas</summary><ol class="ed-versiones" id="edVersiones"></ol></details>
         </aside>
     </div>
+    <dialog class="ed-dialog ed-biblioteca" id="edBiblioteca" aria-labelledby="edBibliotecaTitulo">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0" id="edBibliotecaTitulo">Agregar sección</h2>
+            <button class="btn-close" type="button" id="edCerrarBiblioteca" aria-label="Cerrar biblioteca"></button>
+        </div>
+        <div class="ed-componentes" id="edComponentes"></div>
+    </dialog>
     <dialog class="ed-dialog" id="edDialogoIA" aria-labelledby="edTituloIA">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h2 class="h5 mb-0" id="edTituloIA">Diseñar con IA</h2>

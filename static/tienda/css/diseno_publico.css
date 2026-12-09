@@ -56,3 +56,25 @@ body.dv-publica {
     .dv-productos { grid-template-columns: repeat(var(--dv-columnas-movil, min(var(--dv-columnas, 4), 2)), minmax(0,1fr)); }
     .dv-media { grid-template-columns: 1fr; }
 }
+
+.tv.dv-publica .dv-bloque h2 { font-family: var(--dv-fuente-titulos, var(--dv-fuente, inherit)); }
+.tv.dv-publica .tv-card__img { aspect-ratio: var(--dv-aspecto, 1); }
+.tv.dv-publica .tv-card__img .producto-img { height: 100%; }
+.tv.dv-publica .tv-card__accion { display: var(--dv-compra-rapida, block); }
+.tv.dv-publica .tv-etiqueta--nuevo { display: var(--dv-etiquetas, inline); }
+.tv.dv-publica img.tv-card__alt { display: var(--dv-segunda-foto, block); }
+.dv-media > img { object-fit: var(--dv-imagen-ajuste, contain); }
+.dv-portada { display: grid; gap: clamp(.8rem, 3vw, 2rem); align-items: center; }
+.dv-portada--dividida { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dv-portada > img, .dv-portada > video {
+    width: 100%; max-height: 540px; min-width: 0; object-fit: var(--dv-imagen-ajuste, cover);
+    border-radius: var(--dv-radio, 12px); aspect-ratio: 16/9;
+}
+.dv-portada__texto { min-width: 0; }
+.dv-anuncios { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.25rem; }
+.dv-pregunta summary { font-weight: 650; }
+.dv-pregunta > div { margin-top: .6rem; }
+.dv-oculto { font-size: .9rem; opacity: .8; margin: 0; }
+@media (max-width: 560px) {
+    .dv-portada--dividida { grid-template-columns: 1fr; }
+}
