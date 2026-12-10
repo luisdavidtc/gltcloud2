@@ -13,6 +13,13 @@
             <a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton|default:'Ver catálogo' }}</a>
         </div>
     </div>
+{% elif bloque.tipo == 'video' %}
+    {% if p.titulo %}<h2 data-ed-campo="titulo">{{ p.titulo }}</h2>{% endif %}
+    {% if p.video %}
+    <video controls playsinline preload="none" {% if p.imagen %}poster="{{ p.imagen }}"{% endif %} src="{{ p.video }}" data-ed-campo="video" style="display:block;width:100%;max-height:70vh"></video>
+    {% elif editor_previa %}
+    <p data-ed-campo="video">Selecciona esta sección para añadir el enlace del video.</p>
+    {% endif %}
 {% elif bloque.tipo == 'anuncios' %}
     <div class="dv-anuncios">
         {% if p.titulo %}<strong data-ed-campo="titulo">{{ p.titulo }}</strong>{% endif %}
@@ -40,7 +47,7 @@
 {% elif bloque.tipo == 'encabezado' %}
     <div class="dv-header"{% if forloop.first %} id="buscar-tienda"{% endif %}>
         {% if p.imagen or p.titulo %}
-        <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" data-ed-campo="imagen" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}{{ p.titulo }}{% endif %}</a>
+        <a href="{% url 'tienda_publica:catalogo' slug %}">{% if p.imagen %}<img src="{{ p.imagen }}" data-ed-campo="imagen" alt="{{ config.nombre_visible }}" referrerpolicy="no-referrer">{% else %}<span data-ed-campo="titulo">{{ p.titulo }}</span>{% endif %}</a>
         {% else %}{% include 'tienda/componentes/_logo.html' %}{% endif %}
         {% include 'tienda/componentes/buscador.html' with clase=bloque.id %}
         {% include 'tienda/componentes/_carrito_boton.html' %}

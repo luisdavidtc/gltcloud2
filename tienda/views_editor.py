@@ -116,6 +116,7 @@ def guardar_codigo(config, accion, revision, documento=None):
                 datos['anterior'] = datos.get('publicado') or codigo_tema.validar(
                     codigo_tema.HTML_BASE, codigo_tema.CSS_BASE)
             datos['publicado'] = documento
+            datos['portada_visual'] = False
             if config.tema != 'haircare':
                 TiendaConfig.objects.filter(pk=config.pk).update(tema='haircare')
     else:
@@ -198,6 +199,8 @@ class RevisionDesactualizada(ValueError):
 @transaction.atomic
 def guardar(config, datos):
     accion = datos.get('accion')
+    if accion == 'publicar':
+        config = TiendaConfig.objects.select_for_update().get(pk=config.pk)
     estado, _ = DisenoTienda.objects.get_or_create(tienda=config)
     if type(datos.get('revision')) is not int or estado.revision != datos['revision']:
         raise RevisionDesactualizada('Hay una versión más reciente. Recarga el editor antes de guardar.')
@@ -215,6 +218,8 @@ def guardar(config, datos):
     cambios = {'borrador': documento, 'revision': estado.revision + 1}
     if accion == 'publicar':
         cambios['publicado'] = documento
+        if config.tema in ('origen', 'haircare'):
+            cambios['codigo_haircare'] = {**estado.codigo_haircare, 'portada_visual': True}
     if not DisenoTienda.objects.filter(pk=estado.pk, revision=estado.revision).update(**cambios):
         raise RevisionDesactualizada('Hay una versión más reciente. Recarga el editor antes de guardar.')
     if accion == 'publicar' and not config.publicada:
@@ -439,6 +444,15 @@ def consultar_ia(token, modelo, contexto):
 
 def publicado(config):
     return DisenoTienda.objects.filter(tienda=config).values_list('publicado', flat=True).first() or {}
+
+
+def portada_publicada(config):
+    estado = DisenoTienda.objects.filter(tienda=config).values('publicado', 'codigo_haircare').first()
+    if not estado:
+        return {}
+    if config.tema in ('origen', 'haircare') and not estado['codigo_haircare'].get('portada_visual'):
+        return {}
+    return estado['publicado']
 
 
 def render_diseno(request, empresa, config, documento, pagina, *, previa=False):

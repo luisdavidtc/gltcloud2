@@ -8,7 +8,7 @@ from . import temas
 
 COMPONENTES = {
     'encabezado': 'Encabezado y menú', 'logo': 'Logotipo', 'banner': 'Banner', 'carrusel': 'Carrusel',
-    'texto': 'Texto', 'imagen': 'Imagen', 'boton': 'Botón', 'categorias': 'Categorías',
+    'texto': 'Texto', 'imagen': 'Imagen', 'video': 'Video', 'boton': 'Botón', 'categorias': 'Categorías',
     'destacados': 'Productos destacados', 'catalogo': 'Catálogo', 'promociones': 'Promociones',
     'marcas': 'Marcas', 'testimonio': 'Testimonio', 'contacto': 'Contacto',
     'social': 'Redes sociales', 'pie': 'Pie de página', 'suscripcion': 'Suscripción', 'whatsapp': 'WhatsApp',
@@ -55,11 +55,13 @@ CONTENIDO = {
 }
 CONTENIDO_COMUN = ('titulo', 'subtitulo', 'texto', 'imagen', 'enlace', 'boton')
 CONTENIDO_POR_BLOQUE = {
+    'video': ('titulo', 'video', 'imagen'),
     'portada': (*CONTENIDO_COMUN, 'video'), 'productos': ('titulo', 'categoria', 'producto'),
     'preguntas': ('titulo', 'texto'), 'anuncios': ('titulo', 'texto', 'enlace', 'boton'),
     'envios': ('titulo', 'texto', 'enlace', 'boton'),
 }
 EJEMPLOS = {
+    'video': {'titulo': 'Video de la tienda'},
     'portada': {'titulo': 'Descubre la colección', 'boton': 'Explorar catálogo'},
     'anuncios': {'titulo': 'Compra en línea', 'texto': 'Consulta las opciones de entrega al finalizar tu pedido.'},
     'productos': {'titulo': 'Recién llegados'}, 'banner_dividido': {'titulo': 'Explora nuestra tienda', 'boton': 'Ver catálogo'},

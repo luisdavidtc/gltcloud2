@@ -104,12 +104,11 @@ def _lineas(empresa, carrito):
     return lineas, ajustes, total
 
 
-def _diseno_para_tema(config):
-    # Estos temas tienen portada propia y conservan el documento publicado.
-    if config.tema in ('origen', 'haircare'):
-        return {}
+def _diseno_para_tema(config, *, portada=False):
+    from .views_editor import portada_publicada, publicado
 
-    from .views_editor import publicado
+    if config.tema in ('origen', 'haircare'):
+        return portada_publicada(config) if portada else {}
 
     return publicado(config)
 
@@ -148,13 +147,13 @@ def catalogo(request, slug):
     analitica.registrar_visita(request, empresa)
     from .views_editor import pagina_del_documento, render_diseno
 
-    documento = _diseno_para_tema(config)
     q = (request.GET.get('q') or '').strip()
     categoria_id = request.GET.get('categoria') or ''
     orden = request.GET.get('orden') or ''
     if orden not in services.ORDENES:
         orden = ''
     es_inicio = not (q or categoria_id or orden or request.GET.get('page') or request.GET.get('ver'))
+    documento = _diseno_para_tema(config, portada=es_inicio)
     if documento and es_inicio:
         return render_diseno(request, empresa, config, documento, pagina_del_documento(documento, 'inicio'))
     qs = services.productos_publicados(empresa)

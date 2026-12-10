@@ -9,7 +9,12 @@
     let historial = versiones.find(v => v.conversacion.length)?.conversacion || [];
     let pagina = 'inicio', seleccionado = null, propuesta = null, previaLibre = false;
     let antes = [], despues = [], sucio = false, ocupado = false, peticionPrevia, temporizador, arrastre;
-    let autoguardado, posicionBiblioteca = 0;
+    let autoguardado, posicionBiblioteca = 0, pestaña = 'contenido';
+    const panelEstrecho = matchMedia('(max-width: 900px)');
+    const stage = $('edStage');
+    const opcionesAvanzadas = new Set(['ancho', 'alto', 'margen', 'layout', 'columnas',
+        'compra_rapida', 'etiquetas', 'segunda_foto', 'aspecto', 'imagen_ajuste']);
+    const pestañas = [...raiz.querySelectorAll('[data-ed-tab]')];
     let publicado = inicial.publicado, pendientePublicar = inicial.pendientePublicar;
     const biblioteca = $('edBiblioteca');
     const marco = $('edMarco'), lienzo = $('edLienzo');
@@ -19,7 +24,7 @@
     const bloque = () => actual().bloques.find(b => b.id === seleccionado);
     const etiqueta = clave => ({
         principal: 'Color principal', secundario: 'Color secundario', fondo: 'Fondo de página',
-        superficie: 'Fondo del bloque', texto: 'Texto', color_texto: 'Color del texto', color_boton: 'Color del botón',
+        superficie: 'Fondo del bloque', titulo: 'Título', texto: 'Texto', color_texto: 'Color del texto', color_boton: 'Color del botón',
         fuente: 'Tipografía de cuerpo', fuente_titulos: 'Tipografía de títulos', radio: 'Esquinas', margen: 'Margen exterior', espacio: 'Espaciado',
         alto: 'Altura mínima', ancho: 'Ancho máximo', titulos: 'Tamaño de títulos',
         tamano: 'Tamaño de texto', boton: 'Texto del botón', imagen: 'Imagen', enlace: 'Destino del botón',
@@ -62,7 +67,7 @@
         autoguardado = setTimeout(() => {
             if (!sucio) return;
             if (ocupado || propuesta) return guardarLuego();
-            if (document.activeElement?.matches('#edProps input, #edProps textarea, #edProps select')) return guardarLuego();
+            if (lienzo.contentDocument?.activeElement?.isContentEditable) return guardarLuego();
             persistir('guardar');
         }, 4500);
     }
@@ -110,7 +115,13 @@
     function abrirBiblioteca(posicion = actual().bloques.length) {
         if (!permitido()) return;
         posicionBiblioteca = posicion;
-        if (!biblioteca.open) biblioteca.showModal();
+        if (!biblioteca.open) {
+            const buscador = $('edBuscarComponente');
+            buscador.value = '';
+            buscador.dispatchEvent(new Event('input'));
+            biblioteca.showModal();
+            buscador.focus();
+        }
     }
     function duplicar(b) {
         if (actual().bloques.length >= 40) return estado('Esta página llegó al límite de bloques.');
@@ -132,6 +143,8 @@
     }
     function elegir(id, campo) {
         if (!permitido()) return;
+        if (seleccionado !== id || campo) pestaña = id ? 'contenido' : 'diseno';
+        if (campo && panelEstrecho.matches) mostrarPanel('Derecha', true);
         seleccionado = id;
         pintarEstructura();
         pintarPropiedades();
@@ -144,21 +157,51 @@
         }
     }
     function pintarEstructura() {
-        $('edBloques').replaceChildren(...actual().bloques.map((b, i) => {
-            const li = crear('li');
-            const nombre = boton(inicial.componentes[b.tipo] + (b.oculto ? ' · Oculta' : ''), () => elegir(b.id),
-                'btn btn-sm ' + (seleccionado === b.id ? 'btn-primary' : 'btn-outline-secondary'));
-            nombre.draggable = true;
-            nombre.addEventListener('dragstart', e => iniciarArrastre(e, {id: b.id}));
-            li.addEventListener('dragover', e => e.preventDefault());
-            li.addEventListener('drop', e => soltar(e, i));
-            const arriba = boton('↑', () => mover(b.id, i - 1));
-            arriba.title = arriba.ariaLabel = 'Subir componente';
-            const abajo = boton('↓', () => mover(b.id, i + 1));
-            abajo.title = abajo.ariaLabel = 'Bajar componente';
-            li.append(nombre, arriba, abajo);
-            return li;
-        }));
+        const arbol = $('edArbol');
+        arbol.replaceChildren();
+        for (const p of documento.paginas) {
+            const nodo = crear('div', '', 'ed-pagina');
+            const abierta = p.slug === pagina;
+            const control = boton((abierta ? '▾ ' : '▸ ') + p.nombre, () => cambiarPagina(p.slug));
+            control.setAttribute('aria-expanded', String(abierta));
+            nodo.append(control);
+            if (abierta) {
+                const lista = crear('ol', '', 'ed-bloques');
+                lista.id = 'edBloques';
+                lista.setAttribute('aria-label', 'Secciones de ' + p.nombre);
+                for (const [i, b] of p.bloques.entries()) {
+                    const li = crear('li');
+                    const nombre = boton('⠿ ' + inicial.componentes[b.tipo] + (b.oculto ? ' · Oculta' : ''),
+                        () => elegir(b.id), 'btn btn-sm btn-outline-secondary ed-nombre-bloque');
+                    nombre.setAttribute('aria-pressed', String(seleccionado === b.id));
+                    nombre.draggable = true;
+                    nombre.addEventListener('dragstart', e => iniciarArrastre(e, {id: b.id}));
+                    li.addEventListener('dragover', e => {
+                        e.preventDefault();
+                        li.classList.toggle('ed-arrastre-destino', Boolean(arrastre));
+                    });
+                    li.addEventListener('dragleave', e => {
+                        if (!li.contains(e.relatedTarget)) li.classList.remove('ed-arrastre-destino');
+                    });
+                    li.addEventListener('drop', e => {
+                        e.stopPropagation();
+                        li.classList.remove('ed-arrastre-destino');
+                        soltar(e, i);
+                    });
+                    const arriba = boton('↑', () => mover(b.id, i - 1));
+                    arriba.title = arriba.ariaLabel = 'Subir componente';
+                    arriba.disabled = i === 0;
+                    const abajo = boton('↓', () => mover(b.id, i + 1));
+                    abajo.title = abajo.ariaLabel = 'Bajar componente';
+                    abajo.disabled = i === p.bloques.length - 1;
+                    li.append(nombre, arriba, abajo);
+                    lista.append(li);
+                }
+                if (!p.bloques.length) lista.append(crear('li', 'Sin secciones', 'small text-muted'));
+                nodo.append(lista);
+            }
+            arbol.append(nodo);
+        }
     }
     function iniciarArrastre(e, dato) {
         arrastre = dato;
@@ -178,7 +221,12 @@
         const panel = $('edProps');
         $('edPropTitulo').textContent = b ? inicial.componentes[b.tipo] + (vista === 'escritorio' ? '' : ' · ' + vista) : 'Diseño global';
         panel.replaceChildren();
-        if (!b) {
+        if (!b && pestaña === 'contenido') pestaña = 'diseno';
+        for (const tab of pestañas) {
+            tab.disabled = !b && tab.dataset.edTab === 'contenido';
+            tab.setAttribute('aria-pressed', String(tab.dataset.edTab === pestaña));
+        }
+        if (!b && pestaña === 'diseno') {
             const paletas = crear('div', '', 'ed-paletas');
             for (const [nombre, colores] of Object.entries(inicial.paletas)) {
                 const muestra = boton(nombre, () => cambiar(() => Object.assign(documento.estilo, colores)));
@@ -217,6 +265,8 @@
             grupos.unshift(...campos.map(c => [c, 'contenido']));
         }
         grupos.forEach(([clave, tipo]) => {
+            const grupo = tipo === 'contenido' ? 'contenido' : opcionesAvanzadas.has(clave) ? 'avanzado' : 'diseno';
+            if (grupo !== pestaña) return;
             const campo = clave;
             const valores = tipo === 'contenido' ? b.props : ajustes;
             let input = crear(tipo === 'opcion' ? 'select' : tipo === 'contenido' && clave === 'texto' ? 'textarea' : 'input',
@@ -342,6 +392,13 @@
                     pintarPropiedades();
                 });
             }
+            if (b && ['titulo', 'subtitulo', 'texto', 'boton'].includes(campo)) {
+                input.addEventListener('input', () => {
+                    const nodo = lienzo.contentDocument?.querySelector(
+                        '[data-bloque="' + b.id + '"] [data-ed-campo="' + campo + '"]');
+                    if (nodo) nodo.textContent = input.value;
+                });
+            }
             input.addEventListener('change', () => {
                 if (!input.reportValidity()) return;
                 const valor = input.value;
@@ -354,9 +411,11 @@
             });
         });
         if (b) {
-            panel.append(boton('Duplicar', () => duplicar(b)),
+            const acciones = crear('div', '', 'ed-acciones-bloque');
+            acciones.append(boton('Duplicar', () => duplicar(b)),
                 boton(b.oculto ? 'Mostrar' : 'Ocultar', () => ocultar(b)),
                 boton('Eliminar', () => eliminar(b), 'btn btn-sm btn-outline-danger'));
+            panel.append(acciones);
         }
     }
     function propiedad(panel, nombre, input, control = input) {
@@ -386,6 +445,7 @@
         pagina = actual().slug;
         opciones($('edPaginas'), Object.fromEntries(documento.paginas.map(p => [p.slug, p.nombre])), pagina);
         $('edEliminarPagina').disabled = pagina === 'inicio';
+        $('edCanvasNombre').textContent = actual().nombre;
         pintarEstructura();
         pintarPropiedades();
         pintarVersiones();
@@ -426,14 +486,17 @@
     }
     function ajustarMarco() {
         const ancho = {escritorio: 1200, tablet: 768, movil: 390}[dispositivo()];
-        const escala = Math.min(1, marco.parentElement.clientWidth / ancho - 16 / ancho);
-        if (escala <= 0) return;
-        marco.style.width = ancho * escala + 'px';
-        marco.style.height = '680px';
+        const zoom = $('edZoom').value;
+        const escala = zoom === 'ajustar' ? Math.min(1, (stage.clientWidth - 28) / ancho) : Number(zoom);
+        if (escala <= 0 || stage.clientHeight <= 28) return;
+        const alto = stage.clientHeight - 28;
+        marco.style.width = Math.round(ancho * escala) + 'px';
+        marco.style.height = alto + 'px';
         lienzo.style.width = ancho + 'px';
-        lienzo.style.height = 680 / escala + 'px';
+        lienzo.style.height = Math.ceil(alto / escala) + 'px';
         lienzo.style.transform = 'scale(' + escala + ')';
     }
+
     function resaltar() {
         lienzo.contentDocument?.querySelectorAll('[data-bloque]').forEach(el => {
             el.style.outline = !previaLibre && el.dataset.bloque === seleccionado ? '2px solid #1753c7' : '';
@@ -447,17 +510,55 @@
         vista.addEventListener('click', e => {
             const destino = e.target;
             if (destino.closest('a, form')) e.preventDefault();
-            if (!previaLibre && !destino.closest('.ed-controles-lienzo, .ed-insertar-lienzo')) {
+            if (!previaLibre && !destino.closest('.ed-controles-lienzo, .ed-insertar-lienzo, [contenteditable=true]')) {
                 e.preventDefault();
                 const nodo = destino.closest('[data-bloque]');
-                if (nodo) elegir(nodo.dataset.bloque, destino.closest('[data-ed-campo]')?.dataset.edCampo);
+                const campo = destino.closest('[data-ed-campo]')?.dataset.edCampo;
+                if (nodo) {
+                    elegir(nodo.dataset.bloque);
+                    if (campo && !['titulo', 'subtitulo', 'texto', 'boton'].includes(campo)) elegir(nodo.dataset.bloque, campo);
+                }
+
             }
+        });
+        vista.addEventListener('dblclick', e => {
+            if (previaLibre || !permitido()) return;
+            const texto = e.target.closest('[data-ed-campo]');
+            const campo = texto?.dataset.edCampo;
+            const id = texto?.closest('[data-bloque]')?.dataset.bloque;
+            if (!id || !['titulo', 'subtitulo', 'texto', 'boton'].includes(campo)) return;
+            const b = actual().bloques.find(item => item.id === id);
+            if (!b) return;
+            e.preventDefault();
+            elegir(id);
+            const original = texto.innerText;
+            texto.contentEditable = 'plaintext-only';
+            texto.focus();
+            const teclado = evento => {
+                if (evento.key === 'Escape' || (evento.key === 'Enter' && campo !== 'texto')) {
+                    evento.preventDefault();
+                    if (evento.key === 'Escape') texto.textContent = original;
+                    texto.blur();
+                }
+            };
+            texto.addEventListener('keydown', teclado);
+            texto.addEventListener('blur', () => {
+                texto.removeEventListener('keydown', teclado);
+                texto.removeAttribute('contenteditable');
+                const valor = texto.innerText.trim().slice(0, inicial.textos[campo]);
+                if (valor !== original.trim()) cambiar(() => {
+                    if (valor) b.props[campo] = valor;
+                    else delete b.props[campo];
+                });
+            }, {once: true});
         });
         vista.addEventListener('dragend', () => { arrastre = null; });
         if (!previaLibre) {
             const estilo = vista.createElement('style');
             estilo.textContent = `
                 [data-bloque]{position:relative}
+                [data-ed-campo]:is(h2,h3,p,span,a,summary){cursor:text}
+                [contenteditable=true]{outline:2px solid #087f75;outline-offset:3px;white-space:pre-wrap}
                 .ed-controles-lienzo{position:absolute;z-index:5;right:.35rem;top:.35rem;
                     display:flex;flex-wrap:wrap;gap:.2rem;visibility:hidden;background:#fff;padding:.2rem;border-radius:.45rem}
                 [data-bloque]:hover>.ed-controles-lienzo,[data-bloque]:focus-within>.ed-controles-lienzo,
@@ -474,6 +575,7 @@
                 arrastrar.draggable = true;
                 arrastrar.addEventListener('dragstart', e => iniciarArrastre(e, {id: b.id}));
                 const comandos = [
+                    ['Editar', 'Editar propiedades', () => { mostrarPanel('Derecha', true); elegir(b.id); }],
                     ['↑', 'Subir', () => mover(b.id, i - 1)],
                     ['↓', 'Bajar', () => mover(b.id, i + 1)],
                     ['⧉', 'Duplicar', () => duplicar(b)],
@@ -488,7 +590,7 @@
                 el.prepend(barra);
                 el.before(boton('+ Agregar sección', () => abrirBiblioteca(i), 'btn btn-sm btn-outline-primary ed-insertar-lienzo'));
                 el.addEventListener('dragover', e => e.preventDefault());
-                el.addEventListener('drop', e => soltar(e, i));
+                el.addEventListener('drop', e => { e.stopPropagation(); soltar(e, i); });
             });
             vista.querySelector('.dv-contenido')?.append(
                 boton('+ Agregar sección', () => abrirBiblioteca(), 'btn btn-sm btn-outline-primary ed-insertar-lienzo'),
@@ -496,7 +598,11 @@
         }
         resaltar();
     });
-    new ResizeObserver(ajustarMarco).observe(marco.parentElement);
+    new ResizeObserver(ajustarMarco).observe(stage);
+    const herramientas = raiz.querySelector('.ed-canvas-toolbar');
+    new ResizeObserver(() => {
+        raiz.style.setProperty('--ed-canvas-toolbar-height', herramientas.offsetHeight + 'px');
+    }).observe(herramientas);
 
     async function persistir(accion, extra = {}) {
         if (!permitido()) return;
@@ -523,7 +629,7 @@
     }
     $('edGuardar').onclick = () => persistir('guardar');
     $('edPublicar').onclick = () => {
-        if (confirm('¿Publicar este borrador para tus clientes?')) persistir('publicar', {confirmar: true});
+        if (confirm('¿Publicar este diseño visual como portada para tus clientes?')) persistir('publicar', {confirmar: true});
     };
     $('edDeshacer').onclick = () => {
         if (!permitido() || !antes.length) return;
@@ -533,10 +639,13 @@
         if (!permitido() || !despues.length) return;
         antes.push(documento); documento = despues.pop(); marcarCambios(); dibujar();
     };
-    $('edPaginas').onchange = e => {
-        if (!permitido()) { e.target.value = pagina; return; }
-        pagina = e.target.value; seleccionado = null; dibujar();
-    };
+    function cambiarPagina(slug) {
+        if (!permitido()) { $('edPaginas').value = pagina; return; }
+        pagina = slug;
+        seleccionado = null;
+        dibujar();
+    }
+    $('edPaginas').onchange = e => cambiarPagina(e.target.value);
     $('edAgregarPagina').onclick = () => {
         if (!permitido() || documento.paginas.length >= 12) return;
         const nombre = prompt('Nombre de la página')?.trim();
@@ -556,7 +665,84 @@
         });
     };
     $('edGlobal').onclick = () => elegir(null);
-    $('edDispositivo').onchange = () => { pintarPropiedades(); ajustarMarco(); };
+    function mostrarPanel(lado, visible) {
+        raiz.classList.toggle('ed-sin-' + lado.toLowerCase(), !visible);
+        $('edAlternar' + lado).setAttribute('aria-expanded', String(visible));
+        if (visible && panelEstrecho.matches) {
+            mostrarPanel(lado === 'Izquierda' ? 'Derecha' : 'Izquierda', false);
+        }
+    }
+    function adaptarPaneles() {
+        mostrarPanel('Izquierda', !panelEstrecho.matches);
+        mostrarPanel('Derecha', !panelEstrecho.matches);
+    }
+    for (const lado of ['Izquierda', 'Derecha']) {
+        const control = $('edAlternar' + lado);
+        control.onclick = () => mostrarPanel(lado, control.getAttribute('aria-expanded') !== 'true');
+    }
+    panelEstrecho.addEventListener('change', adaptarPaneles);
+    adaptarPaneles();
+    for (const divisor of raiz.querySelectorAll('[data-ed-split]')) {
+        const izquierda = divisor.dataset.edSplit === 'izquierda';
+        const direccion = izquierda ? 1 : -1;
+        const css = izquierda ? '--ed-left' : '--ed-right';
+        const panel = $(izquierda ? 'edIzquierda' : 'edDerecha');
+        function anchoPanel(ancho) {
+            const tope = Math.max(180, Math.min(420, (raiz.clientWidth - 320) / 2));
+            const valor = Math.round(Math.min(tope, Math.max(180, ancho)));
+            raiz.style.setProperty(css, valor + 'px');
+            divisor.setAttribute('aria-valuenow', String(valor));
+            divisor.setAttribute('aria-valuemax', String(Math.round(tope)));
+        }
+        divisor.setAttribute('aria-valuemin', '180');
+        divisor.setAttribute('aria-valuemax', '420');
+        divisor.setAttribute('aria-valuenow', izquierda ? '240' : '310');
+        divisor.addEventListener('pointerdown', e => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            const inicio = e.clientX;
+            const ancho = panel.offsetWidth;
+            divisor.setPointerCapture(e.pointerId);
+            const desplazar = evento => anchoPanel(ancho + direccion * (evento.clientX - inicio));
+            divisor.addEventListener('pointermove', desplazar);
+            divisor.addEventListener('lostpointercapture', () => divisor.removeEventListener('pointermove', desplazar), {once: true});
+        });
+        divisor.addEventListener('keydown', e => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+            e.preventDefault();
+            anchoPanel(panel.offsetWidth + (e.key === 'ArrowRight' ? 16 : -16) * direccion);
+        });
+    }
+    for (const tab of pestañas) tab.onclick = () => { pestaña = tab.dataset.edTab; pintarPropiedades(); };
+    const dispositivos = [...raiz.querySelectorAll('[data-ed-device]')];
+    function actualizarDispositivo() {
+        for (const control of dispositivos) {
+            control.setAttribute('aria-pressed', String(control.dataset.edDevice === dispositivo()));
+        }
+        pintarPropiedades();
+        ajustarMarco();
+    }
+    for (const control of dispositivos) control.onclick = () => {
+        $('edDispositivo').value = control.dataset.edDevice;
+        actualizarDispositivo();
+    };
+    actualizarDispositivo();
+    $('edZoom').onchange = ajustarMarco;
+    const modoERP = $('erpThemeToggle');
+    $('edModo').disabled = !modoERP;
+    $('edModo').onclick = () => modoERP?.click();
+    const pantalla = $('edPantalla');
+    pantalla.disabled = !document.fullscreenEnabled;
+    pantalla.onclick = async () => {
+        try {
+            if (document.fullscreenElement === raiz) await document.exitFullscreen();
+            else await raiz.requestFullscreen();
+        } catch { estado('El navegador no permitió abrir pantalla completa.'); }
+    };
+    document.addEventListener('fullscreenchange', () => {
+        pantalla.setAttribute('aria-pressed', String(document.fullscreenElement === raiz));
+        ajustarMarco();
+    });
     $('edPrevia').onclick = () => {
         previaLibre = !previaLibre;
         raiz.classList.toggle('ed-preview', previaLibre);
@@ -590,10 +776,20 @@
         const miniatura = crear('span', '', 'ed-miniatura ed-miniatura--' + tipo);
         miniatura.setAttribute('aria-hidden', 'true');
         miniatura.append(crear('i'), crear('i'), crear('i'));
+        el.dataset.nombre = nombre.toLocaleLowerCase();
         el.append(miniatura, crear('strong', nombre));
         return el;
     }));
-    const canvas = marco.parentElement;
+    $('edBuscarComponente').oninput = e => {
+        const q = e.target.value.trim().toLocaleLowerCase();
+        let visibles = 0;
+        for (const el of $('edComponentes').children) {
+            el.hidden = !el.dataset.nombre.includes(q);
+            if (!el.hidden) visibles++;
+        }
+        $('edSinComponentes').hidden = visibles > 0;
+    };
+    const canvas = stage;
     canvas.addEventListener('dragover', e => e.preventDefault());
     canvas.addEventListener('drop', e => soltar(e, actual().bloques.length));
     window.addEventListener('dragend', () => { arrastre = null; });

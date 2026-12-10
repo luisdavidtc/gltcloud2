@@ -51,6 +51,34 @@ class DisenadorTests(TiendaBase):
         self.entrar(self.admin_b, self.b)
         self.assertEqual(self.post(accion='restaurar', version=1, revision=0).status_code, 400)
 
+    def test_publicar_visual_activa_portada_haircare_y_conserva_codigo(self):
+        config = TiendaConfig.objects.get(empresa=self.a)
+        config.tema = 'haircare'
+        config.save(update_fields=['tema'])
+        codigo = reverse('tienda:editor_codigo')
+        texto_codigo = '<h1>Portada de código</h1>'
+        self.assertEqual(self.client.post(codigo, {
+            'accion': 'publicar', 'revision': 0, 'html': texto_codigo, 'css': '',
+        }).status_code, 302)
+        self.assertContains(self.client.get(self.publica), 'Portada de código')
+        self.inicio['bloques'].append({
+            'id': 'video-tienda', 'tipo': 'video', 'responsive': {},
+            'props': {'video': 'https://example.com/video.mp4'},
+        })
+        self.assertEqual(self.post(accion='publicar', documento=self.documento,
+                                   revision=0, confirmar=True).status_code, 200)
+        portada = self.client.get(self.publica)
+        self.assertContains(portada, 'Portada de prueba')
+        self.assertContains(portada, '<video controls playsinline')
+        self.assertNotContains(portada, 'Portada de código')
+        self.assertContains(self.client.get(self.publica, {'ver': 'catalogo'}), 'tema-haircare')
+        estado = DisenoTienda.objects.get(tienda=config)
+        self.assertEqual(estado.codigo_haircare['publicado']['html'], texto_codigo)
+        self.assertEqual(self.client.post(codigo, {
+            'accion': 'publicar', 'revision': 1, 'html': texto_codigo, 'css': '',
+        }).status_code, 302)
+        self.assertContains(self.client.get(self.publica), 'Portada de código')
+
     def test_producto_nuevo_aparece_en_diseno_publicado_y_catalogo(self):
         for i in range(12):
             self._producto(self.a, f'Artículo {i:02d}', f'ART-{i}', 1, '1000', True)
