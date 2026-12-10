@@ -105,8 +105,8 @@ def _lineas(empresa, carrito):
 
 
 def _diseno_para_tema(config):
-    # Origen tiene portada y estilos propios. El documento publicado se conserva.
-    if config.tema == 'origen':
+    # Estos temas tienen portada propia y conservan el documento publicado.
+    if config.tema in ('origen', 'haircare'):
         return {}
 
     from .views_editor import publicado

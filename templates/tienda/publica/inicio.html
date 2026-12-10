@@ -3,8 +3,12 @@
 {% if messages and not modo_previa %}<div class="container pt-3">{% for message in messages %}
     <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
 {% endfor %}</div>{% endif %}
+{% if tema.codigo == 'haircare' %}
+    {% include tema_dir|add:'/inicio.html' %}
+{% else %}
 <div class="container tv-shop-layout">
     {% include 'tienda/componentes/sidebar.html' %}
     <div class="tv-shop-content">{% include tema_dir|add:'/inicio.html' %}</div>
 </div>
+{% endif %}
 {% endblock %}

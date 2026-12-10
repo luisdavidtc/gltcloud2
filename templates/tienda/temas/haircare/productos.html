@@ -1,0 +1,20 @@
+<ul class="hc-grid" aria-label="Productos destacados">
+    {% for pe in productos|slice:":4" %}
+    <li>
+        <a href="{{ pe.url_producto }}">
+            <div class="hc-card__image">
+                {% if pe.imagen_tarjeta %}
+                    <img src="{{ pe.imagen_tarjeta }}" alt="" loading="lazy" width="400" height="400" data-foto-producto>
+                {% else %}
+                    <i class="bi bi-image" aria-hidden="true"></i>
+                {% endif %}
+                {% if pe.bajo_pedido %}<span class="hc-badge">PRE-ORDER</span>{% endif %}
+            </div>
+            <div class="hc-card__copy">
+                <h2>{{ pe.producto.nombre }}</h2>
+                <p>${{ pe.precio_venta|floatformat:2 }}</p>
+            </div>
+        </a>
+    </li>
+    {% endfor %}
+</ul>

@@ -93,6 +93,12 @@ TEMAS = {
             icono='bi-journal-text',
         ),
         Tema(
+            'haircare', 'Haircare premium',
+            'Portada editorial, retratos cálidos y productos destacados sobre rosa suave.',
+            primario='#201914', secundario='#201914', acento='#e8a0b8',
+            fuente=_SANS, fuente_titulos='Georgia, serif', icono='bi-stars',
+        ),
+        Tema(
             'origen', 'Origen',
             'Tema colombiano contemporáneo con tipografía Jost, tonos cálidos y favoritos.',
             primario='#141414', secundario='#141414', acento='#f5f0e8',

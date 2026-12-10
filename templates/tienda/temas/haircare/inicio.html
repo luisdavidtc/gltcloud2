@@ -1,0 +1,23 @@
+{% load static %}
+<section class="hc-hero">
+    {% if config.banner %}
+    <img src="{{ config.banner.url }}" alt="" fetchpriority="high">
+    {% else %}
+    <img src="{% static 'tienda/img/haircare/hero.webp' %}" alt="" fetchpriority="high">
+    {% endif %}
+    <div class="hc-hero__copy">
+        <div>
+            <h1>{{ config.eslogan|default:"Nourish Your Hair From The Root" }}</h1>
+            <p>Organic ingredients into our formulations.</p>
+        </div>
+        <a class="hc-cta" href="{{ url_catalogo }}">Shop Now</a>
+    </div>
+</section>
+<section class="hc-editorial" aria-label="Our haircare philosophy" lang="en">
+    <p>Our products are designed to revitalize <img src="{% static 'tienda/img/haircare/jar-in-hand.webp' %}" width="160" height="90" alt="" loading="lazy"> damaged hair and promote new growth <img src="{% static 'tienda/img/haircare/smiling-woman.webp' %}" width="160" height="90" alt="" loading="lazy"> by infusing nutrient rich.</p>
+</section>
+{% if config.mostrar_destacados and productos_destacados %}
+    {% include 'tienda/temas/haircare/productos.html' with productos=productos_destacados %}
+{% elif config.mostrar_novedades and productos_novedades %}
+    {% include 'tienda/temas/haircare/productos.html' with productos=productos_novedades %}
+{% endif %}

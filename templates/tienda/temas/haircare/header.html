@@ -1,0 +1,28 @@
+{% if config.mostrar_barra_superior and config.mensaje_promocional %}
+<div class="hc-announcement">{{ config.mensaje_promocional }}</div>
+{% endif %}
+<header class="hc-header">
+    {% include 'tienda/componentes/_logo.html' %}
+    <nav class="hc-nav" aria-label="Navegación principal">
+        <a href="{% url 'tienda_publica:catalogo' slug %}">Inicio</a>
+        <details>
+            <summary>Tienda</summary>
+            <div class="hc-menu">
+                <a href="{{ url_catalogo }}">Ver catálogo</a>
+                {% for categoria in categorias_menu|slice:":6" %}
+                <a href="{{ url_catalogo }}&amp;categoria={{ categoria.pk }}">{{ categoria.nombre }}</a>
+                {% endfor %}
+            </div>
+        </details>
+    </nav>
+    <div class="hc-actions">
+        <details>
+            <summary aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></summary>
+            <div class="hc-menu hc-search">
+                {% include 'tienda/componentes/buscador.html' with clase='haircare' %}
+            </div>
+        </details>
+        <a href="{% url 'tienda_publica:consulta' slug %}" aria-label="Mis pedidos"><i class="bi bi-person" aria-hidden="true"></i></a>
+        <a href="{% url 'tienda_publica:carrito' slug %}" aria-label="Carrito, {{ carrito_unidades|default:0 }} unidades"><i class="bi bi-bag" aria-hidden="true"></i></a>
+    </div>
+</header>
