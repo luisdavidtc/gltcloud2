@@ -381,8 +381,7 @@
                             method: 'POST', body: datos,
                             headers: {'X-CSRFToken': raiz.querySelector('[name=csrfmiddlewaretoken]').value},
                         });
-                        const datosImagen = await respuesta.json();
-                        if (!respuesta.ok) throw new Error(datosImagen.error);
+                        const datosImagen = await leerRespuesta(respuesta, 'subir la imagen');
                         input.value = datosImagen.url;
                     } catch (error) {
                         estado(error.message);
@@ -452,19 +451,47 @@
         botonesHistoria();
         programarVista();
     }
+    async function leerRespuesta(respuesta, operacion, formato = 'json') {
+        if (respuesta.redirected) {
+            const ruta = new URL(respuesta.url).pathname;
+            if (ruta.startsWith('/cuentas/login/')) {
+                throw new Error('Tu sesión venció. Inicia sesión en otra pestaña y vuelve a intentar sin cerrar este editor.');
+            }
+            throw new Error('GLT redirigió la solicitud. Comprueba que puedas entrar al Diseñador visual en otra pestaña.');
+        }
+        const tipo = respuesta.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+        if (!respuesta.ok || formato === 'json') {
+            let datos;
+            if (tipo === 'application/json' || tipo?.endsWith('+json')) {
+                try { datos = await respuesta.json(); }
+                catch (error) { if (error.name !== 'SyntaxError') throw error; }
+            }
+            if (!respuesta.ok) {
+                if (respuesta.status === 413) throw new Error('El archivo o los datos son demasiado grandes para enviarlos.');
+                if (respuesta.status === 403 && !datos?.error) {
+                    throw new Error('GLT denegó la solicitud. Verifica tu sesión y los permisos del diseñador.');
+                }
+                throw new Error(datos?.error || 'No se pudo ' + operacion + ' (HTTP ' + respuesta.status + ').');
+            }
+            if (!datos || typeof datos !== 'object' || Array.isArray(datos)) {
+                throw new Error('GLT devolvió una respuesta inesperada al intentar ' + operacion + '. Los cambios siguen en el editor.');
+            }
+            return datos;
+        }
+        if (tipo !== 'text/html') throw new Error('GLT no devolvió la página de vista previa.');
+        return respuesta.text();
+    }
     async function solicitar(datos, signal) {
         const respuesta = await fetch(raiz.dataset.url, {
             method: 'POST', signal, credentials: 'same-origin',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': raiz.querySelector('[name=csrfmiddlewaretoken]').value},
             body: JSON.stringify(datos),
         });
-        if (!respuesta.ok || respuesta.redirected) {
-            let mensaje = 'No se pudo completar la operación.';
-            try { mensaje = (await respuesta.json()).error || mensaje; } catch {}
-            throw new Error(mensaje);
-        }
-        return respuesta;
+        const operaciones = {previa: 'cargar la vista previa', guardar: 'guardar el borrador',
+            publicar: 'publicar la página', restaurar: 'recuperar la versión', ia: 'obtener la propuesta de IA'};
+        return leerRespuesta(respuesta, operaciones[datos.accion], datos.accion === 'previa' ? 'html' : 'json');
     }
+
     function programarVista() {
         clearTimeout(temporizador);
         if (peticionPrevia) peticionPrevia.abort();
@@ -472,8 +499,7 @@
             const controller = new AbortController();
             peticionPrevia = controller;
             try {
-                const respuesta = await solicitar({accion: 'previa', documento: propuesta || documento, pagina}, controller.signal);
-                const html = await respuesta.text();
+                const html = await solicitar({accion: 'previa', documento: propuesta || documento, pagina}, controller.signal);
                 if (controller.signal.aborted) return;
                 const desplazamiento = lienzo.contentWindow?.scrollY || 0;
                 lienzo.addEventListener('load', () => lienzo.contentWindow?.scrollTo(0, desplazamiento), {once: true});
@@ -610,8 +636,13 @@
         ocupado = true;
         estado('Guardando…');
         try {
-            const respuesta = await solicitar({accion, documento, revision, conversacion: historial, ...extra});
-            const datos = await respuesta.json();
+            const datos = await solicitar({accion, documento, revision, conversacion: historial, ...extra});
+            if (!Array.isArray(datos.documento?.paginas) || !datos.documento.paginas.length
+                || !Number.isInteger(datos.revision) || datos.revision <= revision
+                || !Array.isArray(datos.historial) || typeof datos.publicado !== 'boolean'
+                || typeof datos.pendientePublicar !== 'boolean') {
+                throw new Error('GLT no confirmó la operación. Los cambios siguen en el editor.');
+            }
             if (accion === 'restaurar') {
                 antes.push(clonar(documento));
                 despues = [];
@@ -818,10 +849,9 @@
         ocupado = true;
         $('edEnviarIA').disabled = true;
         try {
-            const respuesta = await solicitar({accion: 'ia', documento: propuesta || documento, pagina,
+            const datos = await solicitar({accion: 'ia', documento: propuesta || documento, pagina,
                 seleccion: seleccionado, alcance: $('edAlcance').value, dispositivo: dispositivo(),
                 instruccion, conversacion: historial});
-            const datos = await respuesta.json();
             historial = [...historial, {usuario: instruccion, respuesta: datos.mensaje}].slice(-20);
             sucio = true;
             $('edInstruccion').value = '';
