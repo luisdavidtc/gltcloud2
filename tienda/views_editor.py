@@ -7,6 +7,8 @@ from uuid import uuid4
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from django import forms
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -14,10 +16,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from PIL import Image, ImageOps
 
@@ -25,7 +28,7 @@ from accounts.decorators import role_required
 from core.modulos import requiere_modulo
 from security.privilegios import tiene_permiso
 
-from . import disenador, presentacion, services, temas
+from . import codigo_tema, disenador, presentacion, services, temas
 from .models import DisenoTienda, SuscripcionNovedades, TiendaConfig, VersionDisenoTienda
 
 
@@ -69,6 +72,107 @@ def editor(request):
     }
     return render(request, 'tienda/admin/editor_visual.html', {
         'config': config, 'inicial': inicial, 'seccion_activa': 'tienda_online', 'seccion_tienda': 'editor',
+    })
+
+
+class CodigoHaircareForm(forms.Form):
+    revision = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    html = forms.CharField(label='HTML', max_length=40_000, strip=False,
+                           widget=forms.Textarea(attrs={'rows': 14, 'class': 'form-control font-monospace'}))
+    css = forms.CharField(label='CSS', required=False, max_length=20_000, strip=False,
+                          widget=forms.Textarea(attrs={'rows': 9, 'class': 'form-control font-monospace'}))
+
+    def clean(self):
+        datos = super().clean()
+        if 'html' in datos and 'css' in datos:
+            try:
+                self.documento = codigo_tema.validar(datos['html'], datos['css'])
+            except (ValueError, RecursionError) as error:
+                raise forms.ValidationError(str(error)) from error
+        return datos
+
+
+def contexto_haircare(config, contexto):
+    estado = DisenoTienda.objects.filter(tienda=config).values_list('codigo_haircare', flat=True).first() or {}
+    return codigo_tema.renderizar(estado.get('publicado'), contexto)
+
+
+@transaction.atomic
+def guardar_codigo(config, accion, revision, documento=None):
+    config = TiendaConfig.objects.select_for_update().get(pk=config.pk)
+    estado, _ = DisenoTienda.objects.select_for_update().get_or_create(tienda=config)
+    datos = estado.codigo_haircare
+    if revision != datos.get('revision', 0):
+        raise RevisionDesactualizada('Hay una versión más reciente. Recarga el editor para continuar.')
+    if accion == 'restaurar':
+        anterior = datos.get('anterior')
+        if not anterior:
+            raise ValueError('No hay una versión anterior para restaurar.')
+        datos['borrador'] = anterior
+    elif accion in ('guardar', 'publicar'):
+        datos['borrador'] = documento
+        if accion == 'publicar':
+            if documento != datos.get('publicado'):
+                datos['anterior'] = datos.get('publicado') or codigo_tema.validar(
+                    codigo_tema.HTML_BASE, codigo_tema.CSS_BASE)
+            datos['publicado'] = documento
+            if config.tema != 'haircare':
+                TiendaConfig.objects.filter(pk=config.pk).update(tema='haircare')
+    else:
+        raise ValueError('Acción inválida.')
+    datos['revision'] = revision + 1
+    estado.save(update_fields=['codigo_haircare'])
+
+
+@never_cache
+@login_required
+@role_required('admin')
+@requiere_modulo(services.CODIGO_MODULO)
+@xframe_options_sameorigin
+@require_http_methods(['GET', 'POST'])
+def editor_codigo(request):
+    empresa = empresa_editor(request)
+    config = TiendaConfig.para_empresa(empresa)
+    estado = DisenoTienda.objects.filter(tienda=config).first()
+    datos = estado.codigo_haircare if estado else {}
+    inicial = datos.get('borrador') or {'html': codigo_tema.HTML_BASE, 'css': codigo_tema.CSS_BASE}
+    form = CodigoHaircareForm(initial={**inicial, 'revision': datos.get('revision', 0)})
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
+        form = CodigoHaircareForm(request.POST)
+        if accion == 'restaurar':
+            try:
+                guardar_codigo(config, accion, int(request.POST.get('revision', -1)))
+            except ValueError as error:
+                messages.error(request, str(error))
+            else:
+                messages.success(request, 'Versión anterior recuperada como borrador.')
+            return redirect('tienda:editor_codigo')
+        if form.is_valid():
+            if accion == 'previa':
+                slug = empresa.slug
+                contexto = presentacion.contexto_tema(config, empresa, tema_codigo='haircare')
+                contexto.update(
+                    config=config, empresa=empresa, slug=slug, modo_previa=True, editor_previa=True,
+                    productos_destacados=presentacion.anotar_productos(services.destacados(empresa, config), slug, previa=True),
+                    productos_novedades=presentacion.anotar_productos(services.novedades(empresa, config), slug, previa=True),
+                )
+                contexto['codigo_haircare'] = codigo_tema.renderizar(form.documento, contexto)
+                return render(request, 'tienda/publica/inicio.html', contexto)
+            try:
+                guardar_codigo(config, accion, form.cleaned_data['revision'], form.documento)
+            except ValueError as error:
+                form.add_error(None, str(error))
+            else:
+                messages.success(request, 'Cambios publicados.' if accion == 'publicar' else 'Borrador guardado.')
+                return redirect('tienda:editor_codigo')
+        if accion == 'previa':
+            return render(request, 'tienda/admin/errores_codigo.html', {'form': form}, status=400)
+    return render(request, 'tienda/admin/editor_codigo.html', {
+        'form': form, 'config': config, 'seccion_tienda': 'diseno',
+        'publicado': bool(datos.get('publicado') and config.tema == 'haircare'),
+        'pendiente': datos.get('borrador') != datos.get('publicado'),
+        'anterior': bool(datos.get('anterior')), 'revision': datos.get('revision', 0),
     })
 
 

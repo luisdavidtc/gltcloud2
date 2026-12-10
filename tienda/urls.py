@@ -11,6 +11,7 @@ urlpatterns = [
     path('', views.resumen, name='resumen'),
     path('pagos/', views.pagos_config, name='pagos'),
     path('diseno/', views.diseno, name='diseno'),
+    path('diseno/editor/codigo/', views_editor.editor_codigo, name='editor_codigo'),
     path('diseno/editor/', views_editor.editor, name='editor_visual'),
     path('diseno/editor/acciones/', views_editor.acciones, name='editor_acciones'),
     path('diseno/editor/imagen/', views_editor.subir_imagen, name='editor_imagen'),

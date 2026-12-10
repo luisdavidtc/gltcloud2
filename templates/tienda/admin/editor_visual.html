@@ -4,6 +4,7 @@
 {% block page_title %}Diseñador visual{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'tienda/css/editor.css' %}">{% endblock %}
 {% block content %}
+<a class="btn btn-sm btn-outline-primary mb-2" href="{% url 'tienda:editor_codigo' %}">Editar Haircare con HTML y CSS</a>
 {% include 'tienda/admin/_nav.html' %}
 <div id="editorTienda" data-url="{% url 'tienda:editor_acciones' %}" data-imagen-url="{% url 'tienda:editor_imagen' %}">
     <div hidden>{% csrf_token %}</div>

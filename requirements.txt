@@ -10,3 +10,5 @@ reportlab==5.0.0
 cryptography==46.0.6
 bcrypt==4.3.0
 django-storages[s3]==1.14.6
+bleach==6.3.0
+tinycss2==1.4.0

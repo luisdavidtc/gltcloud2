@@ -17,6 +17,7 @@
 </ul>
 
 {% if seccion == 'tema' %}
+<a class="btn btn-outline-primary mb-3" href="{% url 'tienda:editor_codigo' %}">Editar Haircare con HTML y CSS</a>
 <form method="post" novalidate>
     {% csrf_token %}<input type="hidden" name="seccion" value="tema">
     {{ form.non_field_errors }}

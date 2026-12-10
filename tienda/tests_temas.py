@@ -67,26 +67,22 @@ class SeleccionDeTemaTests(TemasBase):
         self.assertEqual(self.tema_de(self.a), temas.TEMA_PREDETERMINADO)
         self.assertContains(resp, 'tema-comercial')
 
-    def test_una_empresa_selecciona_y_guarda_otro_tema_y_persiste(self):
-        resp = self.elegir_tema(self.admin_a, self.a, 'industrial')
+    def test_una_empresa_selecciona_haircare_y_persiste(self):
+        resp = self.elegir_tema(self.admin_a, self.a, 'haircare')
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(self.tema_de(self.a), 'industrial')
-        # Un navegador nuevo (otra sesión) ve el tema guardado.
-        nuevo = Client().get(self.publica(self.a))
-        self.assertContains(nuevo, 'tema-industrial')
-        self.assertNotContains(nuevo, 'tema-comercial')
+        self.assertEqual(self.tema_de(self.a), 'haircare')
+        self.assertContains(Client().get(self.publica(self.a)), 'tema-haircare')
 
-    def test_dos_empresas_usan_temas_distintos_a_la_vez(self):
-        self.elegir_tema(self.admin_a, self.a, 'minimalista')
-        self.elegir_tema(self.admin_b, self.b, 'lifestyle')
-        self.assertContains(Client().get(self.publica(self.a)), 'tema-minimalista')
-        self.assertContains(Client().get(self.publica(self.b)), 'tema-lifestyle')
-
-    def test_cambiar_el_tema_de_una_empresa_no_toca_la_otra(self):
-        self.elegir_tema(self.admin_b, self.b, 'industrial')
-        self.elegir_tema(self.admin_a, self.a, 'lifestyle')
+    def test_tema_historico_se_conserva_en_otra_empresa(self):
+        TiendaConfig.objects.filter(empresa=self.b).update(tema='industrial')
+        self.elegir_tema(self.admin_a, self.a, 'haircare')
         self.assertEqual(self.tema_de(self.b), 'industrial')
         self.assertContains(Client().get(self.publica(self.b)), 'tema-industrial')
+
+    def test_no_se_puede_seleccionar_un_tema_historico(self):
+        resp = self.elegir_tema(self.admin_a, self.a, 'industrial')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.tema_de(self.a), 'comercial')
 
     def test_codigo_de_tema_invalido_se_rechaza(self):
         self.elegir_tema(self.admin_a, self.a, 'no-existe')
@@ -100,8 +96,7 @@ class SeleccionDeTemaTests(TemasBase):
 
     def test_el_cambio_de_tema_no_altera_productos_precios_ni_stock(self):
         antes = list(ProductoEmpresa.objects.values_list('pk', 'stock', 'precio_venta', 'visible_en_tienda'))
-        for codigo in temas.TEMAS:
-            self.elegir_tema(self.admin_a, self.a, codigo)
+        self.elegir_tema(self.admin_a, self.a, 'haircare')
         self.assertEqual(
             list(ProductoEmpresa.objects.values_list('pk', 'stock', 'precio_venta', 'visible_en_tienda')), antes)
         self.assertEqual(PedidoOnline.objects.count(), 0)
@@ -138,8 +133,8 @@ class PermisosTests(TemasBase):
         # Aunque envíe el id de la empresa B en el POST, solo se guarda en la propia.
         self.entrar(self.admin_a, self.a)
         self.client.post(reverse('tienda:diseno'), {
-            'seccion': 'tema', 'tema': 'lifestyle', 'empresa': self.b.pk, 'id': TiendaConfig.objects.get(empresa=self.b).pk})
-        self.assertEqual(self.tema_de(self.a), 'lifestyle')
+            'seccion': 'tema', 'tema': 'haircare', 'empresa': self.b.pk, 'id': TiendaConfig.objects.get(empresa=self.b).pk})
+        self.assertEqual(self.tema_de(self.a), 'haircare')
         self.assertEqual(self.tema_de(self.b), 'comercial')
 
 

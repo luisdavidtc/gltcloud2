@@ -110,7 +110,7 @@ TEMAS = {
 
 
 def lista_temas():
-    return list(TEMAS.values())
+    return [TEMAS['haircare']]
 
 
 def obtener_tema(codigo):

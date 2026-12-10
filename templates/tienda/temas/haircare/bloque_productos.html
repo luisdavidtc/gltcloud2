@@ -1,0 +1,5 @@
+{% if config.mostrar_destacados and productos_destacados %}
+    {% include 'tienda/temas/haircare/productos.html' with productos=productos_destacados %}
+{% elif config.mostrar_novedades and productos_novedades %}
+    {% include 'tienda/temas/haircare/productos.html' with productos=productos_novedades %}
+{% endif %}

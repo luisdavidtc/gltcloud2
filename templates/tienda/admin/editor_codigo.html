@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Editar Haircare con código{% endblock %}
+{% block page_title %}Editar Haircare con código{% endblock %}
+{% block content %}
+{% include 'tienda/admin/_nav.html' %}
+<p class="text-muted">
+    Edita la portada de {{ config.nombre_visible }}.
+    {% if publicado %}Hay una versión publicada.{% endif %}
+    {% if pendiente %}Hay cambios en borrador.{% endif %}
+    {% if not config.publicada %}La tienda está cerrada al público.{% endif %}
+</p>
+<div class="row g-3">
+    <div class="col-xl-5">
+        <form method="post">
+            {% csrf_token %}
+            {{ form.revision }}
+            {{ form.non_field_errors }}
+            <div class="mb-3">{{ form.html.label_tag }}{{ form.html }}{{ form.html.errors }}</div>
+            <div class="mb-3">{{ form.css.label_tag }}{{ form.css }}{{ form.css.errors }}</div>
+            <details class="mb-3">
+                <summary>Bloques del catálogo</summary>
+                <ul class="small mt-2">
+                    <li><code>&lt;hr data-bloque="imagen-portada"&gt;</code> usa la imagen configurada en la tienda.</li>
+                    <li><code>&lt;hr data-bloque="boton-catalogo"&gt;</code> enlaza al catálogo real.</li>
+                    <li><code>&lt;hr data-bloque="productos"&gt;</code> muestra hasta cuatro productos publicados.</li>
+                </ul>
+            </details>
+            <div class="d-flex gap-2 flex-wrap">
+                <button class="btn btn-outline-secondary" name="accion" value="previa" formtarget="haircare-previa">Vista previa</button>
+                <button class="btn btn-outline-primary" name="accion" value="guardar">Guardar borrador</button>
+                <button class="btn btn-primary" name="accion" value="publicar">Publicar portada</button>
+            </div>
+        </form>
+        {% if anterior %}
+        <form method="post" class="mt-3">
+            {% csrf_token %}
+            <input type="hidden" name="revision" value="{{ revision }}">
+            <button class="btn btn-sm btn-outline-secondary" name="accion" value="restaurar">Recuperar versión anterior como borrador</button>
+        </form>
+        {% endif %}
+    </div>
+    <section class="col-xl-7" aria-label="Vista previa adaptable">
+        <label for="haircare-ancho">Tamaño de vista previa</label>
+        <select id="haircare-ancho" class="form-select form-select-sm mb-2" onchange="document.getElementById('haircare-previa').style.width = this.value">
+            <option value="100%">Escritorio</option>
+            <option value="768px">Tablet</option>
+            <option value="390px">Móvil</option>
+        </select>
+        <div class="overflow-auto">
+            <iframe id="haircare-previa" name="haircare-previa" title="Vista previa de Haircare"
+                    class="border rounded" style="width:100%;height:720px" sandbox
+                    srcdoc="&lt;p&gt;Pulsa Vista previa para ver tu portada.&lt;/p&gt;"></iframe>
+        </div>
+    </section>
+</div>
+{% endblock %}

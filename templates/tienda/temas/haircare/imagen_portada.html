@@ -1,0 +1,6 @@
+{% load static %}
+{% if config.banner %}
+<img src="{{ config.banner.url }}" alt="" fetchpriority="high">
+{% else %}
+<img src="{% static 'tienda/img/haircare/hero.webp' %}" alt="" fetchpriority="high">
+{% endif %}

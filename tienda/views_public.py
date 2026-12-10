@@ -181,6 +181,10 @@ def catalogo(request, slug):
             productos_destacados=presentacion.anotar_productos(services.destacados(empresa, config), slug),
             productos_novedades=presentacion.anotar_productos(services.novedades(empresa, config), slug),
         )
+        if config.tema == 'haircare':
+            from .views_editor import contexto_haircare
+
+            base['codigo_haircare'] = contexto_haircare(config, base)
         return render(request, 'tienda/publica/inicio.html', base)
     if categoria_id.isdigit():
         base['categoria_actual'] = next((c for c in base['categorias'] if c.pk == int(categoria_id)), None)

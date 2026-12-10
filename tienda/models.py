@@ -492,6 +492,7 @@ class DisenoTienda(models.Model):
     borrador = models.JSONField(default=dict)
     publicado = models.JSONField(default=dict)
     revision = models.PositiveIntegerField(default=0)
+    codigo_haircare = models.JSONField(default=dict, blank=True)
 
 
 class VersionDisenoTienda(models.Model):
