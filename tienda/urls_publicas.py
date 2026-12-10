@@ -7,6 +7,7 @@ from . import consulta_publica, views_editor, views_public as views
 app_name = 'tienda_publica'
 
 urlpatterns = [
+    path('disenos/imagen/<int:empresa_id>/<uuid:clave>/', views_editor.imagen_diseno, name='imagen_diseno'),
     path('<slug:slug>/', views.catalogo, name='catalogo'),
     path('<slug:slug>/pagina/<slug:pagina>/', views_editor.pagina_publica, name='pagina_visual'),
     path('<slug:slug>/novedades/suscribir/', views_editor.suscribir, name='suscribir_novedades'),

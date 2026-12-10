@@ -1,6 +1,7 @@
 """Publicación y edición multiempresa. Este módulo solo escribe modelos de diseño."""
 
 import json
+import logging
 import os
 from io import BytesIO
 from uuid import uuid4
@@ -26,10 +27,14 @@ from PIL import Image, ImageOps
 
 from accounts.decorators import role_required
 from core.modulos import requiere_modulo
+from inventory.ia.almacenamiento import ErrorAlmacenamientoIA
 from security.privilegios import tiene_permiso
 
 from . import codigo_tema, disenador, presentacion, services, temas
 from .models import DisenoTienda, SuscripcionNovedades, TiendaConfig, VersionDisenoTienda
+
+
+logger = logging.getLogger(__name__)
 
 
 def empresa_editor(request):
@@ -289,8 +294,36 @@ def subir_imagen(request):
             normalizada.convert('RGBA' if 'A' in normalizada.getbands() else 'RGB').save(salida, format='WEBP', quality=87)
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         return JsonResponse({'error': 'La imagen debe ser JPEG, PNG o WebP y tener hasta 20 megapíxeles.'}, status=400)
-    ruta = default_storage.save(f'tienda/disenos/{empresa.pk}/{uuid4().hex}.webp', ContentFile(salida.getvalue()))
-    return JsonResponse({'url': default_storage.url(ruta)})
+    clave = uuid4()
+    remoto = os.getenv('VERCEL') == '1'
+    prefijo = 'r2-' if remoto else ''
+    try:
+        ruta = default_storage.save(
+            f'tienda/disenos/{empresa.pk}/{prefijo}{clave.hex}.webp',
+            ContentFile(salida.getvalue()),
+        )
+        url = (reverse('tienda_publica:imagen_diseno', args=[empresa.pk, clave])
+               if remoto else default_storage.url(ruta))
+    except ErrorAlmacenamientoIA as error:
+        logger.warning('El almacenamiento remoto rechazó una imagen del diseñador de la empresa %s', empresa.pk)
+        return JsonResponse({'error': str(error)}, status=503)
+    except OSError as error:
+        logger.warning('Error de almacenamiento del diseñador para empresa %s: %s', empresa.pk, type(error).__name__)
+        return JsonResponse({'error': 'No se pudo guardar la imagen. Verifica el almacenamiento y vuelve a intentar.'},
+                            status=503)
+    return JsonResponse({'url': url})
+
+
+@never_cache
+@require_safe
+def imagen_diseno(request, empresa_id, clave):
+    # Enlace de la imagen de tienda. La clave aleatoria identifica únicamente
+    # este recurso gráfico, y el bucket permanece privado.
+    ruta = f'tienda/disenos/{empresa_id}/r2-{clave.hex}.webp'
+    try:
+        return redirect(default_storage.url(ruta))
+    except OSError:
+        raise Http404('Imagen no disponible.') from None
 
 
 def validar_conversacion(historial):
