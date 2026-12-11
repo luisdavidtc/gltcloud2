@@ -33,7 +33,7 @@ def modulos_plan_alta(plan):
 
 @transaction.atomic
 def crear_empresa_con_prueba(
-    empresa, propietario, password, *, actor=None, plan=None, motivos=(), detalles='',
+    empresa, propietario, password, *, actor=None, plan=None, motivos=(), detalles='', recibir_actualizaciones=False,
     ip=None, versiones_consentimiento=None,
 ):
     # La fila del plan de prueba serializa ambos flujos de alta en PostgreSQL.
@@ -87,7 +87,7 @@ def crear_empresa_con_prueba(
     if publico:
         registro = RegistroEmpresaPendiente.objects.create(
             empresa=empresa, propietario=propietario, correo=propietario.email,
-            motivos=list(motivos), detalles=detalles,
+            motivos=list(motivos), detalles=detalles, recibir_actualizaciones=recibir_actualizaciones,
         )
         for tipo in (
             ConsentimientoAceptado.Tipo.TERMINOS, ConsentimientoAceptado.Tipo.TRATAMIENTO_DATOS,

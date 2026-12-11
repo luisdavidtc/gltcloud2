@@ -1,5 +1,13 @@
-<div class="mb-2">
+<div class="registro-field">
     {{ campo.label_tag }}
-    {{ campo }}
+    {% if clave %}
+    <div class="registro-password">
+        {{ campo }}
+        <button type="button" class="registro-eye" data-registro-password aria-controls="{{ campo.id_for_label }}"
+                aria-label="Mostrar {{ campo.label|lower }}" aria-pressed="false" hidden>
+            <i class="bi bi-eye" aria-hidden="true"></i>
+        </button>
+    </div>
+    {% else %}{{ campo }}{% endif %}
     {{ campo.errors }}
 </div>

@@ -34,6 +34,7 @@ class RegistroEmpresaForm(forms.ModelForm):
     )
     terminos = forms.BooleanField(label='Acepto los términos y condiciones')
     tratamiento = forms.BooleanField(label='Acepto la política de tratamiento de datos')
+    recibir_actualizaciones = forms.BooleanField(label='Quiero recibir actualizaciones de GLT Cloud', required=False)
     sitio_web = forms.CharField(
         required=False, widget=forms.TextInput(attrs={'tabindex': -1, 'autocomplete': 'off'}),
     )
@@ -47,6 +48,18 @@ class RegistroEmpresaForm(forms.ModelForm):
         for field in self.fields.values():
             if not isinstance(field.widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)):
                 field.widget.attrs['class'] = 'form-control'
+        ayudas = {
+            'nombre_comercial': ('Ej. Mi Empresa SAS', 'organization'),
+            'nit': ('Ej. 900123456-7', 'off'), 'ciudad': ('Ej. Bogotá', 'address-level2'),
+            'telefono': ('Ej. +57 300 123 4567', 'tel'), 'nombres': ('Ej. Juan', 'given-name'),
+            'apellidos': ('Ej. Pérez', 'family-name'), 'correo': ('Ej. juan@empresa.com', 'email'),
+            'usuario': ('Ej. juan.perez', 'username'), 'password': ('Crea una contraseña', 'new-password'),
+            'confirmacion': ('Repite tu contraseña', 'new-password'),
+            'detalles': ('Cuéntanos más sobre tu negocio...', 'off'),
+        }
+        for nombre, (placeholder, autocomplete) in ayudas.items():
+            self.fields[nombre].widget.attrs.update(placeholder=placeholder, autocomplete=autocomplete)
+        self.fields['telefono'].widget.attrs["inputmode"] = "tel"
 
     def validate_unique(self):
         # El servicio valida la identidad dentro de la transacción. La vista

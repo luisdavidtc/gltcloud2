@@ -1,0 +1,136 @@
+.registro-body {
+    --mint: #64f3c0;
+    --muted: #b6bdbb;
+    margin: 0;
+    padding: clamp(16px, 4vw, 54px);
+    min-height: 100svh;
+    background: #101110;
+    color: #f6f8f7;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.registro-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+    max-width: 1260px;
+    min-height: min(840px, calc(100svh - 108px));
+    margin-inline: auto;
+    border: 1px solid #353936;
+    border-radius: 25px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px #0007;
+}
+.registro-visual, .registro-form-col { padding: clamp(26px, 4vw, 60px); min-width: 0; }
+.registro-visual {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(24px, 4vw, 64px);
+}
+.registro-brand { display: flex; align-items: center; gap: 10px; font-size: 1.28rem; font-weight: 760; }
+.registro-brand img { width: 58px; height: 46px; object-fit: cover; filter: grayscale(1) contrast(3); }
+.registro-visual h1 {
+    font-size: clamp(2.15rem, 3.35vw, 3.6rem);
+    font-weight: 790;
+    line-height: 1.06;
+    letter-spacing: -.045em;
+    margin: 0 0 14px;
+    max-width: 12ch;
+}
+.registro-intro { color: var(--muted); line-height: 1.63; margin-bottom: 23px; }
+.registro-beneficios { list-style: none; padding: 0; margin: 0; display: grid; gap: 13px; }
+.registro-beneficios li { display: flex; align-items: center; gap: 12px; font-weight: 620; }
+.registro-beneficios i {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #242624;
+    color: var(--mint);
+}
+.registro-dashboard {
+    margin: 0;
+    border: 1px solid #1e382c;
+    background: #0d1411;
+    padding: 13px;
+    border-radius: 13px;
+}
+.registro-dashboard figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; font-size: .77rem; }
+.registro-dashboard small { color: #a7b6af; }
+.registro-dashboard-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; margin-top: 10px; }
+.registro-chart { min-width: 0; background: #17231e; padding: 10px; border-radius: 8px; color: #cfe0d6; font-size: .72rem; }
+.registro-bars { height: 74px; display: flex; align-items: end; gap: 4px; border-bottom: 1px solid #426357; }
+.registro-bars i { flex: 1; min-width: 0; height: var(--nivel); background: linear-gradient(#65eac4, #17886d); border-radius: 2px 2px 0 0; }
+.registro-ring { width: min(57px, 100%); aspect-ratio: 1; margin: 9px auto 0; border-radius: 50%; background: radial-gradient(circle, #17231e 52%, transparent 54%), conic-gradient(#5ae4bd 72%, #324c40 0); }
+.registro-form-col { background: #1a1a1a; }
+.registro-form-inner { max-width: 620px; margin-inline: auto; }
+.registro-form-inner h2 { font-size: clamp(1.8rem, 3.2vw, 2.55rem); letter-spacing: -.035em; font-weight: 780; margin: 0 0 6px; }
+.registro-subtitulo, .registro-aviso { color: var(--muted); line-height: 1.5; margin: 0 0 20px; }
+.registro-form-inner fieldset { margin-bottom: 17px; min-width: 0; }
+.registro-form-inner legend { color: var(--mint); font-size: .97rem; font-weight: 710; margin-bottom: 9px; }
+.registro-form-inner legend i { margin-right: 4px; }
+.registro-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 16px; }
+.registro-field { display: grid; gap: 4px; min-width: 0; }
+.registro-field label, .registro-check { font-size: .85rem; line-height: 1.45; }
+.registro-field label { font-weight: 640; }
+.registro-body .form-control {
+    background: #2a2a2a;
+    color: #fff;
+    border: 1px solid #4a4c4b;
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: .9rem;
+    min-height: 41px;
+}
+.registro-body .form-control::placeholder { color: #b0b5b3; }
+.registro-body .form-control:focus { border-color: var(--mint); box-shadow: 0 0 0 2px #64f3c040; }
+.registro-body [aria-invalid="true"] { border-color: #ffacac; }
+.registro-password { position: relative; }
+.registro-password input { padding-right: 43px !important; }
+.registro-eye {
+    position: absolute;
+    inset: 0 2px 0 auto;
+    width: 39px;
+    color: #d5dcd8;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+}
+.registro-eye:not([hidden]) { display: grid; place-items: center; }
+.registro-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.registro-chips label { position: relative; cursor: pointer; }
+.registro-chips input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.registro-chips span { display: block; border: 1px solid #555e58; border-radius: 8px; padding: 7px 12px; background: #252826; font-size: .85rem; }
+.registro-chips input:checked + span { background: var(--mint); color: #081710; border-color: var(--mint); font-weight: 660; }
+.registro-chips input:focus-visible + span, .registro-body :is(button,a):focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.registro-body textarea { resize: vertical; }
+.registro-checks { display: grid; gap: 6px; }
+.registro-check { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 6px; align-items: start; }
+.registro-check input { width: 15px; height: 15px; margin-top: 3px; accent-color: var(--mint); color-scheme: light; }
+.registro-body a { color: var(--mint); text-underline-offset: 3px; }
+.registro-submit {
+    width: 100%;
+    min-height: 45px;
+    margin-top: 16px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--mint);
+    color: #071910;
+    font-weight: 780;
+}
+.registro-submit:hover { background: #8dffd6; }
+.registro-login { text-align: center; margin: 14px 0 0; color: #d3dad6; font-size: .9rem; }
+.registro-body .errorlist { color: #ffb4b4; margin: 2px 0 0; padding-left: 17px; font-size: .82rem; }
+@media (max-width: 840px) {
+    .registro-shell { grid-template-columns: minmax(0, 1fr); }
+    .registro-visual { gap: 22px; }
+    .registro-visual h1 { max-width: 20ch; }
+    .registro-dashboard { max-width: 410px; }
+}
+@media (max-width: 520px) {
+    .registro-body { padding: 0; }
+    .registro-shell { border: 0; border-radius: 0; }
+    .registro-visual, .registro-form-col { padding: 25px 19px; }
+    .registro-fields { grid-template-columns: minmax(0,1fr); }
+}

@@ -349,6 +349,7 @@ class RegistroEmpresaPendiente(models.Model):
     empresa = models.OneToOneField(Empresa, on_delete=models.CASCADE, related_name='registro_publico')
     correo = models.EmailField()
     motivos = models.JSONField(default=list)
+    recibir_actualizaciones = models.BooleanField(default=False)
     detalles = models.TextField(blank=True)
     verificado_en = models.DateTimeField(null=True, blank=True)
 

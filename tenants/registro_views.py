@@ -140,7 +140,8 @@ def registro(request):
     try:
         solicitud = crear_empresa_con_prueba(
             form.save(commit=False), propietario, datos['password'], motivos=datos['motivos'],
-            detalles=datos['detalles'], ip=ip, versiones_consentimiento={
+            detalles=datos['detalles'], recibir_actualizaciones=datos['recibir_actualizaciones'],
+            ip=ip, versiones_consentimiento={
                 'terminos': os.environ.get('REGISTRO_TERMINOS_VERSION', '')[:20],
                 'tratamiento_datos': os.environ.get('REGISTRO_TRATAMIENTO_VERSION', '')[:20],
             },
