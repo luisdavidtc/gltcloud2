@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.core import signing
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.shortcuts import redirect, render
@@ -22,6 +22,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from accounts.models import CustomUser
+from cotizaciones.gmail import ErrorGmail, VARIABLES_GMAIL, enviar_gmail
 
 from .models import Empresa, IntentosRegistroEmpresa, RegistroEmpresaPendiente
 from .registro_forms import RegistroEmpresaForm, VerificarCodigoRegistroForm, VerificarRegistroForm
@@ -75,14 +76,25 @@ def _codigo_verificacion(token):
 
 
 def _enviar_verificacion(correo, enlace, codigo):
+    asunto = 'Verifica tu correo para GLT Cloud'
+    mensaje = (
+        f'Tu código de verificación es {codigo}.\n\n'
+        f'Abre esta página e ingresa el código y tu contraseña:\n{enlace}\n\n'
+        'El código vence en 15 minutos. Si no solicitaste el registro, ignora este correo.'
+    )
+    en_vercel = os.getenv('VERCEL') == '1'
+    remitente_gmail = os.getenv('COTIZACIONES_FROM_EMAIL', '').strip()
     try:
-        send_mail(
-            'Verifica tu correo para GLT Cloud',
-            f'Tu código de verificación es {codigo}.\n\n'
-            f'Abre esta página e ingresa el código y tu contraseña:\n{enlace}\n\n'
-            'El código vence en 15 minutos. Si no solicitaste el registro, ignora este correo.',
-            settings.DEFAULT_FROM_EMAIL, [correo],
-        )
+        if en_vercel and remitente_gmail and all(
+            os.getenv(variable, '').strip() for variable in VARIABLES_GMAIL.values()
+        ):
+            enviar_gmail(EmailMessage(asunto, mensaje, remitente_gmail, [correo]))
+        elif en_vercel and settings.EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend':
+            logger.error('El registro en Vercel no tiene un transporte de correo configurado.')
+        elif not send_mail(asunto, mensaje, settings.DEFAULT_FROM_EMAIL, [correo]):
+            logger.warning('El transporte no confirmó el envío del código de registro.')
+    except ErrorGmail as error:
+        logger.warning('Falló el correo de verificación de registro mediante Gmail API: %s', error)
     except SMTPResponseException as error:
         logger.warning(
             'Falló el envío de un correo de verificación de registro: %s (SMTP %d).',

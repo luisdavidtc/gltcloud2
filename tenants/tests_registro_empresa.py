@@ -264,3 +264,17 @@ class RegistroEmpresaTests(TestCase):
         empresa = Empresa.objects.get(nit='MANUAL-3')
         self.assertEqual(self.modulos(empresa), {'contabilidad'})
         self.assertIsNone(empresa.suscripciones.get().fecha_fin)
+
+    @patch.dict('os.environ', {
+        'VERCEL': '1', 'COTIZACIONES_FROM_EMAIL': 'glt@example.com',
+        'COTIZACIONES_GMAIL_CLIENT_ID': 'prueba',
+        'COTIZACIONES_GMAIL_CLIENT_SECRET': 'prueba',
+        'COTIZACIONES_GMAIL_REFRESH_TOKEN': 'prueba',
+    })
+    def test_alta_en_vercel_usa_gmail_con_autorizacion_configurada(self):
+        with patch('tenants.registro_views.enviar_gmail') as gmail:
+            self.assertContains(self.alta(), MENSAJE_RECIBIDO)
+        correo = gmail.call_args.args[0]
+        self.assertEqual(correo.to, [self.datos['correo']])
+        self.assertEqual(correo.from_email, 'glt@example.com')
+        self.assertIn('Tu código de verificación', correo.body)
