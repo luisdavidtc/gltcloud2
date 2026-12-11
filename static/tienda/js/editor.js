@@ -780,7 +780,7 @@
         $('edPrevia').textContent = previaLibre ? 'Volver al editor' : 'Vista previa';
         programarVista();
     };
-    opciones($('edPlantillas'), inicial.nombresPlantillas, 'general');
+    opciones($('edPlantillas'), inicial.nombresPlantillas, 'editorial_retail');
     $('edAplicarPlantilla').onclick = () => {
         const base = clonar(inicial.plantillas[$('edPlantillas').value]);
         if (confirm('¿Aplicar esta plantilla a Inicio? Los bloques existentes del mismo tipo se conservan.')) cambiar(() => {
@@ -788,7 +788,9 @@
             const disponibles = [...inicio.bloques];
             const ordenados = base.paginas[0].bloques.map(b => {
                 const indice = disponibles.findIndex(existe => existe.tipo === b.tipo);
-                return indice < 0 ? {...b, id: uid()} : disponibles.splice(indice, 1)[0];
+                if (indice < 0) return {...b, id: uid()};
+                const existente = disponibles.splice(indice, 1)[0];
+                return {...existente, props: {...b.props, ...existente.props}};
             });
             if (ordenados.length + disponibles.length > 40) throw new Error('Esta página superaría el límite de bloques.');
             inicio.bloques = [...ordenados, ...disponibles];

@@ -36,7 +36,11 @@
         {% if p.texto %}<div data-ed-campo="texto">{{ p.texto|linebreaksbr }}</div>{% endif %}
     </details>
 {% elif bloque.tipo == 'envios' %}
+    {% if diseno_visual.estilo.layout == 'editorial' %}
+    {% include 'tienda/publica/entrega_visual.html' %}
+    {% else %}
     <h2 data-ed-campo="titulo">{{ p.titulo|default:'Envíos y recogida' }}</h2>
+    {% if p.subtitulo %}<p data-ed-campo="subtitulo">{{ p.subtitulo }}</p>{% endif %}
     {% if p.texto %}<p data-ed-campo="texto">{{ p.texto|linebreaksbr }}</p>{% endif %}
     {% if config.permite_envio %}
         {% if ciudades_envio %}<p>Cobertura local · {{ ciudades_envio|join:', ' }}</p>{% endif %}
@@ -44,6 +48,7 @@
     {% endif %}
     {% if config.permite_recogida %}<p>Recogida en tienda{% if config.direccion_contacto %} · {{ config.direccion_contacto }}{% endif %}</p>{% endif %}
     {% if p.boton %}<a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton }}</a>{% endif %}
+    {% endif %}
 {% elif bloque.tipo == 'encabezado' %}
     <div class="dv-header"{% if forloop.first %} id="buscar-tienda"{% endif %}>
         {% if p.imagen or p.titulo %}
@@ -76,12 +81,27 @@
 {% elif bloque.tipo == 'categorias' %}
     <h2 data-ed-campo="titulo">{{ p.titulo|default:'Categorías' }}</h2>
     <div class="dv-productos">
+        {% if p.categoria %}
+            {% for c in categorias_menu %}
+                {% if c.pk|stringformat:"s" == p.categoria %}
+                <a class="dv-categoria" href="{{ url_catalogo }}&amp;categoria={{ c.pk }}">
+                    {% if p.imagen %}<img src="{{ p.imagen }}" alt="" loading="lazy">{% endif %}
+                    <strong>{{ c.nombre }}</strong>
+                </a>
+                {% endif %}
+            {% endfor %}
+        {% else %}
         {% for c in categorias_inicio %}
         <a class="dv-categoria" href="{% url 'tienda_publica:catalogo' slug %}?categoria={{ c.pk }}">
             {% if c.imagen_url %}<img src="{{ c.imagen_url }}" alt="" loading="lazy">{% endif %}
             <strong>{{ c.nombre }}</strong>
         </a>
-        {% empty %}{% if editor_previa %}<p>Las categorías con inventario publicado aparecen aquí.</p>{% endif %}{% endfor %}
+        {% empty %}
+            {% if editor_previa %}{% for numero in '123' %}
+                <div class="dv-categoria dv-categoria-ejemplo"><strong>Categoría {{ numero }}</strong></div>
+            {% endfor %}{% endif %}
+        {% endfor %}
+        {% endif %}
     </div>
 {% elif bloque.tipo == 'catalogo' or bloque.tipo == 'destacados' %}
     {% if bloque.tipo == 'catalogo' %}

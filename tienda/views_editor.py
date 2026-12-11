@@ -53,7 +53,7 @@ def editor(request):
     estado = DisenoTienda.objects.filter(tienda=config).first()
     fotos_catalogo = services.productos_publicados(config.empresa).exclude(producto__imagen='')[:40]
     inicial = {
-        'documento': estado.borrador if estado else disenador.plantilla('general'),
+        'documento': (estado.borrador if estado else None) or disenador.plantilla('editorial_retail'),
         'revision': estado.revision if estado else 0,
         'plantillas': {k: disenador.plantilla(k) for k in disenador.PLANTILLAS},
         'nombresPlantillas': {k: v[0] for k, v in disenador.PLANTILLAS.items()},

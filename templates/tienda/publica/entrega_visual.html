@@ -1,0 +1,29 @@
+<div class="dv-entrega">
+    <div class="dv-entrega__intro">
+        <h2 data-ed-campo="titulo">{{ p.titulo|default:'Envíos y recogida' }}</h2>
+        {% if p.subtitulo %}<p data-ed-campo="subtitulo">{{ p.subtitulo }}</p>{% endif %}
+        {% if p.texto %}<p data-ed-campo="texto">{{ p.texto|linebreaksbr }}</p>{% endif %}
+        {% if p.boton %}<a class="btn btn-tienda" data-ed-campo="boton" href="{{ p.enlace|default:url_catalogo }}">{{ p.boton }}</a>{% endif %}
+    </div>
+    <div class="dv-entrega__opciones">
+        {% if config.permite_recogida %}
+        <details open>
+            <summary><i class="bi bi-shop" aria-hidden="true"></i> Recogida en tienda</summary>
+            <p>{% if config.direccion_contacto %}{{ config.direccion_contacto }}{% else %}Coordina la recogida al confirmar tu pedido.{% endif %}</p>
+        </details>
+        {% endif %}
+        {% if config.permite_envio %}
+        <details {% if not config.permite_recogida %}open{% endif %}>
+            <summary><i class="bi bi-truck" aria-hidden="true"></i> Envío a domicilio</summary>
+            {% if ciudades_envio %}<p>Cobertura local · {{ ciudades_envio|join:', ' }}</p>{% endif %}
+            {% if not ciudades_envio and not config.instrucciones_entrega %}<p>Consulta la disponibilidad de entrega con la tienda.</p>{% endif %}
+        </details>
+        {% endif %}
+        {% if config.instrucciones_entrega %}
+        <p class="dv-entrega__nota">{{ config.instrucciones_entrega|linebreaksbr }}</p>
+        {% endif %}
+        {% if editor_previa and not config.permite_envio %}
+        <p class="dv-entrega__nota">Puedes habilitar el envío a domicilio en la configuración de entrega.</p>
+        {% endif %}
+    </div>
+</div>

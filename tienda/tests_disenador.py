@@ -79,6 +79,30 @@ class DisenadorTests(TiendaBase):
         }).status_code, 302)
         self.assertContains(self.client.get(self.publica), 'Portada de código')
 
+    def test_plantilla_editorial_con_muestras_solo_en_previa_y_entrega_configurable(self):
+        documento = disenador.plantilla('editorial_retail')
+        ProductoEmpresa.objects.filter(empresa=self.a).update(visible_en_tienda=False)
+        TiendaConfig.objects.filter(empresa=self.a).update(
+            permite_recogida=False, permite_envio=True, instrucciones_entrega='Envíos de lunes a viernes.',
+        )
+        previa = self.post(accion='previa', documento=documento, pagina='inicio')
+        self.assertContains(previa, 'Producto 1')
+        self.assertContains(previa, 'Producto 4')
+        self.assertContains(previa, '$0', count=4)
+        self.assertContains(previa, 'ejemplo-1.webp')
+        self.assertContains(previa, 'Envío a domicilio')
+        self.assertNotContains(previa, 'Recogida en tienda')
+        self.assertEqual(self.post(accion='publicar', documento=documento,
+                                   revision=0, confirmar=True).status_code, 200)
+        publicada = self.client.get(self.publica)
+        self.assertContains(publicada, 'Envíos de lunes a viernes.')
+        self.assertNotContains(publicada, 'Producto 1')
+        self.assertNotContains(publicada, 'ejemplo-1.webp')
+        TiendaConfig.objects.filter(empresa=self.a).update(permite_recogida=True, permite_envio=False)
+        publicada = self.client.get(self.publica)
+        self.assertContains(publicada, 'Recogida en tienda')
+        self.assertNotContains(publicada, 'Envío a domicilio')
+
     def test_producto_nuevo_aparece_en_diseno_publicado_y_catalogo(self):
         for i in range(12):
             self._producto(self.a, f'Artículo {i:02d}', f'ART-{i}', 1, '1000', True)

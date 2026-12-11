@@ -3,7 +3,7 @@
 {% block encabezado %}{% if 'encabezado' not in tipos_visual %}{{ block.super }}{% endif %}{% endblock %}
 {% block pie %}{% if 'pie' not in tipos_visual %}{{ block.super }}{% endif %}{% endblock %}
 {% block content_wrap %}
-<div class="dv-contenido">
+<div class="dv-contenido{% if diseno_visual.estilo.layout == 'editorial' %} dv-editorial{% endif %}">
     <h1 class="visually-hidden">{{ pagina_visual.nombre }} · {{ config.nombre_visible }}</h1>
     {% if not editor_previa %}{% for message in messages %}
     <p class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="status">{{ message }}</p>

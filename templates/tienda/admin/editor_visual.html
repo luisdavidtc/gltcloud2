@@ -50,6 +50,9 @@
             </div>
             <button class="btn btn-sm btn-outline-primary w-100 mb-2" id="edAgregarSeccion" type="button">+ Agregar sección</button>
             <button class="btn btn-sm btn-outline-secondary w-100 mb-2" id="edGlobal" type="button">Estilos globales / Tema</button>
+            <a class="ed-code-link" href="{% url 'tienda:catalogo' %}" target="_blank" rel="noopener"><i class="bi bi-box-seam" aria-hidden="true"></i> Editar productos del catálogo</a>
+            <a class="ed-code-link" href="{% url 'tienda:diseno' %}?seccion=categorias" target="_blank" rel="noopener"><i class="bi bi-grid" aria-hidden="true"></i> Editar categorías destacadas</a>
+            <a class="ed-code-link" href="{% url 'tienda:configuracion' %}" target="_blank" rel="noopener"><i class="bi bi-truck" aria-hidden="true"></i> Configurar envíos y recogida</a>
             <a class="ed-code-link" href="{% url 'tienda:editor_codigo' %}"><i class="bi bi-code-slash" aria-hidden="true"></i> Editar Haircare con HTML y CSS</a>
         </aside>
         <div class="ed-split" data-ed-split="izquierda" role="separator" aria-label="Ancho del panel de páginas" aria-orientation="vertical" tabindex="0"></div>

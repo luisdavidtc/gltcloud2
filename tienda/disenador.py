@@ -22,6 +22,7 @@ PALETAS = {
     'Terracota': {'principal': '#9A4633', 'secundario': '#734B3D', 'fondo': '#FFF6EE', 'color_texto': '#35251E', 'color_boton': '#773929'},
 }
 PLANTILLAS = {
+    'editorial_retail': ('Tienda editorial', '#344035', 'haircare'),
     'ropa': ('Ropa', '#67384f', 'lifestyle'), 'tecnologia': ('Tecnología', '#1753c7', 'comercial'),
     'calzado': ('Calzado', '#a53f24', 'lifestyle'), 'belleza': ('Belleza', '#843a6d', 'minimalista'),
     'supermercado': ('Supermercado', '#25613c', 'comercial'), 'repuestos': ('Repuestos', '#284d68', 'industrial'),
@@ -40,7 +41,7 @@ ENUMS = {
     'etiquetas': ['mostrar', 'ocultar'],
     'segunda_foto': ['mostrar', 'ocultar'],
     'alineacion': ['izquierda', 'centro', 'derecha'],
-    'layout': ['cuadricula', 'lista', 'imagen_izquierda', 'imagen_derecha', 'completo', 'encabezado_centrado', 'encabezado_compacto'],
+    'layout': ['cuadricula', 'lista', 'imagen_izquierda', 'imagen_derecha', 'completo', 'encabezado_centrado', 'encabezado_compacto', 'editorial'],
     'sombra': ['ninguna', 'suave', 'media'],
     'botones': ['solido', 'contorno', 'pildora'],
     'tarjetas': ['plana', 'borde', 'elevada'],
@@ -58,7 +59,8 @@ CONTENIDO_POR_BLOQUE = {
     'video': ('titulo', 'video', 'imagen'),
     'portada': (*CONTENIDO_COMUN, 'video'), 'productos': ('titulo', 'categoria', 'producto'),
     'preguntas': ('titulo', 'texto'), 'anuncios': ('titulo', 'texto', 'enlace', 'boton'),
-    'envios': ('titulo', 'texto', 'enlace', 'boton'),
+    'envios': ('titulo', 'subtitulo', 'texto', 'enlace', 'boton'),
+    'categorias': ('titulo', 'categoria', 'imagen'),
 }
 EJEMPLOS = {
     'video': {'titulo': 'Video de la tienda'},
@@ -155,6 +157,7 @@ def validar(documento):
 def plantilla(codigo):
     nombre, color, tema = PLANTILLAS[codigo]
     layouts = {
+        'editorial_retail': ['portada', 'anuncios', 'categorias', 'productos', 'envios'],
         'ropa': ['banner', 'categorias', 'destacados', 'imagen', 'social'],
         'tecnologia': ['carrusel', 'categorias', 'destacados', 'marcas', 'catalogo'],
         'calzado': ['banner', 'destacados', 'categorias', 'promociones'],
@@ -171,6 +174,21 @@ def plantilla(codigo):
         {'id': uuid4().hex, 'tipo': tipo, 'props': EJEMPLOS.get(tipo, {}).copy() if nuevas else {}, 'responsive': {}}
         for tipo in ['encabezado', *layouts[codigo], 'pie']
     ]
+    if codigo == 'editorial_retail':
+        contenido = {
+            'portada': {'titulo': 'Diseño para todos los días', 'subtitulo': 'Explora nuestra colección',
+                        'boton': 'Comprar ahora', 'imagen': '/static/tienda/img/editorial-retail/portada.webp'},
+            'anuncios': {'titulo': 'Compra a tu ritmo', 'texto': 'Consulta las opciones de entrega de la tienda.'},
+            'categorias': {'titulo': 'Compra por categoría'},
+            'productos': {'titulo': 'Productos de la tienda'},
+            'envios': {'titulo': 'Envíos y recogida', 'subtitulo': 'Elige cómo recibir tu pedido.',
+                       'superficie': '#EEEBDD', 'radio': 22},
+        }
+        for bloque in bloques:
+            bloque['props'].update(contenido.get(bloque['tipo'], {}))
+        return {'tema': tema, 'estilo': {'principal': color, 'fuente': 'moderna', 'fuente_titulos': 'clasica',
+                                        'fondo': '#FFFFFF', 'layout': 'editorial', 'columnas': 4},
+                'paginas': [{'slug': 'inicio', 'nombre': 'Inicio', 'bloques': bloques}]}
     columnas = 3 if codigo in ('ropa', 'belleza', 'calzado') else 4
     return {'tema': tema, 'estilo': {'principal': color, 'fuente': 'moderna', 'columnas': columnas},
             'paginas': [{'slug': 'inicio', 'nombre': 'Inicio', 'bloques': bloques}]}

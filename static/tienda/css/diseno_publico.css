@@ -78,3 +78,50 @@ body.dv-publica {
 @media (max-width: 560px) {
     .dv-portada--dividida { grid-template-columns: 1fr; }
 }
+
+.dv-editorial {
+    max-width: var(--dv-ancho, 1440px);
+    padding-inline: clamp(12px, 3vw, 44px);
+}
+.dv-editorial .dv-bloque--encabezado { border-bottom: 1px solid #d9dcd2; }
+.dv-editorial .dv-bloque--portada {
+    background: var(--dv-superficie, #eeebdd);
+    overflow: hidden;
+    padding: var(--dv-espacio, 0px);
+}
+.dv-editorial .dv-portada {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: "copy media";
+    min-height: 360px;
+}
+.dv-editorial .dv-portada__texto { grid-area: copy; padding: clamp(26px, 5vw, 78px); }
+.dv-editorial .dv-portada h2 { font-size: var(--dv-titulos, clamp(2.25rem, 5vw, 4.75rem)); line-height: 1.04; letter-spacing: -.04em; }
+.dv-editorial .dv-portada > :is(img,video) {
+    grid-area: media; height: 100%; max-height: none; min-height: 360px;
+    aspect-ratio: auto; border-radius: 0; object-position: 72% center;
+}
+.dv-editorial .dv-bloque--anuncios { background: var(--dv-superficie, #344035); color: var(--dv-color_texto, #fff); }
+.dv-editorial .dv-anuncios { justify-content: center; text-align: center; }
+.dv-editorial .dv-categoria { min-height: 120px; align-content: center; background: var(--dv-superficie, #f0f0e6); }
+.dv-producto-ejemplo > img { display: block; width: 100%; height: auto; aspect-ratio: var(--dv-aspecto, 1); object-fit: cover; }
+.dv-entrega {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+    gap: clamp(16px, 5vw, 68px);
+    padding: clamp(6px, 2vw, 32px);
+}
+.dv-entrega__intro h2 { font-size: var(--dv-titulos, clamp(1.8rem, 3.6vw, 3.25rem)); }
+.dv-entrega__opciones { display: grid; gap: .65rem; align-content: start; }
+.dv-entrega__opciones details, .dv-entrega__nota {
+    margin: 0; padding: .95rem 1rem; border-radius: .7rem; background: #fff; color: #272a23;
+}
+.dv-entrega__opciones details[open] { box-shadow: inset 0 0 0 1px #687461; }
+.dv-entrega__opciones details p { margin: .5rem 0 0; }
+.dv-entrega__opciones summary { cursor: pointer; font-weight: 650; }
+.dv-entrega__opciones summary i { margin-inline: .3rem; }
+.dv-entrega__nota { background: #ffffff9c; font-size: .9rem; }
+@media (max-width: 660px) {
+    .dv-editorial .dv-portada { min-height: 0; grid-template-columns: 1fr; grid-template-areas: "media" "copy"; gap: 0; }
+    .dv-editorial .dv-portada > :is(img,video) { min-height: 0; max-height: 270px; object-position: 75% center; }
+    .dv-entrega { grid-template-columns: 1fr; }
+}

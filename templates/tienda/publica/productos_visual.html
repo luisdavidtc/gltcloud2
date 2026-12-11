@@ -1,3 +1,4 @@
+{% load static %}
 <div class="tv-bloque__cab">
     <h2 data-ed-campo="titulo">{{ titulo }}</h2>
     <a class="tv-bloque__vermas" href="{{ url_catalogo }}">Ver catálogo completo</a>
@@ -11,5 +12,19 @@
 {% endif %}
 <div class="dv-productos">
     {% for pe in lista %}{% include 'tienda/componentes/tarjeta_producto.html' %}
-    {% empty %}{% if editor_previa %}<p>Los productos disponibles aparecen aquí.</p>{% endif %}{% endfor %}
+    {% empty %}
+        {% if editor_previa %}
+        {% for numero in '1234' %}
+            <article class="tv-card dv-producto-ejemplo" aria-label="Producto de ejemplo">
+                {% with archivo='tienda/img/editorial-retail/ejemplo-'|add:numero|add:'.webp' %}
+                <img src="{% static archivo %}" width="480" height="480" alt="" loading="lazy">
+                {% endwith %}
+                <div class="tv-card__cuerpo">
+                    <h3 class="tv-card__titulo">Producto {{ numero }}</h3>
+                    <div class="tv-card__precio">$0</div>
+                </div>
+            </article>
+        {% endfor %}
+        {% endif %}
+    {% endfor %}
 </div>
