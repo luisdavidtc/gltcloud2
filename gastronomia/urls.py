@@ -7,4 +7,10 @@ app_name = 'gastronomia'
 urlpatterns = [
     path('', views.panel, name='panel'),
     path('configuracion/', views.configuracion, name='configuracion'),
+    path('recetas/', views.recetas, name='recetas'),
+    path('recetas/nueva/', views.receta_form, name='receta_nueva'),
+    path('recetas/producto/<int:producto_id>/nueva-version/', views.receta_form, name='receta_version'),
+    path('recetas/version/<int:pk>/', views.receta_detalle, name='receta_detalle'),
+    path('insumos/', views.insumo, name='insumo'),
+    path('insumos/<int:producto_id>/', views.insumo, name='insumo'),
 ]

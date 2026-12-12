@@ -14,6 +14,7 @@
         {% if request|puede:'gastronomia.configurar' %}
             <a class="btn btn-primary" href="{% url 'gastronomia:configuracion' %}">Configurar modalidades</a>
         {% endif %}
+        {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a>{% endif %}
     </div>
 </section>
 {% endblock %}

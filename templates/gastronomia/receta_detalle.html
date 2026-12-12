@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block page_title %}Ficha técnica de receta{% endblock %}
+{% block content %}
+<section class="card card-body">
+    <h2 class="h5">{{ version.producto_empresa.producto.nombre }} · Versión {{ version.numero }}</h2>
+    <p>{{ version.porciones }} porciones · {{ version.minutos }} min · Costo total ${{ version.costo_total }} · Costo por porción ${{ version.costo_porcion }}</p>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Ingrediente</th><th>Cantidad</th><th>Equivalente en inventario</th><th>Costo por unidad de inventario</th></tr></thead>
+            <tbody>{% for linea in version.ingredientes %}
+                <tr><td>{{ linea.nombre }}</td><td>{{ linea.cantidad }} {{ linea.unidad }}</td><td>{{ linea.cantidad_inventario }} {{ linea.unidad_inventario }}</td><td>${{ linea.costo_unitario }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% if version.instrucciones %}<h3 class="h6">Preparación</h3><p>{{ version.instrucciones|linebreaksbr }}</p>{% endif %}
+    <h3 class="h6">Historial</h3>
+    <ul>{% for anterior in historial %}<li><a href="{% url 'gastronomia:receta_detalle' anterior.pk %}" {% if anterior.pk == version.pk %}aria-current="page"{% endif %}>Versión {{ anterior.numero }} · {{ anterior.creada }}</a></li>{% endfor %}</ul>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if version.producto_empresa.activo %}<a class="btn btn-primary" href="{% url 'gastronomia:receta_version' version.producto_empresa_id %}">Crear nueva versión</a>{% endif %}
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Volver a recetas</a>
+    </div>
+</section>
+{% endblock %}

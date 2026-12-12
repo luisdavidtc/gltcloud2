@@ -1,9 +1,69 @@
-from django import forms
+from decimal import Decimal
 
-from .models import Modalidad
+from django import forms
+from django.forms import formset_factory
+
+from inventory.models import ProductoEmpresa, UnidadMedida
+
+from .models import Clasificacion, Modalidad
 
 
 class ConfiguracionForm(forms.Form):
     modalidades = forms.MultipleChoiceField(
         label='Modalidades de atención', choices=Modalidad.choices, widget=forms.CheckboxSelectMultiple,
     )
+
+
+def productos_de(empresa):
+    return ProductoEmpresa.objects.filter(empresa=empresa, activo=True).select_related('producto').order_by('producto__nombre')
+
+
+class ProductoSucursalField(forms.ModelChoiceField):
+    def label_from_instance(self, pe):
+        return f'{pe.producto.nombre} · {pe.producto.codigo}'
+
+
+class RecetaForm(forms.Form):
+    producto = ProductoSucursalField(queryset=ProductoEmpresa.objects.none())
+    porciones = forms.IntegerField(min_value=1, max_value=100_000, initial=1)
+    minutos = forms.IntegerField(label='Minutos de preparación', min_value=0, max_value=10_080, initial=0)
+    instrucciones = forms.CharField(max_length=10_000, required=False, widget=forms.Textarea(attrs={'rows': 4}))
+
+    def __init__(self, *args, empresa, producto=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        productos = productos_de(empresa)
+        if producto is not None:
+            productos = productos.filter(pk=producto.pk)
+            self.fields['producto'].initial = producto
+            self.fields['producto'].disabled = True
+        self.fields['producto'].queryset = productos
+
+
+class IngredienteForm(forms.Form):
+    ingrediente = ProductoSucursalField(queryset=ProductoEmpresa.objects.none())
+    cantidad = forms.DecimalField(min_value=Decimal('0.000001'), max_digits=14, decimal_places=6)
+    unidad = forms.ChoiceField(choices=UnidadMedida.choices)
+
+    def __init__(self, *args, empresa, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ingrediente'].queryset = productos_de(empresa)
+
+
+IngredientesFormSet = formset_factory(IngredienteForm, extra=0, min_num=1, max_num=60,
+                                     validate_min=True, validate_max=True, can_delete=True)
+
+
+class InsumoForm(forms.Form):
+    producto = ProductoSucursalField(queryset=ProductoEmpresa.objects.none())
+    clasificacion = forms.ChoiceField(label='Clasificación', choices=Clasificacion.choices)
+    densidad_g_ml = forms.DecimalField(label='Densidad en g/ml', min_value=Decimal('0.000001'),
+                                      max_digits=12, decimal_places=6, required=False)
+
+    def __init__(self, *args, empresa, producto=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        productos = productos_de(empresa)
+        if producto is not None:
+            productos = productos.filter(pk=producto.pk)
+            self.fields['producto'].initial = producto
+            self.fields['producto'].disabled = True
+        self.fields['producto'].queryset = productos

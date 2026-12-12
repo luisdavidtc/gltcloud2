@@ -183,6 +183,9 @@ MODULOS = [
            ('gastronomia:panel',)),
         _p('gastronomia.configurar', 'Configurar modalidades de atención', ('gerente',),
            ('gastronomia:configuracion',)),
+        _p('gastronomia.recetas', 'Consultar costos y gestionar recetas e insumos', ('gerente', 'inventario'),
+           ('gastronomia:recetas', 'gastronomia:receta_nueva', 'gastronomia:receta_version',
+            'gastronomia:receta_detalle', 'gastronomia:insumo')),
     ]},
     {'clave': 'tienda', 'nombre': 'Tienda online', 'icono': 'bi-shop-window', 'permisos': [
         _p('tienda.panel', 'Ver resumen, catálogo y pedidos', ('vendedor', 'gerente'),

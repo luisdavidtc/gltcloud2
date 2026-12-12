@@ -35,3 +35,20 @@
 Aplicar las migraciones locales, abrir **Superadministrador → Empresas → Módulos** y seleccionar **Restaurantes y Gastronomía** junto con **Inventario**, **Ventas** y **Caja** para la sucursal de prueba. Alternativamente, incluirlos en un plan y asignar ese plan a una empresa de prueba. Entrar en la sucursal y abrir **Restaurantes y Gastronomía → Configurar modalidades**.
 
 La Fase 1 administra el alcance operativo. Sus pantallas todavía se limitan al panel de configuración.
+
+## Fase 2 — fichas técnicas
+
+La migración `gastronomia.0002_fichas_y_recetas` agrega una ficha opcional de clasificación por `ProductoEmpresa` y versiones de receta. El panel **Recetas e insumos** permite clasificar productos, registrar densidad, elegir ingredientes de la sucursal y consultar el costo congelado por versión. La receta usa el costo promedio de la unidad operativa, con el precio de compra como respaldo si el costo promedio está en cero. La conversión dimensional usa exclusivamente Decimal. Las cantidades y costos unitarios se guardan como cadenas decimales en la instantánea. Las recetas previas quedan consultables, y se rechazan referencias ajenas y ciclos entre versiones vigentes.
+
+Archivos: `gastronomia/recetas.py`, modelos, formularios, vistas, rutas, migración y pruebas de la aplicación; plantillas `templates/gastronomia/receta_*` y `recetas.html`, y `static/js/gastronomia-receta.js`. La única integración adicional con otro módulo es el permiso `gastronomia.recetas`. El registro de costo teórico todavía no genera consumos ni órdenes de producción.
+
+### Pendientes de la fase
+
+Presentaciones comerciales, rendimientos bruto y neto, pérdidas por preparación, archivos de recetas, costos indirectos, lotes, vencimiento, FEFO y conciliación con bodegas. La definición de recetas enlazadas permite expresar subrecetas y detectar ciclos; su elaboración y consumo físico corresponden a la Fase 3. Antes de habilitar reservas hay que decidir la granularidad de existencias, auditar los puntos de salida y probar sus invariantes y concurrencia en PostgreSQL.
+
+### Verificación
+
+- `python manage.py check` pasó y `python manage.py makemigrations --check --dry-run` devolvió «No changes detected».
+- Las 9 pruebas de Gastronomía pasaron sobre PostgreSQL 16 aislado, incluida la publicación simultánea de dos versiones de receta con números distintos.
+- La suite ampliada en SQLite ejecutó 58 casos: 55 pasaron y 3 de `sales.tests_flujo_pos` fallaron al buscar `nequi` en sus datos de prueba. Los mismos tres errores se reprodujeron sin Gastronomía. No se cambió el catálogo de medios de pago ni los fixtures del POS.
+- Las cantidades de 25 kg / 250 g y 50 × 18 g se comprobaron como conversiones teóricas. Las pruebas de reserva, consumo, facturación y caja gastronómica quedan pendientes junto con su implementación.
