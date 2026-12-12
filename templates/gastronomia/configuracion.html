@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Configuración gastronómica · GLT Cloud{% endblock %}
+{% block page_title %}Configuración gastronómica{% endblock %}
+{% block content %}
+<form method="post" class="card">
+    <div class="card-body">
+        {% csrf_token %}
+        <fieldset>
+            <legend class="h5">{{ form.modalidades.label }}</legend>
+            {{ form.modalidades.errors }}
+            <div class="row g-2 mb-3">
+                {% for opcion in form.modalidades %}
+                    <div class="col-sm-6 col-lg-4">{{ opcion }}</div>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <button class="btn btn-primary" type="submit">Guardar configuración</button>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Volver al panel</a>
+    </div>
+</form>
+{% endblock %}

@@ -31,6 +31,8 @@ from tenants.services import IdentidadDuplicada, crear_empresa_con_prueba, modul
 
 from .decorators import superadmin_required
 from .forms import AdminUsuarioForm, AsignarPlanForm, CambiarPlanForm, EmpresaForm, generar_password_temporal
+from core.modulos import DEPENDENCIAS_GASTRONOMIA
+
 from .models import AccesoSoporte, EmpresaModulo, Modulo, RegistroAuditoria
 
 DIAS_ALERTA_VENCIMIENTO = 15
@@ -523,6 +525,10 @@ def empresa_modulos(request, pk):
 
     if request.method == 'POST':
         seleccionados = {int(x) for x in request.POST.getlist('modulos') if x.isdigit()}
+        codigos = {modulo.codigo for modulo in catalogo if modulo.pk in seleccionados}
+        if 'gastronomia' in codigos and not DEPENDENCIAS_GASTRONOMIA.issubset(codigos):
+            messages.error(request, 'Para activar Gastronomía, selecciona también Inventario, Ventas y Caja.')
+            return redirect('platform_admin:empresa_modulos', pk=empresa.pk)
         cambios = []
         for modulo in catalogo:
             debe_activarse = modulo.id in seleccionados

@@ -256,6 +256,12 @@
             </div>
             {% endif %}{% endif %}
 
+            {# ===================== GASTRONOMIA ===================== #}
+            {% if 'gastronomia' in modulos_activos_codigos and request|puede:'gastronomia.panel' %}
+            <a href="{% url 'gastronomia:panel' %}" class="nav-link {% if seccion_activa == 'gastronomia' %}active{% endif %}" {% if seccion_activa == 'gastronomia' %}aria-current="page"{% endif %}>
+                <i class="bi bi-cup-hot" aria-hidden="true"></i><span class="erp-nav-text">Restaurantes y Gastronomía</span>
+            </a>
+            {% endif %}
             {# ===================== TIENDA ONLINE ===================== #}
             {% if 'tienda_online' in modulos_activos_codigos %}{% if request|puede:'tienda.panel' %}
             <a href="{% url 'tienda:resumen' %}" class="nav-link {% if seccion_activa == 'tienda_online' %}erp-submenu-parent-active active{% endif %}" {% if seccion_activa == 'tienda_online' %}aria-current="page"{% endif %}>

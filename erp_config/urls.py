@@ -46,6 +46,7 @@ urlpatterns = [
     # Tienda Online: panel de la empresa (requiere login + módulo activo) y
     # tienda pública por slug de empresa (sin login).
     path('tienda-online/', include('tienda.urls', namespace='tienda')),
+    path('gastronomia/', include('gastronomia.urls')),
     path('tienda/', include('tienda.urls_publicas', namespace='tienda_publica')),
     # GLT Cloud Municipal (Fase 1, solo estructura demostrativa).
     path('municipal/', include('municipal.urls', namespace='municipal')),

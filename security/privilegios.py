@@ -178,6 +178,12 @@ MODULOS = [
            ('repairs:order_update_status', 'repairs:evidence_upload')),
         _p('servicio.facturar', 'Facturar órdenes', ('tecnico',), ('repairs:order_invoice',)),
     ]},
+    {'clave': 'gastronomia', 'nombre': 'Restaurantes y Gastronomía', 'icono': 'bi-cup-hot', 'permisos': [
+        _p('gastronomia.panel', 'Consultar el panel gastronómico', ('gerente', 'cajero', 'vendedor'),
+           ('gastronomia:panel',)),
+        _p('gastronomia.configurar', 'Configurar modalidades de atención', ('gerente',),
+           ('gastronomia:configuracion',)),
+    ]},
     {'clave': 'tienda', 'nombre': 'Tienda online', 'icono': 'bi-shop-window', 'permisos': [
         _p('tienda.panel', 'Ver resumen, catálogo y pedidos', ('vendedor', 'gerente'),
            ('tienda:resumen', 'tienda:catalogo', 'tienda:catalogo_visibilidad', 'tienda:producto_fotos',
