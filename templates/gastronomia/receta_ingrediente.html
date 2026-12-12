@@ -1,0 +1,10 @@
+<div class="border rounded p-2 mb-2">
+    {{ fila.non_field_errors }}
+    <div class="row g-2">
+        <div class="col-md-4">{{ fila.ingrediente.label_tag }} {{ fila.ingrediente }} {{ fila.ingrediente.errors }}</div>
+        <div class="col-md-2">{{ fila.cantidad.label_tag }} {{ fila.cantidad }} {{ fila.cantidad.errors }}</div>
+        <div class="col-md-2">{{ fila.unidad.label_tag }} {{ fila.unidad }} {{ fila.unidad.errors }}</div>
+        <div class="col-md-2">{{ fila.merma.label_tag }} {{ fila.merma }} {{ fila.merma.errors }}</div>
+        <div class="col-md-2">{{ fila.DELETE }} <label for="{{ fila.DELETE.id_for_label }}">Excluir</label></div>
+    </div>
+</div>

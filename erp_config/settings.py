@@ -96,6 +96,7 @@ INSTALLED_APPS = [
     'security',
     'accounting',
     'tienda',
+    'gastronomia',
 
     # GLT Cloud Municipal — Fase 1: SOLO estructura visual (ver municipal/README_MUNICIPAL.md)
     'municipal',

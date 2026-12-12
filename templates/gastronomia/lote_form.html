@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block page_title %}Registrar trazabilidad de lote{% endblock %}
+{% block content %}
+<form class="card card-body" method="post">
+    {% csrf_token %}
+    <p>Registra las unidades que ya están en la bodega, en la unidad de inventario indicada.</p>
+    {{ form.as_p }}
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Guardar lote</button>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:lotes' %}">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

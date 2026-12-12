@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block page_title %}Recetas e insumos{% endblock %}
+{% block content %}
+<div class="d-flex gap-2 flex-wrap mb-3">
+    <a class="btn btn-primary" href="{% url 'gastronomia:receta_nueva' %}">Nueva receta</a>
+    <a class="btn btn-outline-primary" href="{% url 'gastronomia:insumo' %}">Clasificar producto</a>
+    <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Panel gastronómico</a>
+</div>
+<section class="card card-body mb-3">
+    <h2 class="h5">Recetas vigentes</h2>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead><tr><th>Producto</th><th>Versión</th><th>Porciones</th><th>Costo por porción</th></tr></thead>
+            <tbody>
+            {% for version in versiones %}
+            <tr><td><a href="{% url 'gastronomia:receta_detalle' version.pk %}">{{ version.producto_empresa.producto.nombre }}</a></td><td>{{ version.numero }}</td><td>{{ version.porciones }}</td><td>${{ version.costo_porcion }}</td></tr>
+            {% empty %}<tr><td colspan="4">Aún no hay recetas en esta sucursal.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="card card-body">
+    <h2 class="h5">Productos clasificados</h2>
+    <ul class="mb-0">
+        {% for ficha in insumos %}
+        <li><a href="{% url 'gastronomia:insumo' ficha.producto_empresa_id %}">{{ ficha.producto_empresa.producto.nombre }}</a> · {{ ficha.get_clasificacion_display }}</li>
+        {% empty %}<li>Aún no hay productos clasificados.</li>{% endfor %}
+    </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}Gastronomía · GLT Cloud{% endblock %}
+{% block page_title %}Restaurantes y Gastronomía{% endblock %}
+{% block content %}
+<section class="card">
+    <div class="card-body">
+        <h2 class="h5">Modalidades de atención</h2>
+        {% if config %}
+            <ul>{% for nombre in config.nombres_modalidades %}<li>{{ nombre }}</li>{% endfor %}</ul>
+        {% else %}
+            <p class="text-body-secondary">Esta sucursal aún no tiene modalidades configuradas.</p>
+        {% endif %}
+        {% if request|puede:'gastronomia.configurar' %}
+            <a class="btn btn-primary" href="{% url 'gastronomia:configuracion' %}">Configurar modalidades</a>
+        {% endif %}
+        {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a>{% endif %}
+        {% if request|puede:'gastronomia.lotes' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a>{% endif %}
+    </div>
+</section>
+{% endblock %}

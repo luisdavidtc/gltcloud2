@@ -20,6 +20,9 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 
 
+DEPENDENCIAS_GASTRONOMIA = frozenset({'inventario', 'ventas', 'caja'})
+
+
 def cuentas_contables_habilitadas(empresa):
     from company.models import Company
 
@@ -44,6 +47,8 @@ def empresa_tiene_modulo(empresa, codigo_modulo):
     """
     if empresa is None or not codigo_modulo:
         return False
+    if codigo_modulo == 'gastronomia':
+        return (DEPENDENCIAS_GASTRONOMIA | {codigo_modulo}).issubset(_codigos_activos(empresa))
     if codigo_modulo == 'contabilidad' and not cuentas_contables_habilitadas(empresa):
         return False
 
@@ -54,21 +59,22 @@ def empresa_tiene_modulo(empresa, codigo_modulo):
     ).exists()
 
 
+def _codigos_activos(empresa):
+    from platform_admin.models import EmpresaModulo
+
+    return set(EmpresaModulo.objects.filter(empresa=empresa, activo=True)
+               .values_list('modulo__codigo', flat=True))
+
+
 def modulos_activos_codigos(request):
-    """Códigos (`Modulo.codigo`) de los módulos activos de la empresa del
-    usuario de este `request`, como un `set`. Vacío si el usuario no
-    tiene empresa (anónimo, o el Superadministrador de la plataforma,
-    que no consume módulos, los administra)."""
+    """Códigos efectivos de los módulos activos de la empresa de la solicitud."""
     empresa = getattr(request, 'empresa', None)
     if empresa is None:
         return set()
 
-    from platform_admin.models import EmpresaModulo
-
-    codigos = set(
-        EmpresaModulo.objects.filter(empresa=empresa, activo=True)
-        .values_list('modulo__codigo', flat=True)
-    )
+    codigos = _codigos_activos(empresa)
+    if not DEPENDENCIAS_GASTRONOMIA.issubset(codigos):
+        codigos.discard('gastronomia')
     if 'contabilidad' in codigos and not cuentas_contables_habilitadas(empresa):
         codigos.remove('contabilidad')
     return codigos

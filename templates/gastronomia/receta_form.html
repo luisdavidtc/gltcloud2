@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block page_title %}Guardar receta gastronómica{% endblock %}
+{% block content %}
+<form method="post" class="card card-body">
+    {% csrf_token %}
+    <p>Si registras rendimientos, usa la unidad de inventario del producto elaborado. Las cantidades de ingredientes son netas.</p>
+    {{ form.as_p }}
+    <fieldset>
+        <legend class="h5">Ingredientes</legend>
+        {{ ingredientes.management_form }}
+        {{ ingredientes.non_form_errors }}
+        <div id="receta-ingredientes">
+            {% for fila in ingredientes %}{% include 'gastronomia/receta_ingrediente.html' with fila=fila %}{% endfor %}
+        </div>
+        <template id="receta-ingrediente-nuevo">{% include 'gastronomia/receta_ingrediente.html' with fila=ingredientes.empty_form %}</template>
+        <button type="button" id="receta-agregar-ingrediente" class="btn btn-outline-primary mb-3" hidden>Agregar ingrediente</button>
+    </fieldset>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Guardar nueva versión</button>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Cancelar</a>
+    </div>
+</form>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/gastronomia-receta.js' %}" defer></script>{% endblock %}
