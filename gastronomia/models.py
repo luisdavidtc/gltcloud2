@@ -68,6 +68,8 @@ class VersionReceta(models.Model):
     porciones = models.PositiveIntegerField()
     minutos = models.PositiveIntegerField(default=0)
     instrucciones = models.TextField(blank=True)
+    rendimiento_bruto = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    rendimiento_neto = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
     ingredientes = models.JSONField(editable=False)
     costo_total = models.DecimalField(max_digits=18, decimal_places=2)
     costo_porcion = models.DecimalField(max_digits=18, decimal_places=2)
@@ -77,7 +79,38 @@ class VersionReceta(models.Model):
     class Meta:
         ordering = ['-numero']
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(rendimiento_bruto__isnull=True, rendimiento_neto__isnull=True)
+                    | models.Q(rendimiento_bruto__isnull=False, rendimiento_neto__isnull=False,
+                               rendimiento_neto__gt=0, rendimiento_bruto__gte=models.F('rendimiento_neto'))
+                ),
+                name='gastro_receta_rendimiento_valido',
+            ),
             models.UniqueConstraint(fields=['producto_empresa', 'numero'], name='gastronomia_version_receta_unica'),
             models.CheckConstraint(condition=models.Q(numero__gte=1, porciones__gte=1),
                                    name='gastronomia_version_y_porciones_positivas'),
         ]
+
+
+class LoteGastronomico(models.Model):
+    existencia = models.ForeignKey(
+        'inventory.ExistenciaBodega', on_delete=models.PROTECT, related_name='lotes_gastronomicos',
+    )
+    codigo = models.CharField('Código de lote', max_length=64)
+    elaboracion = models.DateField('Fecha de elaboración', null=True, blank=True)
+    vencimiento = models.DateField('Fecha de vencimiento')
+    cantidad = models.DecimalField(max_digits=12, decimal_places=3)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['vencimiento', 'elaboracion', 'pk']
+        constraints = [
+            models.UniqueConstraint(fields=['existencia', 'codigo'], name='gastro_lote_codigo_existencia'),
+            models.CheckConstraint(condition=models.Q(cantidad__gte=0), name='gastro_lote_cantidad_no_negativa'),
+            models.CheckConstraint(
+                condition=models.Q(elaboracion__isnull=True) | models.Q(elaboracion__lte=models.F('vencimiento')),
+                name='gastro_lote_fechas_validas',
+            ),
+        ]
+        indexes = [models.Index(fields=['existencia', 'vencimiento'], name='gastro_lote_fefo_idx')]

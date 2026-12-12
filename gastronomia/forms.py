@@ -3,9 +3,10 @@ from decimal import Decimal
 from django import forms
 from django.forms import formset_factory
 
-from inventory.models import ProductoEmpresa, UnidadMedida
+from inventory.models import ExistenciaBodega, ProductoEmpresa, UnidadMedida
 
-from .models import Clasificacion, Modalidad
+from .lotes import existencias_de
+from .models import Clasificacion, LoteGastronomico, Modalidad
 
 
 class ConfiguracionForm(forms.Form):
@@ -26,6 +27,10 @@ class ProductoSucursalField(forms.ModelChoiceField):
 class RecetaForm(forms.Form):
     producto = ProductoSucursalField(queryset=ProductoEmpresa.objects.none())
     porciones = forms.IntegerField(min_value=1, max_value=100_000, initial=1)
+    rendimiento_bruto = forms.DecimalField(label='Rendimiento bruto', max_digits=14, decimal_places=6,
+                                          min_value=Decimal('0.000001'), required=False)
+    rendimiento_neto = forms.DecimalField(label='Rendimiento neto', max_digits=14, decimal_places=6,
+                                         min_value=Decimal('0.000001'), required=False)
     minutos = forms.IntegerField(label='Minutos de preparación', min_value=0, max_value=10_080, initial=0)
     instrucciones = forms.CharField(max_length=10_000, required=False, widget=forms.Textarea(attrs={'rows': 4}))
 
@@ -43,6 +48,8 @@ class IngredienteForm(forms.Form):
     ingrediente = ProductoSucursalField(queryset=ProductoEmpresa.objects.none())
     cantidad = forms.DecimalField(min_value=Decimal('0.000001'), max_digits=14, decimal_places=6)
     unidad = forms.ChoiceField(choices=UnidadMedida.choices)
+    merma = forms.DecimalField(label='Merma (%)', min_value=0, max_value=Decimal('99.99'),
+                               max_digits=4, decimal_places=2, required=False)
 
     def __init__(self, *args, empresa, **kwargs):
         super().__init__(*args, **kwargs)
@@ -67,3 +74,36 @@ class InsumoForm(forms.Form):
             self.fields['producto'].initial = producto
             self.fields['producto'].disabled = True
         self.fields['producto'].queryset = productos
+
+
+class ExistenciaSucursalField(forms.ModelChoiceField):
+    def label_from_instance(self, existencia):
+        return f'{existencia.producto.nombre} · {existencia.bodega.nombre} · {existencia.producto.unidad_medida}'
+
+
+class LoteForm(forms.ModelForm):
+    existencia = ExistenciaSucursalField(queryset=ExistenciaBodega.objects.none())
+
+    class Meta:
+        model = LoteGastronomico
+        fields = ('existencia', 'codigo', 'cantidad', 'elaboracion', 'vencimiento')
+        widgets = {campo: forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'})
+                   for campo in ('elaboracion', 'vencimiento')}
+
+    def __init__(self, *args, empresa, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['existencia'].queryset = existencias_de(empresa).order_by('producto__nombre', 'bodega__nombre')
+        if self.instance.pk:
+            self.fields['existencia'].disabled = True
+
+    def clean_codigo(self):
+        return self.cleaned_data['codigo'].upper()
+
+
+class FefoForm(forms.Form):
+    existencia = ExistenciaSucursalField(queryset=ExistenciaBodega.objects.none())
+    cantidad = forms.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal('0.001'))
+
+    def __init__(self, *args, empresa, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['existencia'].queryset = existencias_de(empresa).order_by('producto__nombre', 'bodega__nombre')

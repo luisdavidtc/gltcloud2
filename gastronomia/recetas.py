@@ -60,9 +60,16 @@ def validar_grafo(empresa, producto_id, ids_ingredientes):
 
 
 @transaction.atomic
-def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos, instrucciones):
+def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos, instrucciones,
+                    rendimiento_bruto=None, rendimiento_neto=None):
     if type(porciones) is not int or not 1 <= porciones <= 100_000 or not lineas or len(lineas) > 60:
         raise ValidationError('Incluye de 1 a 60 ingredientes y un rendimiento válido.')
+    if (rendimiento_bruto is not None or rendimiento_neto is not None) and (
+        not isinstance(rendimiento_bruto, Decimal) or not isinstance(rendimiento_neto, Decimal)
+        or not rendimiento_bruto.is_finite() or not rendimiento_neto.is_finite()
+        or not 0 < rendimiento_neto <= rendimiento_bruto
+    ):
+        raise ValidationError('Indica ambos rendimientos y verifica que el neto no supere al bruto.')
     Empresa.objects.select_for_update().get(pk=empresa.pk)
     ids = {producto_id, *(linea['ingrediente'].pk for linea in lineas)}
     productos = {
@@ -80,13 +87,19 @@ def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos
         ingrediente = productos[linea['ingrediente'].pk]
         unidad_inventario = ingrediente.producto.unidad_medida
         cantidad_base = convertir(linea['cantidad'], linea['unidad'], unidad_inventario, densidades.get(ingrediente.pk))
+        merma = linea.get('merma')
+        merma = Decimal(0) if merma is None else merma
+        if not isinstance(merma, Decimal) or not merma.is_finite() or not 0 <= merma <= Decimal('99.99'):
+            raise ValidationError('La merma debe estar entre 0 y 99,99 %.')
+        cantidad_bruta = cantidad_base / (1 - merma / 100)
         costo_unitario = ingrediente.costo_promedio or ingrediente.precio_compra
-        costo += cantidad_base * costo_unitario
+        costo += cantidad_bruta * costo_unitario
         captura.append({
             'producto_empresa_id': ingrediente.pk, 'nombre': ingrediente.producto.nombre,
             'cantidad': str(linea['cantidad']), 'unidad': linea['unidad'],
             'cantidad_inventario': str(cantidad_base), 'unidad_inventario': unidad_inventario,
-            'costo_unitario': str(costo_unitario),
+            'costo_unitario': str(costo_unitario), 'merma': str(merma),
+            'cantidad_bruta': str(cantidad_bruta),
         })
     ultima = VersionReceta.objects.filter(producto_empresa_id=producto_id).first()
     costo_total = costo.quantize(CENTAVO, rounding=ROUND_HALF_UP)
@@ -96,6 +109,7 @@ def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos
     version = VersionReceta.objects.create(
         producto_empresa_id=producto_id, numero=(ultima.numero + 1 if ultima else 1),
         porciones=porciones, minutos=minutos, instrucciones=instrucciones, ingredientes=captura,
+        rendimiento_bruto=rendimiento_bruto, rendimiento_neto=rendimiento_neto,
         costo_total=costo_total, costo_porcion=costo_porcion, autor=usuario,
     )
     RegistroAuditoria.objects.create(

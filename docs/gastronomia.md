@@ -52,3 +52,13 @@ Presentaciones comerciales, rendimientos bruto y neto, pérdidas por preparació
 - Las 9 pruebas de Gastronomía pasaron sobre PostgreSQL 16 aislado, incluida la publicación simultánea de dos versiones de receta con números distintos.
 - La suite ampliada en SQLite ejecutó 58 casos: 55 pasaron y 3 de `sales.tests_flujo_pos` fallaron al buscar `nequi` en sus datos de prueba. Los mismos tres errores se reprodujeron sin Gastronomía. No se cambió el catálogo de medios de pago ni los fixtures del POS.
 - Las cantidades de 25 kg / 250 g y 50 × 18 g se comprobaron como conversiones teóricas. Las pruebas de reserva, consumo, facturación y caja gastronómica quedan pendientes junto con su implementación.
+
+## Fase 2 — lotes y rendimiento
+
+Las migraciones `gastronomia.0003_lotes` y `0004_rendimientos` agregan trazabilidad a `ExistenciaBodega` y amplían las versiones de receta. El permiso `gastronomia.lotes` habilita registro y consulta. Se conservan las versiones anteriores, que pueden carecer de rendimientos y porcentaje de merma.
+
+- **Lotes.** Se registran sobre existencias ya contabilizadas, con código, fechas y cantidad en la unidad operativa. El registro y la corrección quedan auditados; no alteran stock ni valoración. Los ajustes graduales que reducen un descuadre se permiten. Para registrar una compra se usa el inventario existente antes de identificar sus lotes.
+- **Consulta FEFO.** Requiere conciliación de cantidades trazadas y físicas, excluye vencimientos anteriores a la fecha local y ordena por fecha de vencimiento. Propone unidades a tomar sin reservarlas. Las alertas muestran vencidos, próximos a vencer durante siete días, diferencias y productos en el mínimo configurado.
+- **Recetas.** La cantidad ingresada es neta. El porcentaje de merma calcula el bruto a costear. El rendimiento bruto y neto opcionales se anotan en la unidad del producto elaborado, se validan y quedan congelados junto con el costo.
+
+La consulta FEFO no controla todavía las salidas de ventas, compras, ajustes, tienda o reparaciones. Hasta implementar el consumo integrado, cambios externos de stock pueden requerir conciliación manual; un descuadre bloquea la propuesta. Siguen pendientes presentaciones comerciales configurables, imágenes adjuntas de receta, costos indirectos y automatización de la relación compra–lote y FEFO en los movimientos.

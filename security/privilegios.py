@@ -183,6 +183,8 @@ MODULOS = [
            ('gastronomia:panel',)),
         _p('gastronomia.configurar', 'Configurar modalidades de atención', ('gerente',),
            ('gastronomia:configuracion',)),
+        _p('gastronomia.lotes', 'Registrar lotes y consultar vencimientos', ('gerente', 'inventario'),
+           ('gastronomia:lotes', 'gastronomia:lote_nuevo', 'gastronomia:lote_editar')),
         _p('gastronomia.recetas', 'Consultar costos y gestionar recetas e insumos', ('gerente', 'inventario'),
            ('gastronomia:recetas', 'gastronomia:receta_nueva', 'gastronomia:receta_version',
             'gastronomia:receta_detalle', 'gastronomia:insumo')),

@@ -73,3 +73,15 @@ class RecetasTests(TiendaBase):
         EmpresaModulo.objects.create(empresa=self.b, modulo=Modulo.objects.get(codigo='gastronomia'))
         self.entrar(self.admin_b, self.b)
         self.assertEqual(self.client.get(reverse('gastronomia:receta_detalle', args=[version.pk])).status_code, 404)
+
+    def test_merma_calcula_costo_bruto_y_rendimiento_queda_en_version(self):
+        datos = self.datos_receta(self.plato, self.carne, '200')
+        datos.update({'form-0-merma': '20', 'rendimiento_bruto': '2', 'rendimiento_neto': '1'})
+        self.assertEqual(self.client.post(self.url, datos).status_code, 302)
+        version = VersionReceta.objects.get()
+        self.assertEqual(version.rendimiento_neto, Decimal('1'))
+        self.assertEqual(Decimal(version.ingredientes[0]['cantidad_bruta']), Decimal('0.25'))
+        self.assertEqual(version.costo_porcion, Decimal('5000'))
+        datos['rendimiento_neto'] = '3'
+        self.assertContains(self.client.post(self.url, datos), 'el neto no supere al bruto')
+        self.assertEqual(VersionReceta.objects.count(), 1)

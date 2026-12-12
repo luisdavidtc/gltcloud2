@@ -15,6 +15,7 @@
             <a class="btn btn-primary" href="{% url 'gastronomia:configuracion' %}">Configurar modalidades</a>
         {% endif %}
         {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a>{% endif %}
+        {% if request|puede:'gastronomia.lotes' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a>{% endif %}
     </div>
 </section>
 {% endblock %}

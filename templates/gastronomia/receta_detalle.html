@@ -4,11 +4,12 @@
 <section class="card card-body">
     <h2 class="h5">{{ version.producto_empresa.producto.nombre }} · Versión {{ version.numero }}</h2>
     <p>{{ version.porciones }} porciones · {{ version.minutos }} min · Costo total ${{ version.costo_total }} · Costo por porción ${{ version.costo_porcion }}</p>
+    {% if version.rendimiento_neto %}<p>Rendimiento bruto {{ version.rendimiento_bruto }} · Neto {{ version.rendimiento_neto }} {{ version.producto_empresa.producto.unidad_medida }}</p>{% endif %}
     <div class="table-responsive">
         <table class="table">
-            <thead><tr><th>Ingrediente</th><th>Cantidad</th><th>Equivalente en inventario</th><th>Costo por unidad de inventario</th></tr></thead>
+            <thead><tr><th>Ingrediente</th><th>Cantidad</th><th>Equivalente en inventario</th><th>Merma</th><th>Cantidad bruta</th><th>Costo por unidad de inventario</th></tr></thead>
             <tbody>{% for linea in version.ingredientes %}
-                <tr><td>{{ linea.nombre }}</td><td>{{ linea.cantidad }} {{ linea.unidad }}</td><td>{{ linea.cantidad_inventario }} {{ linea.unidad_inventario }}</td><td>${{ linea.costo_unitario }}</td></tr>
+                <tr><td>{{ linea.nombre }}</td><td>{{ linea.cantidad }} {{ linea.unidad }}</td><td>{{ linea.cantidad_inventario }} {{ linea.unidad_inventario }}</td><td>{{ linea.merma|default:"0" }} %</td><td>{{ linea.cantidad_bruta|default:linea.cantidad_inventario }} {{ linea.unidad_inventario }}</td><td>${{ linea.costo_unitario }}</td></tr>
             {% endfor %}</tbody>
         </table>
     </div>
