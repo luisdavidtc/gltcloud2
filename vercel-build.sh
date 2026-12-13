@@ -25,7 +25,10 @@ case "${VERCEL_ENV:-}" in
                 exit 1
             fi
             case "${DB_HOST:-}" in
-                *-pooler.*) echo "Use the direct Neon hostname for Gastronomia Preview." >&2; exit 1 ;;
+                ep-*-pooler.*.neon.tech)
+                    DB_HOST=$(printf '%s\n' "$DB_HOST" | sed 's/-pooler\././')
+                    export DB_HOST
+                    ;;
                 ep-*.neon.tech) ;;
                 *) echo "Set DB_HOST to the direct Neon hostname of the Gastronomia test branch." >&2; exit 1 ;;
             esac
