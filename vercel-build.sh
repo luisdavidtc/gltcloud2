@@ -33,7 +33,13 @@ case "${VERCEL_ENV:-}" in
                 *) echo "Set DB_HOST to the direct Neon hostname of the Gastronomia test branch." >&2; exit 1 ;;
             esac
             PGSSLMODE=require python manage.py shell -c '
+import os
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.core.validators import validate_email
 from django.db import connection
 
 with connection.cursor() as cursor:
@@ -43,6 +49,26 @@ with connection.cursor() as cursor:
     cursor.execute("SELECT pg_advisory_lock(680421913)")
     try:
         call_command("migrate", interactive=False)
+        password = os.environ.get("GASTRONOMIA_ADMIN_PASSWORD")
+        email = os.environ.get("GASTRONOMIA_ADMIN_EMAIL", "").strip()
+        if password or email:
+            if not password or not email:
+                raise SystemExit("Configure both Gastronomia Preview administrator variables.")
+            users = get_user_model()
+            username = "admin-gastronomia"
+            existing = users.objects.filter(username__iexact=username).first()
+            if existing is not None:
+                if not existing.es_superadmin_plataforma or existing.email.lower() != email.lower():
+                    raise SystemExit("The Gastronomia administrator username is already in use.")
+                print("Gastronomia Preview administrator already exists.")
+            else:
+                try:
+                    validate_email(email)
+                    validate_password(password, users(username=username, email=email))
+                except ValidationError:
+                    raise SystemExit("Use a valid email and a strong password for Gastronomia Preview.") from None
+                users.objects.create_superuser(username=username, email=email, password=password)
+                print("Gastronomia Preview administrator created.")
     finally:
         cursor.execute("SELECT pg_advisory_unlock(680421913)")
 '
