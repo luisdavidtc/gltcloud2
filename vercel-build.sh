@@ -18,7 +18,34 @@ case "${VERCEL_ENV:-}" in
         PGSSLMODE=require python manage.py migrate sales --noinput
         PGSSLMODE=require python manage.py migrate tienda --noinput
         ;;
-    preview|development)
+    preview)
+        if [ "${VERCEL_GIT_COMMIT_REF:-}" = "codex/gastronomia-glt" ]; then
+            if [ "${DB_ENGINE:-}" != "postgresql" ] || [ "${DB_NAME:-}" != "glt_gastronomia_pruebas" ]; then
+                echo "Gastronomia Preview requires the dedicated glt_gastronomia_pruebas PostgreSQL database." >&2
+                exit 1
+            fi
+            case "${DB_HOST:-}" in
+                *-pooler.*) echo "Use the direct Neon hostname for Gastronomia Preview." >&2; exit 1 ;;
+                ep-*.neon.tech) ;;
+                *) echo "Set DB_HOST to the direct Neon hostname of the Gastronomia test branch." >&2; exit 1 ;;
+            esac
+            PGSSLMODE=require python manage.py shell -c '
+from django.core.management import call_command
+from django.db import connection
+
+with connection.cursor() as cursor:
+    cursor.execute("SELECT current_database()")
+    if cursor.fetchone()[0] != "glt_gastronomia_pruebas":
+        raise SystemExit("Refusing to migrate a database outside Gastronomia Preview.")
+    cursor.execute("SELECT pg_advisory_lock(680421913)")
+    try:
+        call_command("migrate", interactive=False)
+    finally:
+        cursor.execute("SELECT pg_advisory_unlock(680421913)")
+'
+        fi
+        ;;
+    development)
         ;;
     *)
         echo "VERCEL_ENV must identify the deployment environment." >&2
