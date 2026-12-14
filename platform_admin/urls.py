@@ -4,7 +4,7 @@ URLs de `platform_admin`, montadas en `/superadmin/` (ver erp_config/urls.py).
 
 from django.urls import path
 
-from . import views, views_mensajes
+from . import views, views_mensajes, views_programas
 
 app_name = 'platform_admin'
 
@@ -19,6 +19,7 @@ urlpatterns = [
     path('mensajes/<int:pk>/archivar/', views_mensajes.mensaje_archivar, name='mensaje_archivar'),
     path('empresas/', views.empresa_list, name='empresa_list'),
     path('empresas/nueva/', views.empresa_create, name='empresa_create'),
+    path('empresas/por-programa/', views_programas.alta_programa, name='alta_programa'),
     path('empresas/<int:pk>/creada/', views.empresa_created, name='empresa_created'),
     path('empresas/<int:pk>/', views.empresa_detail, name='empresa_detail'),
     path('empresas/<int:pk>/editar/', views.empresa_update, name='empresa_update'),

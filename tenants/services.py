@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.models import CustomUser
 from platform_admin.models import ConsentimientoAceptado, EmpresaModulo, Modulo, RegistroAuditoria
 
+from .programas import Programa
 from .models import Empresa, Plan, RegistroEmpresaPendiente, Suscripcion
 
 MOTIVOS_REGISTRO = (
@@ -54,6 +55,11 @@ def crear_empresa_con_prueba(
         plan = prueba
         codigos = seleccion | DEPENDENCIAS_VENTAS if 'ventas' in seleccion else seleccion
         empresa.estado = Empresa.Estado.SUSPENDIDA
+    elif empresa.programa == Programa.GASTRONOMIA:
+        from core.modulos import DEPENDENCIAS_GASTRONOMIA
+
+        plan = prueba
+        codigos = DEPENDENCIAS_GASTRONOMIA | {'gastronomia', 'clientes'}
     else:
         codigos = modulos_plan_alta(plan)
 

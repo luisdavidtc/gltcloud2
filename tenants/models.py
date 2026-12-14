@@ -39,6 +39,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .programas import Programa
+
 
 class Alcance(models.TextChoices):
     """Fase N (ver tenants/PLAN_CATALOGO_MAESTRO_MULTIEMPRESA.md): a qué
@@ -71,6 +73,9 @@ class Empresa(models.Model):
     # --- Identidad de la empresa (pedido en Fase 1) ---
     nombre_comercial = models.CharField('Nombre comercial', max_length=150)
     razon_social = models.CharField('Razón social', max_length=200, blank=True)
+    programa = models.CharField(max_length=24, choices=Programa.choices, blank=True)
+    representante_legal = models.CharField(max_length=150, blank=True)
+    configuracion_inicial_completa = models.BooleanField(default=False)
     nit = models.CharField('NIT', max_length=30, unique=True)
 
     # --- Ubicación ---

@@ -114,3 +114,10 @@ class LoteGastronomico(models.Model):
             ),
         ]
         indexes = [models.Index(fields=['existencia', 'vencimiento'], name='gastro_lote_fefo_idx')]
+
+
+class PlatoMenu(models.Model):
+    producto_empresa = models.OneToOneField(
+        'inventory.ProductoEmpresa', on_delete=models.CASCADE, related_name='plato_menu',
+    )
+    visible = models.BooleanField(default=True)

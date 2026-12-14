@@ -2,6 +2,7 @@
 {% load static %}
 {% block page_title %}Guardar receta gastronómica{% endblock %}
 {% block content %}
+{% if request.empresa.programa == 'gastronomia' %}<a class="btn btn-outline-primary mb-3" href="{% url 'gastronomia:menu' %}">Volver al menú</a>{% endif %}
 <form method="post" class="card card-body">
     {% csrf_token %}
     <p>Si registras rendimientos, usa la unidad de inventario del producto elaborado. Las cantidades de ingredientes son netas.</p>
