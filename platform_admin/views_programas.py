@@ -1,12 +1,14 @@
 from django import forms
 from django.contrib import messages
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from accounts.models import CustomUser
 from tenants.models import Empresa
-from tenants.programas import Programa
-from tenants.services import IdentidadDuplicada, crear_empresa_con_prueba
+from tenants.programas import MODULOS_POR_PROGRAMA, Programa
+from tenants.services import (
+    IdentidadDuplicada, ProgramaNoDisponible, asignar_programa_empresa, crear_empresa_con_prueba,
+)
 
 from .decorators import superadmin_required
 from .forms import AdminUsuarioForm, generar_password_temporal
@@ -14,7 +16,7 @@ from .forms import AdminUsuarioForm, generar_password_temporal
 
 class ProgramaSelect(forms.Select):
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
-        disponible = value in ('', Programa.GASTRONOMIA)
+        disponible = value == '' or value in MODULOS_POR_PROGRAMA
         if not disponible:
             label = f'{label} (próximamente)'
         opcion = super().create_option(name, value, label, selected, index, subindex, attrs)
@@ -23,11 +25,19 @@ class ProgramaSelect(forms.Select):
         return opcion
 
 
-class AltaProgramaForm(AdminUsuarioForm):
+class SeleccionProgramaForm(forms.Form):
     programa = forms.ChoiceField(
         choices=[('', 'Selecciona un programa'), *Programa.choices],
         widget=ProgramaSelect(attrs={'class': 'form-select'}),
     )
+    def clean_programa(self):
+        programa = self.cleaned_data['programa']
+        if programa not in MODULOS_POR_PROGRAMA:
+            raise forms.ValidationError('Este programa estará disponible en una próxima fase.')
+        return programa
+
+
+class AltaProgramaForm(SeleccionProgramaForm, AdminUsuarioForm):
     nit = forms.CharField(label='NIT', max_length=30)
     representante_legal = forms.CharField(label='Representante legal', max_length=150)
     field_order = ['programa', 'nit', 'representante_legal', 'admin_username', 'admin_email']
@@ -37,12 +47,6 @@ class AltaProgramaForm(AdminUsuarioForm):
         for nombre in ('admin_first_name', 'admin_last_name', 'admin_telefono'):
             self.fields.pop(nombre)
         self.order_fields(self.field_order)
-
-    def clean_programa(self):
-        programa = self.cleaned_data['programa']
-        if programa != Programa.GASTRONOMIA:
-            raise forms.ValidationError('Este programa estará disponible en una próxima fase.')
-        return programa
 
 
 @superadmin_required
@@ -60,12 +64,34 @@ def alta_programa(request):
         clave = generar_password_temporal()
         try:
             crear_empresa_con_prueba(empresa, propietario, clave, actor=request.user)
+        except ProgramaNoDisponible:
+            form.add_error('programa', 'Algún módulo de este programa no está disponible en el catálogo.')
         except IdentidadDuplicada:
             form.add_error(None, 'El NIT, el correo o el usuario ya están registrados.')
         else:
             request.session['empresa_creada_credenciales'] = {
                 'empresa_id': empresa.pk, 'username': propietario.username, 'password_temporal': clave,
             }
-            messages.success(request, 'Empresa creada. El dueño puede completar la configuración al iniciar sesión.')
+            messages.success(request, 'Empresa creada. El dueño puede ingresar con su usuario.')
             return redirect('platform_admin:empresa_created', pk=empresa.pk)
     return render(request, 'platform_admin/alta_programa.html', {'form': form})
+
+
+@superadmin_required
+@require_http_methods(['GET', 'POST'])
+def asignar_programa(request, pk):
+    empresa = get_object_or_404(Empresa, pk=pk)
+    form = SeleccionProgramaForm(
+        request.POST if request.method == 'POST' else None, initial={'programa': empresa.programa},
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            asignar_programa_empresa(empresa, form.cleaned_data['programa'], request.user)
+        except ProgramaNoDisponible:
+            form.add_error('programa', 'Algún módulo de este programa no está disponible en el catálogo.')
+        else:
+            messages.success(request, 'Programa asignado correctamente.')
+            return redirect('platform_admin:empresa_detail', pk=pk)
+    return render(request, 'platform_admin/asignar_programa.html', {
+        'form': form, 'empresa': empresa, 'seccion_activa': 'empresas',
+    })

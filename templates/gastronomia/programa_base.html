@@ -1,27 +1,14 @@
-{% load static privilegios %}
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Restaurante{% endblock %} · GLT Cloud</title>
-  <link href="{% static 'vendor/ui/bootstrap.min.css' %}" rel="stylesheet">
-</head>
-<body class="bg-light">
-<header class="bg-white border-bottom">
-  <nav class="container py-3 d-flex flex-wrap gap-3 align-items-center" aria-label="Restaurante">
-    <strong class="me-auto">{{ request.empresa.nombre_comercial }}</strong>
-    <a href="{% url 'gastronomia:pedido' %}">Tomar pedido</a>
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block title %}Restaurantes y Gastronomía · GLT Cloud{% endblock %}
+{% block page_title %}Restaurantes y Gastronomía{% endblock %}
+{% block content %}
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Restaurante">
+    <a class="btn btn-outline-primary" href="{% url 'gastronomia:pedido' %}">Tomar pedido</a>
     {% if request|puede:'gastronomia.configurar' %}
-      <a href="{% url 'gastronomia:menu' %}">Editar menú</a>
-      <a href="{% url 'gastronomia:panel' %}">Gestión</a>
+        <a class="btn btn-outline-primary" href="{% url 'gastronomia:menu' %}">Editar menú</a>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Gestión</a>
     {% endif %}
-    <form method="post" action="{% url 'accounts:logout' %}">
-      {% csrf_token %}
-      <button class="btn btn-sm btn-outline-secondary" type="submit">Salir</button>
-    </form>
-  </nav>
-</header>
-<main class="container py-4">{% block content %}{% endblock %}</main>
-</body>
-</html>
+</nav>
+{% block programa_content %}{% endblock %}
+{% endblock %}

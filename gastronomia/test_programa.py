@@ -59,3 +59,32 @@ class ProgramaRestauranteTests(TestCase):
         self.assertRedirects(self.client.post(pedido, {'accion': 'quitar', 'linea': linea}), pedido)
         self.assertFalse(self.client.get(pedido).context['detalle'])
         self.assertNotEqual(self.client.get(menu).status_code, 200)
+
+
+    def test_asignar_programa_conserva_datos_y_modulos_existentes(self):
+        from platform_admin.models import Modulo, RegistroAuditoria
+
+        usuarios = get_user_model()
+        superadmin = usuarios.objects.create_superuser('plataforma', 'plataforma@example.com', 'Clave8459')
+        empresa = Empresa.objects.create(nombre_comercial='El Taller', nit='900999123')
+        propietario = usuarios.objects.create_user('dueno', empresa=empresa)
+        modulo = Modulo.objects.create(codigo='extra-prueba', nombre='Módulo adicional')
+        EmpresaModulo.objects.create(empresa=empresa, modulo=modulo)
+        self.client.force_login(superadmin)
+        url = reverse('platform_admin:asignar_programa', args=[empresa.pk])
+        detalle = reverse('platform_admin:empresa_detail', args=[empresa.pk])
+        self.assertContains(self.client.get(url), 'Tienda de ventas y servicios')
+        for _ in range(2):
+            self.assertRedirects(self.client.post(url, {'programa': Programa.SERVICIOS}), detalle,
+                                 fetch_redirect_response=False)
+        empresa.refresh_from_db()
+        self.assertEqual(empresa.programa, Programa.SERVICIOS)
+        self.assertEqual(empresa.nombre_comercial, 'El Taller')
+        self.assertTrue(usuarios.objects.filter(pk=propietario.pk, empresa=empresa).exists())
+        self.assertSetEqual(
+            set(EmpresaModulo.objects.filter(empresa=empresa, activo=True).values_list('modulo__codigo', flat=True)),
+            {'extra-prueba', 'ventas', 'caja', 'clientes', 'inventario', 'compras', 'reparaciones'},
+        )
+        self.assertEqual(RegistroAuditoria.objects.filter(
+            empresa=empresa, accion='Asignó un programa a la empresa',
+        ).count(), 1)
