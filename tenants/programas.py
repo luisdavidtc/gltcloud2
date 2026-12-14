@@ -13,6 +13,15 @@ class Programa(models.TextChoices):
     SALUD = 'especialista_salud', 'Especialista de la salud'
 
 
+MODULOS_COMERCIALES = frozenset({'ventas', 'inventario', 'caja', 'clientes', 'compras'})
+MODULOS_POR_PROGRAMA = {
+    Programa.GASTRONOMIA: frozenset({'gastronomia', 'ventas', 'inventario', 'caja', 'clientes'}),
+    Programa.TIENDA: MODULOS_COMERCIALES,
+    Programa.SERVICIOS: MODULOS_COMERCIALES | {'reparaciones'},
+    Programa.MAYORISTA: MODULOS_COMERCIALES,
+}
+
+
 def destino_programa(empresa):
     from core.modulos import empresa_tiene_modulo
 

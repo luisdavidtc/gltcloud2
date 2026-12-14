@@ -8,7 +8,7 @@ from django.utils import timezone
 from accounts.models import CustomUser
 from platform_admin.models import ConsentimientoAceptado, EmpresaModulo, Modulo, RegistroAuditoria
 
-from .programas import Programa
+from .programas import MODULOS_POR_PROGRAMA
 from .models import Empresa, Plan, RegistroEmpresaPendiente, Suscripcion
 
 MOTIVOS_REGISTRO = (
@@ -23,6 +23,51 @@ DIAS_PRUEBA = 30
 
 class IdentidadDuplicada(Exception):
     pass
+
+
+class ProgramaNoDisponible(Exception):
+    pass
+
+
+def modulos_de_programa(programa):
+    codigos = MODULOS_POR_PROGRAMA.get(programa)
+    if codigos is None:
+        raise ProgramaNoDisponible
+    modulos = list(Modulo.objects.filter(codigo__in=codigos, disponible=True))
+    if len(modulos) != len(codigos):
+        raise ProgramaNoDisponible
+    return modulos
+
+
+@transaction.atomic
+def asignar_programa_empresa(empresa, programa, actor):
+    empresa = Empresa.objects.select_for_update().get(pk=empresa.pk)
+    modulos = modulos_de_programa(programa)
+    anterior = empresa.programa
+    activados = []
+    for modulo in modulos:
+        enlace, creado = EmpresaModulo.objects.get_or_create(
+            empresa=empresa, modulo=modulo, defaults={'activado_por': actor},
+        )
+        if creado:
+            activados.append(modulo.codigo)
+        elif not enlace.activo:
+            enlace.activo = True
+            enlace.activado_por = actor
+            enlace.save(update_fields=['activo', 'activado_por'])
+            activados.append(modulo.codigo)
+    if anterior != programa:
+        empresa.programa = programa
+        # Una empresa existente ya tiene sus datos comerciales.
+        empresa.configuracion_inicial_completa = True
+        empresa.save(update_fields=['programa', 'configuracion_inicial_completa'])
+    if anterior != programa or activados:
+        RegistroAuditoria.objects.create(
+            empresa=empresa, usuario=actor, accion='Asignó un programa a la empresa',
+            modelo='tenants.Empresa', objeto_id=str(empresa.pk),
+            valor_anterior={'programa': anterior},
+            valor_nuevo={'programa': programa, 'modulos_activados': activados},
+        )
 
 
 def modulos_plan_alta(plan):
@@ -55,17 +100,16 @@ def crear_empresa_con_prueba(
         plan = prueba
         codigos = seleccion | DEPENDENCIAS_VENTAS if 'ventas' in seleccion else seleccion
         empresa.estado = Empresa.Estado.SUSPENDIDA
-    elif empresa.programa == Programa.GASTRONOMIA:
-        from core.modulos import DEPENDENCIAS_GASTRONOMIA
-
-        plan = prueba
-        codigos = DEPENDENCIAS_GASTRONOMIA | {'gastronomia', 'clientes'}
     else:
         codigos = modulos_plan_alta(plan)
 
-    modulos = list(Modulo.objects.filter(codigo__in=codigos))
-    if len(modulos) != len(codigos):
-        raise ValueError('Faltan módulos de alta en el catálogo.')
+    if not publico and empresa.programa:
+        plan = prueba
+        modulos = modulos_de_programa(empresa.programa)
+    else:
+        modulos = list(Modulo.objects.filter(codigo__in=codigos))
+        if len(modulos) != len(codigos):
+            raise ValueError('Faltan módulos de alta en el catálogo.')
 
     empresa.save()
     propietario.empresa = empresa

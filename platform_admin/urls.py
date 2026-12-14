@@ -23,6 +23,7 @@ urlpatterns = [
     path('empresas/alta-tradicional/', views.empresa_create, name='empresa_create'),
     path('empresas/<int:pk>/creada/', views.empresa_created, name='empresa_created'),
     path('empresas/<int:pk>/', views.empresa_detail, name='empresa_detail'),
+    path('empresas/<int:pk>/programa/', views_programas.asignar_programa, name='asignar_programa'),
     path('empresas/<int:pk>/editar/', views.empresa_update, name='empresa_update'),
     path('empresas/<int:pk>/soporte/entrar/', views.soporte_entrar, name='soporte_entrar'),
     path('soporte/salir/', views.soporte_salir, name='soporte_salir'),

@@ -12,6 +12,7 @@
         <p class="text-muted mb-0">NIT {{ empresa.nit }} · Creada el {{ empresa.fecha_creacion|date:"d/m/Y H:i" }}</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'platform_admin:asignar_programa' empresa.pk %}" class="btn btn-outline-primary">Asignar programa</a>
         <a href="{% url 'platform_admin:empresa_update' empresa.pk %}" class="btn btn-outline-secondary">
             <i class="bi bi-pencil"></i> Editar
         </a>
@@ -43,6 +44,7 @@
             <div class="card-header bg-white fw-semibold"><i class="bi bi-building text-primary"></i> Datos de la empresa</div>
             <div class="card-body">
                 <dl class="row mb-0 small">
+                    <dt class="col-sm-4">Programa</dt><dd class="col-sm-8">{{ empresa.get_programa_display|default:"Sin asignar" }}</dd>
                     <dt class="col-sm-4">Razón social</dt><dd class="col-sm-8">{{ empresa.razon_social|default:"—" }}</dd>
                     <dt class="col-sm-4">Dirección</dt><dd class="col-sm-8">{{ empresa.direccion|default:"—" }}</dd>
                     <dt class="col-sm-4">Ciudad</dt><dd class="col-sm-8">{{ empresa.ciudad|default:"—" }}, {{ empresa.departamento|default:"—" }}, {{ empresa.pais }}</dd>
