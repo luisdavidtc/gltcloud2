@@ -1,0 +1,70 @@
+{% load l10n static %}
+<link rel="stylesheet" href="{% static 'css/tienda-panel-comercial.css' %}">
+<div class="row g-3 mb-3 tienda-panel-comercial">
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h3 class="h6">Lo más vendido en línea</h3>
+            <p class="small text-body-secondary">Importe por producto antes de descuentos y ajustes del pedido.</p>
+            {% for producto in panel_comercial.mas_vendidos %}
+                <div class="mb-3">
+                    <div class="d-flex gap-2 justify-content-between small">
+                        <span>{{ producto.producto__nombre }}</span>
+                        <strong class="text-nowrap">{{ producto.importe|floatformat:"-2g" }} {{ moneda }}</strong>
+                    </div>
+                    <div class="tienda-producto-pista" aria-hidden="true">
+                        <span style="width: {% widthratio producto.importe panel_comercial.mas_vendidos.0.importe 100 %}%"></span>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="small text-body-secondary mb-0">Aún no hay productos facturados en este período.</p>
+            {% endfor %}
+        </div></div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h3 class="h6">Productos más vistos</h3>
+            {% if panel_comercial.productos_vistos %}
+                <ul class="list-group list-group-flush">
+                {% for producto in panel_comercial.productos_vistos %}
+                    <li class="list-group-item px-0">
+                        <div class="d-flex gap-2 justify-content-between">
+                            <strong class="small">{{ producto.nombre }}</strong>
+                            <span class="small text-nowrap">{{ producto.vistas }} vistas</span>
+                        </div>
+                        <small class="text-body-secondary">{{ producto.agregados }} agregados al carrito</small>
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <p class="small text-body-secondary mb-0">Aún no hay medición de vistas por producto.</p>
+            {% endif %}
+        </div></div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h3 class="h6">Carritos del período</h3>
+            <dl class="row row-cols-2 mt-3 mb-2">
+                <div><dt class="small text-body-secondary">En carritos abandonados</dt><dd class="fs-5 fw-semibold">{{ panel_comercial.importe_abandonado|floatformat:"-2g" }} {{ moneda }}</dd></div>
+                <div><dt class="small text-body-secondary">Terminaron en pedido</dt><dd class="fs-5 fw-semibold">{% if panel_comercial.porcentaje_finalizados is not None %}{{ panel_comercial.porcentaje_finalizados|floatformat:1 }} %{% else %}—{% endif %}</dd></div>
+            </dl>
+            {% if panel_comercial.porcentaje_finalizados is not None %}
+                <div class="tienda-carritos-pista" aria-hidden="true"><span style="width: {{ panel_comercial.porcentaje_finalizados|unlocalize }}%"></span></div>
+            {% endif %}
+            <p class="small text-body-secondary mb-0 mt-2">{{ panel_comercial.carritos_finalizados }} completados · {{ panel_comercial.carritos_abandonados }} abandonados</p>
+        </div></div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h3 class="h6">Cuándo compran</h3>
+            <p class="small text-body-secondary">Fecha y hora local de facturación.</p>
+            <details open class="mb-2">
+                <summary class="small fw-semibold">Ventas netas</summary>
+                {% include 'tienda/admin/_mapa_comercial.html' with modo='ventas' %}
+            </details>
+            <details>
+                <summary class="small fw-semibold">Pedidos facturados</summary>
+                {% include 'tienda/admin/_mapa_comercial.html' with modo='pedidos' %}
+            </details>
+        </div></div>
+    </section>
+</div>

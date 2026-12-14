@@ -1,0 +1,25 @@
+{% load privilegios %}
+{% if 'tienda_online' in modulos_activos_codigos %}
+<nav aria-label="Administración de tienda" class="d-flex flex-wrap gap-3 mb-4">
+    <div role="group" aria-label="Operación" class="d-flex flex-wrap gap-1">
+        <a href="{% url 'tienda:resumen' %}" class="btn btn-sm {% if seccion_tienda == 'resumen' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'resumen' %}aria-current="page"{% endif %}>Resumen</a>
+        <a href="{% url 'tienda:catalogo' %}" class="btn btn-sm {% if seccion_tienda == 'catalogo' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'catalogo' %}aria-current="page"{% endif %}>Catálogo</a>
+        <a href="{% url 'tienda:pedidos' %}" class="btn btn-sm {% if seccion_tienda == 'pedidos' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'pedidos' %}aria-current="page"{% endif %}>Pedidos</a>
+        {% if 'domicilios_glt' in modulos_activos_codigos and request|puede:'tienda.ajustes' %}
+        <a href="{% url 'tienda:domicilios_panel' %}" class="btn btn-sm {% if seccion_tienda == 'domicilios' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'domicilios' %}aria-current="page"{% endif %}>Domicilios</a>
+        {% endif %}
+    </div>
+    {% if request.rol_en_empresa == 'admin' or user.is_superuser %}
+    <div role="group" aria-label="Ajustes" class="d-flex flex-wrap gap-1">
+        <a href="{% url 'tienda:editor_visual' %}" class="btn btn-sm {% if seccion_tienda == 'editor' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'editor' %}aria-current="page"{% endif %}>Editor visual</a>
+        <a href="{% url 'tienda:diseno' %}" class="btn btn-sm {% if seccion_tienda == 'diseno' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'diseno' %}aria-current="page"{% endif %}>Diseño</a>
+        <a href="{% url 'tienda:pagos' %}" class="btn btn-sm {% if seccion_tienda == 'pagos' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'pagos' %}aria-current="page"{% endif %}>Pagos</a>
+        <a href="{% url 'tienda:configuracion' %}" class="btn btn-sm {% if seccion_tienda == 'configuracion' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" {% if seccion_tienda == 'configuracion' %}aria-current="page"{% endif %}>Configuración</a>
+    </div>
+    {% endif %}
+</nav>
+{% elif 'domicilios_glt' in modulos_activos_codigos and request|puede:'tienda.ajustes' %}
+<nav aria-label="Domicilios" class="mb-4">
+    <a href="{% url 'tienda:domicilios_panel' %}" class="btn btn-sm btn-outline-secondary">Domicilios</a>
+</nav>
+{% endif %}

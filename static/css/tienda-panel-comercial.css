@@ -1,0 +1,35 @@
+.tienda-producto-pista,
+.tienda-carritos-pista {
+    height: .4rem;
+    border-radius: 1rem;
+    background: var(--bs-tertiary-bg);
+    overflow: hidden;
+    margin-top: .3rem;
+}
+
+.tienda-carritos-pista { background: var(--bs-warning-bg-subtle); }
+
+.tienda-producto-pista span,
+.tienda-carritos-pista span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--erp-brand-accent, #0f9f96);
+}
+
+.tienda-mapa-comercial table {
+    width: 100%;
+    min-width: 36rem;
+    border-collapse: separate;
+    border-spacing: .15rem;
+    font-size: .65rem;
+    white-space: nowrap;
+}
+
+.tienda-mapa-comercial td {
+    --bs-table-bg: color-mix(in srgb, var(--erp-brand-accent, #0f9f96) var(--nivel), var(--bs-tertiary-bg));
+    min-width: 1.15rem;
+    height: 1rem;
+    border: 0;
+    border-radius: .2rem;
+}
