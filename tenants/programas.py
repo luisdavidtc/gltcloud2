@@ -1,0 +1,21 @@
+from django.db import models
+
+
+class Programa(models.TextChoices):
+    GASTRONOMIA = 'gastronomia', 'Restaurantes y Gastronomía'
+    TIENDA = 'tienda_sencilla', 'Tienda sencilla'
+    SERVICIOS = 'ventas_servicios', 'Tienda de ventas y servicios'
+    MAYORISTA = 'mayorista', 'Tienda mayorista'
+    FARMACIA = 'farmacia', 'Farmacia'
+    MUNICIPAL = 'municipal', 'Gestión municipal'
+    CLINICA = 'clinica', 'Clínica'
+    VETERINARIA = 'veterinaria', 'Consultorio veterinario'
+    SALUD = 'especialista_salud', 'Especialista de la salud'
+
+
+def destino_programa(empresa):
+    from core.modulos import empresa_tiene_modulo
+
+    if empresa and empresa.programa == Programa.GASTRONOMIA and empresa_tiene_modulo(empresa, 'gastronomia'):
+        return 'gastronomia:inicio'
+    return None

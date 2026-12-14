@@ -65,7 +65,7 @@ from tenants.models import EmpresaAcceso
 SESION_OTP_USUARIO_ID = 'login_otp_usuario_id'
 
 
-def _destino_post_login(user):
+def _destino_post_login(user, request=None, empresa=None):
     """A dónde redirigir después de iniciar sesión, según el tipo de
     usuario. El Superadministrador de la plataforma (Fase C,
     `is_superuser=True` y `empresa=None`) no tiene datos de ninguna
@@ -73,6 +73,13 @@ def _destino_post_login(user):
     propio panel (`/superadmin/`)."""
     if user.es_superadmin_plataforma:
         return 'platform_admin:dashboard'
+    if request is not None:
+        from tenants.programas import destino_programa
+
+        empresa = empresa or user.empresas_accesibles.filter(
+            pk=request.session.get('empresa_activa_id'),
+        ).first()
+        return destino_programa(empresa) or 'dashboard:index'
     return 'dashboard:index'
 
 
@@ -106,7 +113,7 @@ def _completar_login(request, user):
     empresas = list(user.empresas_para_login)
     if len(empresas) == 1:
         request.session['empresa_activa_id'] = empresas[0].pk
-        destino = _destino_domiciliario(request, user) or _destino_post_login(user)
+        destino = _destino_domiciliario(request, user) or _destino_post_login(user, request, empresas[0])
         return redirect(destino)
     if len(empresas) > 1:
         return redirect('accounts:login_seleccionar_empresa')
@@ -190,7 +197,7 @@ def login_view(request):
     - La clave nunca se vuelve a mostrar en el formulario.
     """
     if request.user.is_authenticated:
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     if request.method == 'POST':
         datos = request.POST
@@ -245,7 +252,7 @@ def login_verificar(request):
     formulario pero cualquier código se rechaza con el mensaje
     genérico, sin distinguir el motivo."""
     if request.user.is_authenticated:
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     usuario = _usuario_pendiente(request)
 
@@ -317,7 +324,7 @@ def login_seleccionar_empresa(request):
     `tenants.views.cambiar_empresa_activa` — nunca confía en que el
     formulario solo mostró las opciones permitidas."""
     if request.user.es_superadmin_plataforma:
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     empresas = list(request.user.empresas_para_login)
     if len(empresas) <= 1:
@@ -325,7 +332,7 @@ def login_seleccionar_empresa(request):
         # mientras decidía): no tiene sentido elegir entre 0 o 1 opción.
         if len(empresas) == 1:
             request.session['empresa_activa_id'] = empresas[0].pk
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     if request.method == 'POST':
         empresa_id = request.POST.get('empresa_id')
@@ -336,7 +343,7 @@ def login_seleccionar_empresa(request):
             return render(request, 'accounts/login_seleccionar_empresa.html', {'empresas': empresas})
 
         request.session['empresa_activa_id'] = empresa.pk
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     return render(request, 'accounts/login_seleccionar_empresa.html', {'empresas': empresas})
 
@@ -389,7 +396,7 @@ def cambiar_password_obligatorio(request):
     pedirle el formulario de nuevo.
     """
     if not request.user.debe_cambiar_password:
-        return redirect(_destino_post_login(request.user))
+        return redirect(_destino_post_login(request.user, request))
 
     if request.method == 'POST':
         form = CambioPasswordObligatorioForm(request.user, request.POST)
@@ -408,7 +415,7 @@ def cambiar_password_obligatorio(request):
             # seguridad, permitir invalidar todos los dispositivos").
             otp_login.revocar_todos_los_dispositivos(request, usuario)
             messages.success(request, 'Tu contraseña se actualizó correctamente.')
-            return redirect(_destino_post_login(usuario))
+            return redirect(_destino_post_login(usuario, request))
     else:
         form = CambioPasswordObligatorioForm(request.user)
 

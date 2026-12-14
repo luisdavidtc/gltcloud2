@@ -64,6 +64,12 @@ def cambiar_empresa_activa(request):
     request.session['empresa_activa_id'] = empresa.pk
     messages.success(request, f'Ahora estás viendo: {empresa.nombre_comercial}.')
 
+    from .programas import destino_programa
+
+    programa = destino_programa(empresa)
+    if programa:
+        return redirect(programa)
+
     # `next` (opcional) permite, p. ej., ir al dashboard al entrar a una
     # sucursal en vez de volver a la pantalla desde donde se hizo clic.
     # Solo se acepta una ruta de este mismo sitio (nunca un host externo).

@@ -1,11 +1,15 @@
 from django.urls import path
 
-from . import views
+from . import menu, views
 
 app_name = 'gastronomia'
 
 urlpatterns = [
     path('', views.panel, name='panel'),
+    path('inicio/', menu.inicio, name='inicio'),
+    path('menu/', menu.menu, name='menu'),
+    path('menu/<int:pk>/editar/', menu.menu, name='menu_editar'),
+    path('pedido/', menu.pedido, name='pedido'),
     path('configuracion/', views.configuracion, name='configuracion'),
     path('recetas/', views.recetas, name='recetas'),
     path('recetas/nueva/', views.receta_form, name='receta_nueva'),

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block page_title %}Ficha técnica de receta{% endblock %}
 {% block content %}
+{% if request.empresa.programa == 'gastronomia' %}<a class="btn btn-outline-primary mb-3" href="{% url 'gastronomia:menu' %}">Volver al menú</a>{% endif %}
 <section class="card card-body">
     <h2 class="h5">{{ version.producto_empresa.producto.nombre }} · Versión {{ version.numero }}</h2>
     <p>{{ version.porciones }} porciones · {{ version.minutos }} min · Costo total ${{ version.costo_total }} · Costo por porción ${{ version.costo_porcion }}</p>

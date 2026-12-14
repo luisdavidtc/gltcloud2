@@ -3,6 +3,7 @@
 {% block title %}Gastronomía · GLT Cloud{% endblock %}
 {% block page_title %}Restaurantes y Gastronomía{% endblock %}
 {% block content %}
+{% if request.empresa.programa == 'gastronomia' %}<a class="btn btn-outline-primary mb-3" href="{% url 'gastronomia:menu' %}">Volver al menú</a>{% endif %}
 <section class="card">
     <div class="card-body">
         <h2 class="h5">Modalidades de atención</h2>

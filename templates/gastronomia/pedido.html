@@ -1,0 +1,53 @@
+{% extends 'gastronomia/programa_base.html' %}
+{% block title %}Tomar pedido{% endblock %}
+{% block content %}
+<h1 class="h3">Tomar pedido</h1>
+<div class="row g-4">
+  <section class="col-lg-7">
+    <h2 class="h5">Menú</h2>
+    {% regroup platos by producto_empresa.producto.categoria as categorias %}
+    {% for categoria in categorias %}
+      <h3 class="h6 mt-3">{{ categoria.grouper }}</h3>
+      <div class="row g-2">
+        {% for plato in categoria.list %}
+          <form method="post" class="col-6">
+            {% csrf_token %}
+            <input type="hidden" name="plato" value="{{ plato.pk }}">
+            <button class="btn btn-outline-dark w-100 text-start py-3" name="accion" value="agregar">
+              <strong class="d-block">{{ plato.producto_empresa.producto.nombre }}</strong>
+              {{ request.empresa.moneda }} {{ plato.producto_empresa.precio_venta }}
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    {% empty %}
+      <p>El encargado todavía está preparando el menú.</p>
+    {% endfor %}
+  </section>
+  <section class="col-lg-5">
+    <div class="card card-body">
+      <h2 class="h5">Pedido en borrador</h2>
+      {{ errores }}
+      {% for linea in detalle %}
+        <form method="post" class="border-top py-3">
+          {% csrf_token %}
+          <input type="hidden" name="linea" value="{{ linea.id }}">
+          <strong>{{ linea.producto.producto.nombre }}</strong>
+          <span class="float-end">{{ request.empresa.moneda }} {{ linea.subtotal }}</span>
+          <label class="form-label d-block mt-2">Cantidad
+            <input class="form-control" name="cantidad" type="number" min="1" max="99" value="{{ linea.cantidad }}" required>
+          </label>
+          <label class="form-label d-block">Indicaciones para cocina
+            <input class="form-control" name="indicaciones" maxlength="250" value="{{ linea.indicaciones }}" placeholder="Ej. sin cebolla">
+          </label>
+          <button class="btn btn-sm btn-outline-primary" name="accion" value="guardar">Guardar cambios</button>
+          <button class="btn btn-sm btn-outline-secondary" name="accion" value="quitar" formnovalidate>Quitar</button>
+        </form>
+      {% empty %}
+        <p>Selecciona un plato o bebida para empezar.</p>
+      {% endfor %}
+      <strong class="border-top pt-3">Total estimado · {{ request.empresa.moneda }} {{ total }}</strong>
+    </div>
+  </section>
+</div>
+{% endblock %}

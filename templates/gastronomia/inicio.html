@@ -1,0 +1,10 @@
+{% extends 'gastronomia/programa_base.html' %}
+{% block title %}Configurar restaurante{% endblock %}
+{% block content %}
+<h1 class="h3">Configura tu restaurante</h1>
+<form method="post" class="card card-body col-lg-6">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <div><button type="submit" class="btn btn-primary">Guardar y crear el menú</button></div>
+</form>
+{% endblock %}
