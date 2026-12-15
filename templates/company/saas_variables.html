@@ -1,26 +1,87 @@
 {% extends 'base.html' %}
-{% block page_title %}Aviso de licencia{% endblock %}
+{% load privilegios %}
+{% block page_title %}Variables del sistema{% endblock %}
 {% block content %}
-<section class="card p-4 mb-3">
-    <h1 class="h4">Aviso de licencia</h1>
+<header class="mb-4">
+    <h1 class="h4">Variables del sistema</h1>
+    <p class="text-muted mb-0">{{ request.empresa.nombre_comercial }} · Configuración del local activo</p>
+</header>
+
+{% if request|puede:'configuracion.empresa' or request|puede:'contabilidad.ver' or request|puede:'seguridad.gestionar' %}
+<section aria-label="Ajustes del ERP" class="row g-3 mb-4">
+    {% if request|puede:'configuracion.empresa' %}
+    <div class="col-md-6">
+        <article class="card p-3 h-100">
+            <h2 class="h6"><i class="bi bi-globe me-2" aria-hidden="true"></i>Región e identificación fiscal</h2>
+            <p class="text-muted">País, idioma, moneda, zona horaria y datos fiscales de la empresa.</p>
+            <a href="{% url 'company:config' %}?tab=empresa">Editar datos de la empresa</a>
+        </article>
+    </div>
+    <div class="col-md-6">
+        <article class="card p-3 h-100">
+            <h2 class="h6"><i class="bi bi-receipt me-2" aria-hidden="true"></i>Ventas y documentos</h2>
+            <ul class="mb-0">
+                <li><a href="{% url 'company:config' %}?tab=ventas">Preferencias de venta</a></li>
+                <li><a href="{% url 'company:config' %}?tab=facturacion">Resolución y consecutivos</a></li>
+                <li><a href="{% url 'company:config' %}?tab=impresion">Impresión de documentos</a></li>
+            </ul>
+        </article>
+    </div>
+    {% if 'inventario' in modulos_activos_codigos and request.rol_en_empresa == 'admin' %}
+    <div class="col-md-6">
+        <article class="card p-3 h-100">
+            <h2 class="h6"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Inventario</h2>
+            <a href="{% url 'inventory:configuracion' %}">Revisar ajustes y consecutivos de inventario</a>
+        </article>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% if 'contabilidad' in modulos_activos_codigos and request|puede:'contabilidad.ver' %}
+    {% if request.rol_en_empresa == 'admin' or request.rol_en_empresa == 'contador' %}
+    <div class="col-md-6">
+        <article class="card p-3 h-100">
+            <h2 class="h6"><i class="bi bi-calculator me-2" aria-hidden="true"></i>Impuestos y contabilidad</h2>
+            <a href="{% url 'accounting:configuracion' %}">Configurar impuestos, períodos y cuentas</a>
+        </article>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% if request|puede:'seguridad.gestionar' and request.rol_en_empresa == 'admin' %}
+    <div class="col-md-6">
+        <article class="card p-3 h-100">
+            <h2 class="h6"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Seguridad</h2>
+            <a href="{% url 'security:config' %}">Revisar las políticas de acceso</a>
+        </article>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<section class="card p-4 mb-3" aria-labelledby="titulo-aviso">
+    <h2 class="h5" id="titulo-aviso">Aviso de licencia</h2>
     <p>Valor aplicado: {{ valor }} días · {{ origen }}</p>
     <form method="post">
         {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
         {{ form.as_p }}
-        <button class="btn btn-primary">Guardar</button>
+        <button class="btn btn-primary">Guardar aviso</button>
     </form>
 </section>
-<section class="card p-4">
-    <h2 class="h5">Otras configuraciones</h2>
-    <ul class="mb-0">
-        {% load privilegios %}
-        {% if request|puede:'configuracion.empresa' %}
-        <li><a href="{% url 'company:config' %}?tab=empresa">Datos regionales e impuestos de la empresa</a></li>
-        <li><a href="{% url 'company:config' %}?tab=ventas">Preferencias de venta</a></li>
-        {% endif %}
-        {% if 'inventario' in modulos_activos_codigos and request|puede:'configuracion.empresa' %}
-        <li><a href="{% url 'inventory:configuracion' %}">Configuración de inventario</a></li>
-        {% endif %}
-    </ul>
+<section class="card p-4" aria-labelledby="titulo-historial">
+    <h2 class="h5" id="titulo-historial">Últimos cambios del aviso</h2>
+    {% if historial %}
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Anterior</th><th scope="col">Nuevo</th></tr></thead>
+                <tbody>{% for evento in historial %}
+                    <tr><td>{{ evento.fecha_hora|date:"SHORT_DATETIME_FORMAT" }}</td>
+                    <td>{{ evento.usuario|default:"Usuario no disponible" }}</td>
+                    <td>{{ evento.valor_anterior.dias|default_if_none:"Heredado" }}</td>
+                    <td>{{ evento.valor_nuevo.dias|default_if_none:"Heredado" }}</td></tr>
+                {% endfor %}</tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">Aún no hay cambios registrados para este local.</p>
+    {% endif %}
 </section>
 {% endblock %}

@@ -195,6 +195,14 @@ def variables(request):
                         accion='Cambió el aviso de licencia SaaS', valor_anterior={'dias': anterior},
                         valor_nuevo={'dias': nuevo},
                     )
+            messages.success(request, 'Preferencia de aviso guardada.')
             return redirect('tenants:saas_variables')
     valor, origen = dias_aviso(empresa)
-    return render(request, 'company/saas_variables.html', {'form': form, 'valor': valor, 'origen': origen})
+    historial = RegistroAuditoria.objects.filter(
+        empresa=empresa, modelo='tenants.Empresa', objeto_id=str(empresa.pk),
+        accion='Cambió el aviso de licencia SaaS',
+    ).select_related('usuario').order_by('-fecha_hora', '-pk')[:10]
+    return render(request, 'company/saas_variables.html', {
+        'form': form, 'valor': valor, 'origen': origen, 'historial': historial,
+        'seccion_activa': 'configuracion_empresa',
+    })

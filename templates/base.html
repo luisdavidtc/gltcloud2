@@ -508,7 +508,7 @@
             {% endif %}
 
             {# ===================== CONFIGURACIÓN (Centro de Configuración) ===================== #}
-            {% if request|puede_alguno:'configuracion.empresa,configuracion.sucursales,configuracion.metodos_pago,usuarios.ver' %}
+            {% if request|puede_alguno:'configuracion.empresa,configuracion.sucursales,configuracion.metodos_pago,usuarios.ver,saas.variables' %}
             <a href="#submenuConfiguracion" data-bs-toggle="collapse" role="button"
                aria-expanded="{% if seccion_activa == 'configuracion_empresa' or request.resolver_match.view_name == 'accounts:user_list' %}true{% else %}false{% endif %}"
                aria-controls="submenuConfiguracion"
@@ -551,7 +551,6 @@
                     {% endif %}
                     {% if request|puede:'saas.api' %}<a href="{% url 'tenants:saas_api' %}" class="nav-link"><i class="bi bi-code-slash"></i> API de catálogo</a>{% endif %}
                     {% if request|puede:'saas.exportar' %}<a href="{% url 'tenants:saas_exportaciones' %}" class="nav-link"><i class="bi bi-download"></i> Exportaciones</a>{% endif %}
-                    {% if request|puede:'saas.variables' %}<a href="{% url 'tenants:saas_variables' %}" class="nav-link"><i class="bi bi-bell"></i> Aviso de licencia</a>{% endif %}
                     {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-api' %}" class="nav-link">
                         <i class="bi bi-code-slash"></i> <span class="erp-nav-text">API</span>
@@ -581,9 +580,10 @@
                         <i class="bi bi-cloud-arrow-up"></i> <span class="erp-nav-text">Respaldos</span>
                         <span class="erp-badge-soon">Próximamente</span>
                     </a>
-                    <a href="{% url 'core:en_desarrollo' 'config-variables' %}" class="nav-link">
+                    {% endif %}
+                    {% if request|puede:'saas.variables' %}
+                    <a href="{% url 'tenants:saas_variables' %}" class="nav-link{% if request.resolver_match.view_name == 'tenants:saas_variables' %} active{% endif %}">
                         <i class="bi bi-sliders"></i> <span class="erp-nav-text">Variables del sistema</span>
-                        <span class="erp-badge-soon">Próximamente</span>
                     </a>
                     {% endif %}
                 </nav>

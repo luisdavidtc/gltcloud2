@@ -194,3 +194,26 @@ class SaaSTests(TestCase):
         self.assertFalse(usuario.is_active)
         self.dueno.first_name = 'Nombre corregido'
         guardar_usuario_local(self.dueno)
+
+    def test_centro_de_variables_y_auditoria_del_local(self):
+        from platform_admin.models import EmpresaModulo, Modulo
+
+        self.client.force_login(self.dueno)
+        ruta = reverse('tenants:saas_variables')
+        respuesta = self.client.get(ruta)
+        self.assertContains(respuesta, 'Variables del sistema')
+        self.assertNotContains(respuesta, reverse('inventory:configuracion'))
+        self.assertNotContains(respuesta, reverse('accounting:configuracion'))
+
+        modulo, _ = Modulo.objects.get_or_create(codigo='inventario', defaults={'nombre': 'Inventario'})
+        EmpresaModulo.objects.create(empresa=self.empresa, modulo=modulo)
+        RegistroAuditoria.objects.create(
+            empresa=self.otra, usuario=self.admin, modelo='tenants.Empresa', objeto_id=str(self.otra.pk),
+            accion='Cambió el aviso de licencia SaaS', valor_nuevo={'dias': 89},
+        )
+        self.assertRedirects(self.client.post(ruta, {'empresa': self.empresa.pk, 'dias': 0}), ruta)
+        respuesta = self.client.get(ruta)
+        self.assertContains(respuesta, reverse('inventory:configuracion'))
+        self.assertContains(respuesta, '<td>0</td>', html=True)
+        self.assertNotContains(respuesta, '<td>89</td>', html=True)
+        self.assertRedirects(self.client.get(reverse('core:en_desarrollo', args=['config-variables'])), ruta)
