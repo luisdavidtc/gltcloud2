@@ -59,6 +59,34 @@ def validar_grafo(empresa, producto_id, ids_ingredientes):
             pendientes.extend(aristas.get(nodo, ()))
 
 
+def calcular_captura(lineas, productos, densidades):
+    """Calcula insumos y costo usando los datos operativos de la empresa."""
+    captura = []
+    subtotales = []
+    costo = Decimal(0)
+    for linea in lineas:
+        ingrediente = productos[linea['ingrediente'].pk]
+        unidad_inventario = ingrediente.producto.unidad_medida
+        cantidad_base = convertir(linea['cantidad'], linea['unidad'], unidad_inventario, densidades.get(ingrediente.pk))
+        merma = linea.get('merma')
+        merma = Decimal(0) if merma is None else merma
+        if not isinstance(merma, Decimal) or not merma.is_finite() or not 0 <= merma <= Decimal('99.99'):
+            raise ValidationError('La merma debe estar entre 0 y 99,99 %.')
+        cantidad_bruta = cantidad_base / (1 - merma / 100)
+        costo_unitario = ingrediente.costo_promedio or ingrediente.precio_compra
+        subtotal = cantidad_bruta * costo_unitario
+        subtotales.append(subtotal)
+        costo += subtotal
+        captura.append({
+            'producto_empresa_id': ingrediente.pk, 'nombre': ingrediente.producto.nombre,
+            'cantidad': str(linea['cantidad']), 'unidad': linea['unidad'],
+            'cantidad_inventario': str(cantidad_base), 'unidad_inventario': unidad_inventario,
+            'costo_unitario': str(costo_unitario), 'merma': str(merma),
+            'cantidad_bruta': str(cantidad_bruta),
+        })
+    return captura, costo, subtotales
+
+
 @transaction.atomic
 def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos, instrucciones,
                     rendimiento_bruto=None, rendimiento_neto=None):
@@ -81,26 +109,7 @@ def publicar_receta(empresa, usuario, producto_id, lineas, *, porciones, minutos
     densidades = dict(FichaInsumo.objects.filter(producto_empresa_id__in=ids)
                      .values_list('producto_empresa_id', 'densidad_g_ml'))
     validar_grafo(empresa, producto_id, (linea['ingrediente'].pk for linea in lineas))
-    captura = []
-    costo = Decimal(0)
-    for linea in lineas:
-        ingrediente = productos[linea['ingrediente'].pk]
-        unidad_inventario = ingrediente.producto.unidad_medida
-        cantidad_base = convertir(linea['cantidad'], linea['unidad'], unidad_inventario, densidades.get(ingrediente.pk))
-        merma = linea.get('merma')
-        merma = Decimal(0) if merma is None else merma
-        if not isinstance(merma, Decimal) or not merma.is_finite() or not 0 <= merma <= Decimal('99.99'):
-            raise ValidationError('La merma debe estar entre 0 y 99,99 %.')
-        cantidad_bruta = cantidad_base / (1 - merma / 100)
-        costo_unitario = ingrediente.costo_promedio or ingrediente.precio_compra
-        costo += cantidad_bruta * costo_unitario
-        captura.append({
-            'producto_empresa_id': ingrediente.pk, 'nombre': ingrediente.producto.nombre,
-            'cantidad': str(linea['cantidad']), 'unidad': linea['unidad'],
-            'cantidad_inventario': str(cantidad_base), 'unidad_inventario': unidad_inventario,
-            'costo_unitario': str(costo_unitario), 'merma': str(merma),
-            'cantidad_bruta': str(cantidad_bruta),
-        })
+    captura, costo, _ = calcular_captura(lineas, productos, densidades)
     ultima = VersionReceta.objects.filter(producto_empresa_id=producto_id).first()
     costo_total = costo.quantize(CENTAVO, rounding=ROUND_HALF_UP)
     costo_porcion = (costo / porciones).quantize(CENTAVO, rounding=ROUND_HALF_UP)

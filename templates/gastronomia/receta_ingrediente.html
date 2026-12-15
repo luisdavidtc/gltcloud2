@@ -1,10 +1,9 @@
-<div class="border rounded p-2 mb-2">
-    {{ fila.non_field_errors }}
-    <div class="row g-2">
-        <div class="col-md-4">{{ fila.ingrediente.label_tag }} {{ fila.ingrediente }} {{ fila.ingrediente.errors }}</div>
-        <div class="col-md-2">{{ fila.cantidad.label_tag }} {{ fila.cantidad }} {{ fila.cantidad.errors }}</div>
-        <div class="col-md-2">{{ fila.unidad.label_tag }} {{ fila.unidad }} {{ fila.unidad.errors }}</div>
-        <div class="col-md-2">{{ fila.merma.label_tag }} {{ fila.merma }} {{ fila.merma.errors }}</div>
-        <div class="col-md-2">{{ fila.DELETE }} <label for="{{ fila.DELETE.id_for_label }}">Excluir</label></div>
-    </div>
-</div>
+<tr data-ingrediente>
+    <td><label class="visually-hidden" for="{{ fila.ingrediente.id_for_label }}">Ingrediente o subreceta</label>{{ fila.ingrediente }}{{ fila.ingrediente.errors }}{{ fila.non_field_errors }}</td>
+    <td><label class="visually-hidden" for="{{ fila.cantidad.id_for_label }}">Cantidad</label>{{ fila.cantidad }}{{ fila.cantidad.errors }}</td>
+    <td><label class="visually-hidden" for="{{ fila.unidad.id_for_label }}">Unidad</label>{{ fila.unidad }}{{ fila.unidad.errors }}</td>
+    <td><label class="visually-hidden" for="{{ fila.merma.id_for_label }}">Merma (%)</label>{{ fila.merma }}{{ fila.merma.errors }}</td>
+    <td data-costo-linea class="text-nowrap">—</td>
+    <td data-porcentaje-linea class="text-nowrap">—</td>
+    <td>{{ fila.DELETE }} <label class="visually-hidden" for="{{ fila.DELETE.id_for_label }}">Excluir ingrediente</label></td>
+</tr>

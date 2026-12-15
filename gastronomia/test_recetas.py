@@ -83,3 +83,31 @@ class RecetasTests(TiendaBase):
         csv = self.client.get(url, {'exportar': 'csv', 'q': self.carne.producto.nombre})
         self.assertEqual(csv['Content-Type'], 'text/csv; charset=utf-8')
         self.assertContains(csv, self.plato.producto.nombre)
+
+    def test_resumen_decimal_con_merma_impuesto_y_sin_guardar(self):
+        self.plato.precio_venta = Decimal('11900')
+        self.plato.save(update_fields=['precio_venta'])
+        self.plato.producto.tipo_iva_venta = 'gravado'
+        self.plato.producto.impuesto_venta_porcentaje = Decimal('19')
+        self.plato.producto.save(update_fields=['tipo_iva_venta', 'impuesto_venta_porcentaje'])
+        datos = self.datos_receta(self.plato, self.carne, cantidad='240')
+        datos.update({'form-0-merma': '20', 'margen': '40', 'rendimiento_bruto': '5', 'rendimiento_neto': '4.1'})
+        resumen = self.client.post(f'{self.url}?resumen=1', datos)
+        self.assertEqual(resumen.status_code, 200)
+        cuerpo = resumen.json()
+        self.assertEqual(cuerpo['total'], '6000.00')
+        self.assertEqual(cuerpo['porcion'], '6000.00')
+        self.assertEqual(cuerpo['rendimiento'], '82.00')
+        self.assertEqual(cuerpo['food_cost'], '60.00')
+        self.assertEqual(cuerpo['sugerido'], '11900.00')
+        self.assertEqual(cuerpo['lineas']['0']['porcentaje'], '100.00')
+        self.assertFalse(VersionReceta.objects.exists())
+        self.assertEqual(self.stock(self.carne), Decimal('25'))
+        self.assertEqual(self.client.post(self.url, datos).status_code, 302)
+        self.assertEqual(VersionReceta.objects.get().costo_porcion, Decimal('6000.00'))
+
+    def test_resumen_rechaza_insumo_de_otra_empresa(self):
+        datos = self.datos_receta(self.plato, self.pb_visible)
+        respuesta = self.client.post(f'{self.url}?resumen=1', datos)
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(VersionReceta.objects.exists())
