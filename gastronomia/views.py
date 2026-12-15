@@ -18,7 +18,7 @@ from tenants.models import Empresa
 from .forms import ConfiguracionForm, FefoForm, IngredientesFormSet, InsumoForm, LoteForm, RecetaForm, productos_de
 from .lotes import estado_existencias, existencias_de, guardar_lote, proponer_fefo
 from .models import ConfiguracionGastronomica, FichaInsumo, LoteGastronomico, VersionReceta
-from .recetas import publicar_receta, ultimas_versiones
+from .recetas import publicar_receta
 
 
 def empresa_autorizada(request, privilegio):
@@ -72,11 +72,31 @@ def configuracion(request):
 @require_safe
 def recetas(request):
     empresa = empresa_autorizada(request, 'gastronomia.recetas')
-    versiones = ultimas_versiones(empresa).select_related('producto_empresa__producto').order_by('producto_empresa__producto__nombre')
-    insumos = FichaInsumo.objects.filter(producto_empresa__empresa=empresa).select_related('producto_empresa__producto')
-    return render(request, 'gastronomia/recetas.html', {
-        'versiones': versiones, 'insumos': insumos, 'seccion_activa': 'gastronomia',
-    })
+    from .fichas_panel import contexto_fichas
+
+    contexto = contexto_fichas(empresa, request.GET)
+    if request.GET.get('exportar') == 'csv':
+        import csv
+
+        from django.http import HttpResponse
+
+        salida = HttpResponse('﻿', content_type='text/csv; charset=utf-8')
+        salida['Content-Disposition'] = 'attachment; filename="recetas-vigentes.csv"'
+        escritor = csv.writer(salida)
+        escritor.writerow(('Producto', 'Categoría', 'Versión', 'Porciones', 'Costo por porción',
+                           'Precio de venta', 'Margen (%)', 'Stock estimado'))
+        for fila in contexto['filas']:
+            version = fila['version']
+            nombre = fila['pe'].producto.nombre
+            categoria = fila['categoria'].nombre
+            if nombre.lstrip().startswith(('=', '+', '-', '@')):
+                nombre = "'" + nombre
+            if categoria.lstrip().startswith(('=', '+', '-', '@')):
+                categoria = "'" + categoria
+            escritor.writerow((nombre, categoria, version.numero, version.porciones, version.costo_porcion,
+                               fila['pe'].precio_venta, fila['margen'], fila['stock']))
+        return salida
+    return render(request, 'gastronomia/recetas.html', contexto)
 
 
 @login_required

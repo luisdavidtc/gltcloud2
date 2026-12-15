@@ -47,6 +47,14 @@ class AltaProgramaForm(SeleccionProgramaForm, AdminUsuarioForm):
         for nombre in ('admin_first_name', 'admin_last_name', 'admin_telefono'):
             self.fields.pop(nombre)
         self.order_fields(self.field_order)
+        ejemplos = {
+            'nit': 'Ej. 901234567-8',
+            'admin_username': 'Ej. admin.empresa',
+            'admin_email': 'Ej. acceso@empresa.com',
+            'representante_legal': 'Ej. María Fernanda López',
+        }
+        for nombre, ejemplo in ejemplos.items():
+            self.fields[nombre].widget.attrs.update({'class': 'form-control', 'placeholder': ejemplo})
 
 
 @superadmin_required
@@ -74,7 +82,7 @@ def alta_programa(request):
             }
             messages.success(request, 'Empresa creada. El dueño puede ingresar con su usuario.')
             return redirect('platform_admin:empresa_created', pk=empresa.pk)
-    return render(request, 'platform_admin/alta_programa.html', {'form': form})
+    return render(request, 'platform_admin/alta_programa.html', {'form': form, 'seccion_activa': 'empresas'})
 
 
 @superadmin_required

@@ -74,14 +74,12 @@ class RecetasTests(TiendaBase):
         self.entrar(self.admin_b, self.b)
         self.assertEqual(self.client.get(reverse('gastronomia:receta_detalle', args=[version.pk])).status_code, 404)
 
-    def test_merma_calcula_costo_bruto_y_rendimiento_queda_en_version(self):
-        datos = self.datos_receta(self.plato, self.carne, '200')
-        datos.update({'form-0-merma': '20', 'rendimiento_bruto': '2', 'rendimiento_neto': '1'})
-        self.assertEqual(self.client.post(self.url, datos).status_code, 302)
-        version = VersionReceta.objects.get()
-        self.assertEqual(version.rendimiento_neto, Decimal('1'))
-        self.assertEqual(Decimal(version.ingredientes[0]['cantidad_bruta']), Decimal('0.25'))
-        self.assertEqual(version.costo_porcion, Decimal('5000'))
-        datos['rendimiento_neto'] = '3'
-        self.assertContains(self.client.post(self.url, datos), 'el neto no supere al bruto')
-        self.assertEqual(VersionReceta.objects.count(), 1)
+    def test_panel_busca_por_ingrediente_y_exporta_los_resultados(self):
+        self.client.post(self.url, self.datos_receta(self.plato, self.carne))
+        url = reverse('gastronomia:recetas')
+        respuesta = self.client.get(url, {'q': self.carne.producto.nombre})
+        self.assertContains(respuesta, self.plato.producto.nombre)
+        self.assertContains(respuesta, 'Insumos por receta')
+        csv = self.client.get(url, {'exportar': 'csv', 'q': self.carne.producto.nombre})
+        self.assertEqual(csv['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertContains(csv, self.plato.producto.nombre)

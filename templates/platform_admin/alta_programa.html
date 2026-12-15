@@ -1,14 +1,58 @@
 {% extends 'platform_admin/base_superadmin.html' %}
+{% load static %}
 {% block title %}Nueva empresa · GLT Cloud{% endblock %}
 {% block page_title %}Nueva empresa{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/alta_empresa.css' %}">{% endblock %}
 {% block content %}
-<form method="post" class="card card-body col-lg-6">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <p class="text-body-secondary">El programa habilita los módulos que necesita la empresa para empezar.</p>
-    <div class="d-flex flex-wrap gap-3 align-items-center">
-        <button class="btn btn-primary" type="submit">Crear empresa</button>
-        <a href="{% url 'platform_admin:empresa_create' %}">Alta tradicional</a>
-    </div>
-</form>
+<div class="alta-empresa">
+    <section class="alta-tarjeta" aria-labelledby="alta-titulo">
+        <ol class="alta-pasos" aria-label="Secciones del formulario">
+            <li><a href="#{{ form.programa.id_for_label }}"><span>1</span> Datos de la empresa</a></li>
+            <li><a href="#{{ form.representante_legal.id_for_label }}"><span>2</span> Representante</a></li>
+            <li><a href="#{{ form.admin_username.id_for_label }}"><span>3</span> Usuario y acceso</a></li>
+        </ol>
+        <header class="alta-encabezado">
+            <h1 id="alta-titulo">Crear nueva empresa</h1>
+            <p>Completa los datos para registrar la empresa y crear el acceso de su administrador.</p>
+        </header>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="alta-campos">
+                {% for field in form %}
+                    <div class="alta-campo alta-campo-{{ field.name }}">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}{{ field.errors }}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="alta-ayuda">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <p class="mb-0">El <strong>Programa</strong> define los módulos habilitados. Ingresa el <strong>NIT</strong> tal como aparece en el RUT. El <strong>usuario</strong> será el administrador inicial de la empresa.</p>
+            </div>
+            <div class="alta-acciones">
+                <button class="btn alta-principal" type="submit">Crear empresa</button>
+                <a class="btn alta-tradicional" href="{% url 'platform_admin:empresa_create' %}">Alta tradicional</a>
+            </div>
+        </form>
+        <p class="alta-enlace"><a href="#guia-alta-empresa">Revisa la guía de creación de empresas</a></p>
+        <section id="guia-alta-empresa" class="alta-guia" aria-labelledby="alta-guia-titulo">
+            <h2 id="alta-guia-titulo" class="h6">Guía de creación de empresas</h2>
+            <ol class="mb-0">
+                <li>Selecciona el programa e ingresa el NIT del RUT.</li>
+                <li>Escribe el nombre completo del representante legal.</li>
+                <li>Crea el usuario administrador, verifica su correo y guarda la contraseña temporal que aparece al confirmar.</li>
+            </ol>
+        </section>
+    </section>
+
+    <aside class="alta-consejos" aria-labelledby="alta-consejos-titulo">
+        <h2 id="alta-consejos-titulo"><i class="bi bi-lightbulb" aria-hidden="true"></i> Consejos</h2>
+        <ul>
+            <li>Verifica el NIT antes de continuar.</li>
+            <li>El correo se usará para el acceso inicial.</li>
+            <li>Puedes editar los datos de la empresa después desde Empresas.</li>
+        </ul>
+    </aside>
+</div>
 {% endblock %}

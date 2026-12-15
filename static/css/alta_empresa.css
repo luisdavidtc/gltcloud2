@@ -1,0 +1,59 @@
+body:has(.alta-empresa) .erp-sidebar {
+    background: #1e2732;
+    color: #f5f6f8;
+}
+body:has(.alta-empresa) .erp-sidebar :is(.sidebar-brand, .sidebar-footer, .nav-link) { color: inherit; }
+body:has(.alta-empresa) .erp-sidebar .nav-link.active { color: #fff; }
+.alta-empresa {
+    --alta-morado: #6b30cf;
+    --alta-borde: #e5e7eb;
+    --alta-espacio: clamp(1rem, 3vw, 2.25rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 16rem);
+    align-items: start;
+    gap: 1.25rem;
+    max-width: 73rem;
+    margin: 0 auto;
+    color: #202532;
+}
+.alta-tarjeta, .alta-consejos {
+    background: #fff;
+    border: 1px solid var(--alta-borde);
+    border-radius: 1rem;
+    padding: var(--alta-espacio);
+}
+.alta-pasos { list-style: none; display: flex; flex-wrap: wrap; gap: .65rem 1rem; padding: 0; margin: 0 0 1.75rem; }
+.alta-pasos li { flex: 1 0 max-content; }
+.alta-pasos a { display: flex; align-items: center; gap: .45rem; color: #454a58; text-decoration: none; font-size: .84rem; font-weight: 600; }
+.alta-pasos span { display: grid; place-items: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: #f0ebfa; color: var(--alta-morado); }
+.alta-encabezado { text-align: center; margin-bottom: 1.75rem; }
+.alta-encabezado h1 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 650; }
+.alta-encabezado p, .alta-enlace { color: #535866; margin-bottom: 0; }
+.alta-campos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "programa usuario" "nit correo" "representante representante";
+    gap: 1rem 1.35rem;
+}
+.alta-campo .form-control, .alta-campo .form-select { min-height: 2.6rem; }
+.alta-campo .form-label { font-weight: 600; margin-bottom: .4rem; }
+.alta-campo-programa { grid-area: programa; }
+.alta-campo-admin_username { grid-area: usuario; }
+.alta-campo-nit { grid-area: nit; }
+.alta-campo-admin_email { grid-area: correo; }
+.alta-campo-representante_legal { grid-area: representante; }
+.alta-ayuda { background: #eff6ff; border: 1px solid #d7e5f8; border-radius: .6rem; padding: 1rem; display: flex; align-items: baseline; gap: .65rem; margin-top: 1.4rem; color: #23395b; }
+.alta-acciones { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: center; margin: 1.5rem 0 1rem; }
+.alta-acciones .btn { min-width: min(10rem, 100%); padding: .6rem 1rem; font-weight: 600; }
+.alta-principal { --bs-btn-bg: var(--alta-morado); --bs-btn-border-color: var(--alta-morado); --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #5422a5; --bs-btn-hover-border-color: #5422a5; --bs-btn-active-color: #fff; --bs-btn-active-bg: #5422a5; }
+.alta-tradicional { --bs-btn-color: var(--alta-morado); --bs-btn-border-color: var(--alta-morado); --bs-btn-hover-color: var(--alta-morado); --bs-btn-hover-bg: #f5efff; --bs-btn-hover-border-color: var(--alta-morado); }
+.alta-enlace { text-align: center; font-size: .88rem; }
+.alta-enlace a { color: var(--alta-morado); }
+.alta-guia { display: none; margin-top: 1rem; border-top: 1px solid var(--alta-borde); padding-top: 1rem; }
+.alta-guia:target { display: block; }
+.alta-consejos { padding: 1.15rem; margin-top: clamp(0rem, 8vw, 8rem); }
+.alta-consejos h2 { font-size: 1rem; font-weight: 650; }
+.alta-consejos ul { padding-left: 1.15rem; margin-bottom: 0; }
+.alta-consejos li + li { margin-top: .45rem; }
+@media (max-width: 940px) { .alta-empresa { grid-template-columns: minmax(0, 1fr); } .alta-consejos { margin-top: 0; } }
+@media (max-width: 575px) { .alta-campos { grid-template-columns: minmax(0, 1fr); grid-template-areas: "programa" "nit" "representante" "usuario" "correo"; } }

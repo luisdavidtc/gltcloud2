@@ -1,30 +1,105 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}Recetas e insumos · GLT Cloud{% endblock %}
 {% block page_title %}Recetas e insumos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/recetas_minimal.css' %}">{% endblock %}
 {% block content %}
-<div class="d-flex gap-2 flex-wrap mb-3">
-    <a class="btn btn-primary" href="{% url 'gastronomia:receta_nueva' %}">Nueva receta</a>
-    <a class="btn btn-outline-primary" href="{% url 'gastronomia:insumo' %}">Clasificar producto</a>
-    <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Panel gastronómico</a>
-</div>
-<section class="card card-body mb-3">
-    <h2 class="h5">Recetas vigentes</h2>
-    <div class="table-responsive">
-        <table class="table mb-0">
-            <thead><tr><th>Producto</th><th>Versión</th><th>Porciones</th><th>Costo por porción</th></tr></thead>
-            <tbody>
-            {% for version in versiones %}
-            <tr><td><a href="{% url 'gastronomia:receta_detalle' version.pk %}">{{ version.producto_empresa.producto.nombre }}</a></td><td>{{ version.numero }}</td><td>{{ version.porciones }}</td><td>${{ version.costo_porcion }}</td></tr>
-            {% empty %}<tr><td colspan="4">Aún no hay recetas en esta sucursal.</td></tr>{% endfor %}
-            </tbody>
-        </table>
+<div class="fichas-gastro">
+    <div class="fichas-barra">
+        <form method="get" class="fichas-filtros" aria-label="Filtrar recetas">
+            <input type="hidden" name="tab" value="{{ tab_actual }}">
+            {% for field in filtros %}
+                <div class="{% if field.name == 'q' %}fichas-buscar{% endif %}">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}{{ field.errors }}
+                </div>
+            {% endfor %}
+            <button class="btn btn-outline-secondary">Filtrar</button>
+        </form>
+        <nav class="fichas-acciones" aria-label="Acciones de recetas">
+            <a class="btn btn-outline-secondary" href="{% url 'gastronomia:receta_nueva' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva receta</a>
+            <a class="btn btn-outline-secondary" href="{% url 'gastronomia:insumo' %}"><i class="bi bi-tag" aria-hidden="true"></i> Clasificar producto</a>
+            <a class="btn btn-outline-secondary" href="{{ exportar }}"><i class="bi bi-download" aria-hidden="true"></i> Exportar</a>
+        </nav>
     </div>
-</section>
-<section class="card card-body">
-    <h2 class="h5">Productos clasificados</h2>
-    <ul class="mb-0">
-        {% for ficha in insumos %}
-        <li><a href="{% url 'gastronomia:insumo' ficha.producto_empresa_id %}">{{ ficha.producto_empresa.producto.nombre }}</a> · {{ ficha.get_clasificacion_display }}</li>
-        {% empty %}<li>Aún no hay productos clasificados.</li>{% endfor %}
-    </ul>
-</section>
+
+    <dl class="fichas-kpis">
+        <div class="fichas-tarjeta"><dt>Recetas vigentes</dt><dd>{{ vigentes }}</dd></div>
+        <div class="fichas-tarjeta"><dt>Costo promedio por porción</dt><dd>{% if costo_promedio != None %}{{ request.empresa.moneda }} {{ costo_promedio|floatformat:2 }}{% else %}—{% endif %}</dd></div>
+        <div class="fichas-tarjeta"><dt>Alertas de stock bajo</dt><dd>{{ alertas }}</dd></div>
+        <div class="fichas-tarjeta"><dt>Margen promedio</dt><dd>{% if margen_promedio != None %}{{ margen_promedio|floatformat:1 }} %{% else %}—{% endif %}</dd></div>
+    </dl>
+
+    <div class="fichas-columnas">
+        <div class="fichas-principal">
+            <section class="fichas-tarjeta">
+                <header class="fichas-encabezado">
+                    <h2>Recetas vigentes</h2>
+                    <nav class="fichas-tabs" aria-label="Grupo de recetas">
+                        {% for etiqueta, url, activo in pestanas %}
+                            <a href="{{ url }}"{% if activo %} aria-current="page"{% endif %}>{{ etiqueta }}</a>
+                        {% endfor %}
+                    </nav>
+                </header>
+                <div class="table-responsive">
+                    <table class="table fichas-tabla mb-0">
+                        <thead><tr><th scope="col">Producto</th><th scope="col">Categoría / Versión</th><th scope="col">Porciones</th><th scope="col">Costo / porción</th><th scope="col">Precio venta</th><th scope="col">Margen</th><th scope="col">Stock</th><th scope="col">Acciones</th></tr></thead>
+                        <tbody>
+                        {% for fila in filas %}
+                            <tr{% if fila.version.pk == receta.version.pk %} class="fichas-seleccionada"{% endif %}>
+                                <th scope="row"><a href="{{ fila.url }}">{{ fila.pe.producto.nombre }}</a></th>
+                                <td>{{ fila.categoria.nombre }}<span class="fichas-secundario">v{{ fila.version.numero }}</span></td>
+                                <td>{{ fila.version.porciones }}</td>
+                                <td>{{ request.empresa.moneda }} {{ fila.version.costo_porcion|floatformat:2 }}</td>
+                                <td>{{ request.empresa.moneda }} {{ fila.pe.precio_venta|floatformat:2 }}</td>
+                                <td>{% if fila.margen != None %}{{ fila.margen|floatformat:1 }} %{% else %}—{% endif %}</td>
+                                <td>{{ fila.stock }} <span class="fichas-secundario">{% include 'gastronomia/estado_stock.html' with nivel=fila.estado only %}</span></td>
+                                <td><a href="{% url 'gastronomia:receta_detalle' fila.version.pk %}">Detalle</a><span class="fichas-secundario"><a href="{% url 'gastronomia:receta_version' fila.pe.pk %}">Nueva versión</a></span></td>
+                            </tr>
+                        {% empty %}<tr><td colspan="8">No hay recetas para estos filtros.</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="fichas-tarjeta" id="insumos-receta">
+                <header class="fichas-encabezado"><h2>Insumos por receta{% if receta %} · {{ receta.pe.producto.nombre }}{% endif %}</h2></header>
+                {% if receta %}
+                <div class="table-responsive">
+                    <table class="table fichas-tabla mb-0">
+                        <thead><tr><th scope="col">Insumo</th><th scope="col">Cantidad requerida</th><th scope="col">Costo unit.</th><th scope="col">Estado stock</th><th scope="col">Costo insumo</th></tr></thead>
+                        <tbody>
+                        {% for linea in receta.lineas %}
+                            <tr><th scope="row">{{ linea.nombre }}</th><td>{{ linea.cantidad|floatformat:"-3" }} {{ linea.unidad }}</td>
+                                <td>{{ request.empresa.moneda }} {{ linea.costo|floatformat:2 }} / {{ linea.unidad_costo }}</td>
+                                <td>{% include 'gastronomia/estado_stock.html' with nivel=linea.estado only %}</td>
+                                <td>{{ request.empresa.moneda }} {{ linea.subtotal|floatformat:2 }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="fichas-ayuda">El costo por porción es la suma de los insumos, incluida la merma, dividida por las porciones. La alerta aparece por debajo del 20 % de lo necesario para preparar una receta completa o del mínimo de inventario si está definido.</p>
+                {% else %}<p class="fichas-ayuda">Selecciona una receta para ver sus insumos.</p>{% endif %}
+            </section>
+        </div>
+
+        <aside class="fichas-tarjeta fichas-insumos" aria-labelledby="productos-clasificados">
+            <header class="fichas-encabezado"><h2 id="productos-clasificados">Productos clasificados</h2></header>
+            {% for grupo, insumos in grupos %}
+                <section class="fichas-grupo">
+                    <h3>{{ grupo }} <span class="text-body-secondary">· {{ insumos|length }}</span></h3>
+                    <ul class="list-unstyled mb-0">
+                        {% for item in insumos %}
+                            <li><a href="{% url 'gastronomia:insumo' item.pe.pk %}">{{ item.pe.producto.nombre }}</a>
+                                <span class="fichas-secundario">Stock {{ item.pe.stock|floatformat:"-3" }} {{ item.pe.producto.get_unidad_medida_display }} · {{ request.empresa.moneda }} {{ item.costo|floatformat:2 }}</span>
+                                {% include 'gastronomia/estado_stock.html' with nivel=item.estado only %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% empty %}<p class="fichas-ayuda">Aún no hay productos clasificados para esta búsqueda.</p>{% endfor %}
+        </aside>
+    </div>
+    <a class="fichas-regreso" href="{% url 'gastronomia:panel' %}">Volver al panel gastronómico</a>
+</div>
 {% endblock %}
