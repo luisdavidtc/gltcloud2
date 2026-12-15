@@ -472,6 +472,9 @@ def sale_create(request):
         from .pos_documentos import guardar_documento_pos
         return guardar_documento_pos(request)
     empresa = obtener_empresa_actual(request)
+    from core.modulos import empresa_tiene_modulo
+
+    consumo_gastronomico = request.method == 'POST' and empresa_tiene_modulo(empresa, 'gastronomia')
     if conteo_abierto(empresa) is not None:
         messages.error(request, MENSAJE_CONTEO_ABIERTO)
         return redirect('sales:sale_list')
@@ -618,6 +621,10 @@ def sale_create(request):
                                 costo=producto_empresa.costo_promedio, documento=venta.numero,
                                 detalle='Venta', clave=f'venta:{item.pk}',
                             )
+                        elif consumo_gastronomico:
+                            from gastronomia.consumo_venta import consumir_receta
+
+                            consumir_receta(item, producto_empresa, request.user)
 
                     # Recalcular totales en el servidor (fuente de verdad)
                     items = list(venta.items.select_related('producto'))
@@ -1003,6 +1010,9 @@ def sale_void(request, pk):
                         detalle='Anulación de venta: las unidades regresan al inventario',
                         clave=f'anulacion:{item.pk}',
                     )
+            from gastronomia.consumo_venta import revertir_recetas
+
+            revertir_recetas(venta, request.user)
             venta.estado = Sale.Estado.ANULADA
             venta.motivo_anulacion = motivo
             venta.anulada_por = request.user
