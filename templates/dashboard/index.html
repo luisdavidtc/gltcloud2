@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Dashboard - GLT Cloud{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 
@@ -9,10 +10,21 @@
 </div>
 
 {% if pasos_pendientes %}
-<section class="card p-3 mb-3">
-    <h2 class="h5">Completa tu configuración</h2>
-    <p>{{ pasos_pendientes|length }} pasos pendientes</p>
-    <ul>{% for paso in pasos_pendientes %}<li><a href="{% url 'company:onboarding' %}?paso={{ paso.clave }}">{{ paso.titulo }}</a></li>{% endfor %}</ul>
+<section class="alta-panel" aria-labelledby="alta-pendientes-titulo">
+    <header class="alta-panel-aviso">
+        <div>
+            <h2 id="alta-pendientes-titulo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Completa tu configuración</h2>
+            <p>{{ pasos_pendientes|length }} pasos pendientes</p>
+        </div>
+        {% with primero=pasos_pendientes.0 %}
+        <a class="alta-secundario" href="{% url 'company:onboarding' %}?paso={{ primero.clave }}">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        {% endwith %}
+    </header>
+    <ul class="alta-panel-lista">
+        {% for paso in pasos_pendientes %}
+        <li><a href="{% url 'company:onboarding' %}?paso={{ paso.clave }}"><i class="bi bi-circle" aria-hidden="true"></i><span>{{ paso.titulo }}</span><i class="bi bi-chevron-right alta-flecha" aria-hidden="true"></i></a></li>
+        {% endfor %}
+    </ul>
 </section>
 {% endif %}
 <div class="row g-3">
@@ -103,6 +115,7 @@
 {% endblock %}
 
 {% block extra_css %}
+{% if pasos_pendientes %}<link rel="stylesheet" href="{% static 'css/onboarding.css' %}">{% endif %}
 <style>
 .dashboard-finanzas {
     background: var(--bs-body-bg);
