@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comanda {{ comanda.pk }}</title>
+<style>
+@page { margin: 3mm; }
+body { width: 72mm; margin: 0 auto; color: #000; background: #fff; font: 12px monospace; }
+@media print { button { display: none; } body { margin: 0; } }
+</style>
+</head>
+<body>
+<h1>{{ comanda.get_estacion_display }} · {{ comanda.pk }}</h1>
+<p>Pedido {{ comanda.pedido_id }} · {{ comanda.pedido.mesa|default:"Para llevar" }}<br>{{ comanda.creada|date:"d/m/Y H:i" }}</p>
+{% for linea in comanda.lineas.all %}
+<p>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %}<br>{{ linea.indicaciones }}{% endif %}</p>
+{% endfor %}
+<button type="button" onclick="window.print()">Imprimir comanda</button>
+</body>
+</html>

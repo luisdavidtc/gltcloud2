@@ -1,0 +1,24 @@
+.gastro-kpi {
+    height: 100%;
+    border-inline-start: 3px solid var(--gastro-accent);
+}
+.gastro-kpi .card-body {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+.gastro-kpi i {
+    color: var(--gastro-accent);
+    font-size: 1.35rem;
+}
+.gastro-kpi strong {
+    font-size: clamp(1rem, 1.6vw, 1.35rem);
+    font-variant-numeric: tabular-nums;
+}
+.gastro-kpi-ventas { --gastro-accent: var(--bs-success); }
+.gastro-kpi-mesas { --gastro-accent: var(--bs-info); }
+.gastro-kpi-pedidos { --gastro-accent: #ad5a16; }
+.gastro-kpi-ticket { --gastro-accent: #7953bb; }
+.gastro-tarjeta-mesa:hover {
+    border-color: var(--bs-primary);
+}

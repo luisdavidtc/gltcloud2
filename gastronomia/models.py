@@ -116,8 +116,93 @@ class LoteGastronomico(models.Model):
         indexes = [models.Index(fields=['existencia', 'vencimiento'], name='gastro_lote_fefo_idx')]
 
 
+class EstacionPreparacion(models.TextChoices):
+    COCINA = 'cocina', 'Cocina'
+    BAR = 'bar', 'Bar'
+
+
 class PlatoMenu(models.Model):
+    estacion = models.CharField(max_length=6, choices=EstacionPreparacion.choices, default=EstacionPreparacion.COCINA)
     producto_empresa = models.OneToOneField(
         'inventory.ProductoEmpresa', on_delete=models.CASCADE, related_name='plato_menu',
     )
     visible = models.BooleanField(default=True)
+
+
+class ZonaSalon(models.Model):
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=60)
+
+    class Meta:
+        ordering = ('nombre', 'pk')
+        constraints = [
+            models.UniqueConstraint(fields=('empresa', 'nombre'), name='gastro_zona_nombre_empresa'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class MesaSalon(models.Model):
+    zona = models.ForeignKey(ZonaSalon, on_delete=models.PROTECT, related_name='mesas')
+    nombre = models.CharField(max_length=30)
+    capacidad = models.PositiveSmallIntegerField(default=4)
+    reservada = models.BooleanField(default=False)
+    columna = models.PositiveSmallIntegerField(default=1)
+    fila = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ('fila', 'columna', 'pk')
+        constraints = [
+            models.UniqueConstraint(fields=('zona', 'nombre'), name='gastro_mesa_nombre_zona'),
+            models.UniqueConstraint(fields=('zona', 'columna', 'fila'), name='gastro_mesa_posicion_zona'),
+            models.CheckConstraint(condition=models.Q(columna__range=(1, 8), fila__range=(1, 8)),
+                                   name='gastro_mesa_posicion_valida'),
+            models.CheckConstraint(condition=models.Q(capacidad__gte=1), name='gastro_mesa_capacidad_valida'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class PedidoSalon(models.Model):
+    class Estado(models.TextChoices):
+        ABIERTO = 'abierto', 'Ocupada'
+        CUENTA = 'cuenta', 'Cuenta solicitada'
+        CANCELADO = 'cancelado', 'Cancelado'
+
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.PROTECT)
+    mesa = models.ForeignKey(MesaSalon, on_delete=models.PROTECT, null=True, blank=True, related_name='pedidos')
+    mesero = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.ABIERTO)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('mesa',), condition=models.Q(mesa__isnull=False, estado__in=('abierto', 'cuenta')),
+                name='gastro_un_pedido_activo_por_mesa',
+            ),
+        ]
+
+
+class ComandaSalon(models.Model):
+    pedido = models.ForeignKey(PedidoSalon, on_delete=models.PROTECT, related_name='comandas')
+    estacion = models.CharField(max_length=6, choices=EstacionPreparacion.choices)
+    creada = models.DateTimeField(auto_now_add=True)
+    lista = models.DateTimeField(null=True, blank=True)
+
+
+class LineaSalon(models.Model):
+    comanda = models.ForeignKey(ComandaSalon, on_delete=models.PROTECT, null=True, blank=True, related_name='lineas')
+    estacion = models.CharField(max_length=6, choices=EstacionPreparacion.choices, default=EstacionPreparacion.COCINA)
+    pedido = models.ForeignKey(PedidoSalon, on_delete=models.PROTECT, related_name='lineas')
+    plato = models.ForeignKey(PlatoMenu, on_delete=models.PROTECT)
+    nombre = models.CharField(max_length=150)
+    precio = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad = models.PositiveSmallIntegerField(default=1)
+    indicaciones = models.CharField(max_length=250, blank=True)
+
+    @property
+    def subtotal(self):
+        return self.precio * self.cantidad

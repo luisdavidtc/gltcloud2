@@ -1,0 +1,29 @@
+{% extends 'gastronomia/programa_base.html' %}
+{% block programa_content %}
+<h1 class="h3">{{ estacion }}</h1>
+<div class="row g-3">
+{% for comanda in comandas %}
+    <section class="col-md-6 col-xl-4">
+        <div class="card card-body">
+            <h2 class="h5">Comanda {{ comanda.pk }} · {{ comanda.pedido.mesa|default:"Para llevar" }}</h2>
+            <ul>
+                {% for linea in comanda.lineas.all %}
+                    <li>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %} · {{ linea.indicaciones }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary" href="{% url 'gastronomia:ticket_comanda' comanda.pk %}">Ticket 80 mm</a>
+                {% if administrar %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <button class="btn btn-primary" name="comanda" value="{{ comanda.pk }}">Marcar lista</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+{% empty %}
+    <p>No hay comandas pendientes.</p>
+{% endfor %}
+</div>
+{% endblock %}

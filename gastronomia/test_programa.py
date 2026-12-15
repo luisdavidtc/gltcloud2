@@ -46,7 +46,7 @@ class ProgramaRestauranteTests(TestCase):
         mesero = usuarios.objects.create_user('mesero', role='vendedor', empresa=empresa)
         self.client.force_login(mesero)
         pedido = reverse('gastronomia:pedido')
-        self.assertRedirects(self.client.get(inicio), pedido)
+        self.assertRedirects(self.client.get(inicio), reverse('gastronomia:panel'))
         self.assertContains(self.client.get(pedido), 'Arepa')
         self.assertRedirects(self.client.post(pedido, {'accion': 'agregar', 'plato': plato.pk}), pedido)
         linea = self.client.get(pedido).context['detalle'][0]['id']
