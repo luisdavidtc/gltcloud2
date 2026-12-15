@@ -1,8 +1,7 @@
 {% extends 'base.html' %}
-{% load static privilegios %}
+{% load privilegios %}
 {% block title %}Gastronomía · GLT Cloud{% endblock %}
 {% block page_title %}Restaurantes y Gastronomía{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia_tablero.css' %}">{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap gap-2 mb-3">
     {% if salon_activo %}<a class="btn btn-primary" href="{% url 'gastronomia:tablero_salon' %}">Abrir salón</a>{% endif %}
@@ -10,130 +9,20 @@
         <a class="btn btn-outline-secondary" href="{% url 'gastronomia:configurar_salon' %}">Configurar salón</a>
     {% endif %}
 </div>
-<div class="gastro-tablero">
-    <div class="row row-cols-2 row-cols-xl-4 g-3 mb-4">
-        <div class="col"><div class="card gastro-kpi gastro-kpi-ventas"><div class="card-body">
-            <i class="bi bi-cash-stack" aria-hidden="true"></i>
-            <div><div class="small text-body-secondary">Ventas hoy</div><strong>{{ request.empresa.moneda }} {{ ventas_hoy|floatformat:2 }}</strong></div>
-        </div></div></div>
-        <div class="col"><div class="card gastro-kpi gastro-kpi-mesas"><div class="card-body">
-            <i class="bi bi-grid" aria-hidden="true"></i>
-            <div><div class="small text-body-secondary">Mesas ocupadas</div><strong>{{ mesas_ocupadas }} / {{ mesas_total }}</strong></div>
-        </div></div></div>
-        <div class="col"><div class="card gastro-kpi gastro-kpi-pedidos"><div class="card-body">
-            <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-            <div><div class="small text-body-secondary">Pedidos activos</div><strong>{{ pedidos|length }}</strong></div>
-        </div></div></div>
-        <div class="col"><div class="card gastro-kpi gastro-kpi-ticket"><div class="card-body">
-            <i class="bi bi-receipt" aria-hidden="true"></i>
-            <div><div class="small text-body-secondary">Ticket promedio</div><strong>{{ request.empresa.moneda }} {{ ticket_promedio|floatformat:2 }}</strong></div>
-        </div></div></div>
+{% if request.empresa.programa == 'gastronomia' %}<a class="btn btn-outline-primary mb-3" href="{% url 'gastronomia:menu' %}">Volver al menú</a>{% endif %}
+<section class="card">
+    <div class="card-body">
+        <h2 class="h5">Modalidades de atención</h2>
+        {% if config %}
+            <ul>{% for nombre in config.nombres_modalidades %}<li>{{ nombre }}</li>{% endfor %}</ul>
+        {% else %}
+            <p class="text-body-secondary">Esta sucursal aún no tiene modalidades configuradas.</p>
+        {% endif %}
+        {% if request|puede:'gastronomia.configurar' %}
+            <a class="btn btn-primary" href="{% url 'gastronomia:configuracion' %}">Configurar modalidades</a>
+        {% endif %}
+        {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a>{% endif %}
+        {% if request|puede:'gastronomia.lotes' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a>{% endif %}
     </div>
-
-    <div class="row g-4 align-items-start">
-        <div class="col-xl-8">
-            <section aria-labelledby="mapa-titulo" class="mb-4">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                    <h1 class="h4 mb-0" id="mapa-titulo">Mapa de Salón</h1>
-                    <div class="d-flex flex-wrap gap-2">
-                        <a class="btn btn-primary" href="{% url 'gastronomia:plano' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva orden</a>
-                        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</a>
-                        {% if request|puede:'gastronomia.configurar' %}
-                            <a class="btn btn-outline-secondary" href="{% url 'gastronomia:plano' %}">Configurar plano</a>
-                        {% endif %}
-                    </div>
-                </div>
-                {% for zona in zonas %}
-                    <h2 class="h6 text-body-secondary mt-3">{{ zona.nombre }}</h2>
-                    <div class="row row-cols-1 row-cols-sm-2 row-cols-xxl-3 g-2">
-                        {% for tarjeta in zona.tarjetas %}
-                            <article class="col">
-                                <div class="card h-100 gastro-tarjeta-mesa">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-start justify-content-between gap-2">
-                                            <div><strong>{{ tarjeta.mesa.nombre }}</strong><div class="small text-body-secondary">{{ tarjeta.mesa.capacidad }} personas</div></div>
-                                            <span class="badge text-bg-{{ tarjeta.estado.1 }}">{{ tarjeta.estado.0 }}</span>
-                                        </div>
-                                        {% if tarjeta.pedido %}
-                                            <div class="small text-body-secondary mt-2">{{ tarjeta.pedido.minutos }} min</div>
-                                            {% if tarjeta.pedido.puede_abrir %}
-                                                <a class="stretched-link fw-semibold text-decoration-none text-body" href="{{ tarjeta.pedido.url }}">Pedido #{{ tarjeta.pedido.pk }} · {{ request.empresa.moneda }} {{ tarjeta.pedido.total|floatformat:2 }}</a>
-                                                <div class="small text-body-secondary">
-                                                    {% for linea in tarjeta.pedido.lineas|slice:":3" %}{{ linea.cantidad }} × {{ linea.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}
-                                                </div>
-                                            {% endif %}
-                                        {% else %}
-                                            <form method="post" action="{% url 'gastronomia:abrir_mesa' tarjeta.mesa.pk %}" class="mt-2">
-                                                {% csrf_token %}
-                                                <button class="btn btn-link p-0 stretched-link">Abrir mesa</button>
-                                            </form>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </article>
-                        {% empty %}
-                            <p class="text-body-secondary">Esta zona aún no tiene mesas.</p>
-                        {% endfor %}
-                    </div>
-                {% empty %}
-                    <div class="card card-body text-body-secondary">Aún no hay zonas en el plano.</div>
-                {% endfor %}
-            </section>
-
-            <section class="card" aria-labelledby="modalidades-titulo">
-                <div class="card-body">
-                    <h2 class="h5" id="modalidades-titulo">Modalidades de atención</h2>
-                    {% if not config %}<p class="small text-body-secondary">Esta sucursal aún no tiene modalidades configuradas.</p>{% endif %}
-                    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-3">
-                        {% for nombre, activa in modalidades %}
-                            <li class="border rounded px-3 py-2"><strong>{{ nombre }}</strong><span class="small d-block {% if activa %}text-success{% else %}text-body-secondary{% endif %}">{% if activa %}Activo{% else %}Inactivo{% endif %}</span></li>
-                        {% endfor %}
-                    </ul>
-                    <div class="d-flex flex-wrap gap-2">
-                        {% if request|puede:'gastronomia.configurar' %}
-                            <a class="btn btn-primary" href="{% url 'gastronomia:configuracion' %}">Configurar modalidades</a>
-                        {% endif %}
-                        {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a>{% endif %}
-                        {% if request|puede:'gastronomia.lotes' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a>{% endif %}
-                        {% if request|puede:'gastronomia.configurar' %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:menu' %}">Gestión de menú</a>{% endif %}
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <aside class="col-xl-4">
-            <section class="card" aria-labelledby="pedidos-titulo">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h2 class="h5 mb-0" id="pedidos-titulo">Pedidos activos</h2>
-                        <span class="badge text-bg-secondary">{{ pedidos|length }}</span>
-                    </div>
-                    {% for pedido in pedidos %}
-                    <article class="border-bottom py-3">
-                        {% if pedido.puede_abrir %}<a class="fw-semibold text-decoration-none" href="{{ pedido.url }}">{% else %}<strong>{% endif %}
-                        #{{ pedido.pk }} · {{ pedido.mesa|default:"Para llevar" }}
-                        {% if pedido.puede_abrir %}</a>{% else %}</strong>{% endif %}
-                        <span class="small text-body-secondary"> · {{ pedido.minutos }} min</span>
-                        <div class="d-flex flex-wrap gap-1 mt-1">
-                            {% for nombre, color in pedido.estados %}<span class="badge text-bg-{{ color }}">{{ nombre }}</span>
-                            {% empty %}<span class="badge text-bg-secondary">Pedido abierto</span>{% endfor %}
-                        </div>
-                        {% if pedido.lineas %}
-                        <ul class="small mb-0 mt-2 ps-3">
-                            {% for linea in pedido.lineas %}
-                                <li>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %}<div class="text-body-secondary">{{ linea.indicaciones }}</div>{% endif %}</li>
-                            {% endfor %}
-                        </ul>
-                        {% endif %}
-                    </article>
-                    {% empty %}<p class="text-body-secondary mt-3">No hay pedidos activos.</p>{% endfor %}
-                    <div class="d-flex flex-wrap gap-2 mt-3">
-                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:estacion' 'cocina' %}">Cocina</a>
-                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:estacion' 'bar' %}">Bar</a>
-                    </div>
-                </div>
-            </section>
-        </aside>
-    </div>
-</div>
+</section>
 {% endblock %}

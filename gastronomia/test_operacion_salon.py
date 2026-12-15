@@ -53,6 +53,15 @@ class OperacionSalonTests(TestCase):
             'accion': 'agregar', 'plato': self.platos[estacion].pk, 'cantidad': 2, 'indicaciones': 'Sin azúcar',
         }).status_code, 302)
 
+    def test_panel_abre_con_salon_activo_o_inactivo(self):
+        panel = reverse('gastronomia:panel')
+        self.assertContains(self.client.get(panel), reverse('gastronomia:configurar_salon'))
+        self.assertNotContains(self.client.get(panel), f'href="{self.tablero}"')
+        ConfiguracionSalon.objects.create(empresa=self.local, activo=True)
+        respuesta = self.client.get(panel)
+        self.assertContains(respuesta, f'href="{self.tablero}"')
+        self.assertContains(respuesta, reverse('gastronomia:recetas'))
+
     def test_activacion_configuracion_y_aislamiento_local(self):
         self.assertEqual(self.client.get(self.tablero).status_code, 403)
         self.assertRedirects(self.client.post(self.configurar, {'accion': 'config', 'activo': '1'}), self.configurar)
