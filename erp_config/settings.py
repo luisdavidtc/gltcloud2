@@ -316,3 +316,5 @@ DOMICILIOS_GEOCODER_URL = os.getenv('DOMICILIOS_GEOCODER_URL', '').strip()
 
 # El formulario de compras envía hasta 150 líneas de factura con sus impuestos.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 4000
+
+SAAS_DIAS_AVISO_LICENCIA = 10

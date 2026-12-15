@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% load privilegios %}
+{% block page_title %}Plan contratado{% endblock %}
+{% block content %}
+<section class="card p-4 mb-3">
+    <h1 class="h4">Plan contratado</h1>
+    {% if suscripcion %}
+        <p><strong>{{ suscripcion.condiciones_contratadas.nombre|default:suscripcion.plan }}</strong> · {{ suscripcion.get_estado_display }}</p>
+        <p>Inicio {{ suscripcion.fecha_inicio|date:"SHORT_DATE_FORMAT" }}{% if suscripcion.fecha_fin %} · Fin {{ suscripcion.fecha_fin|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+        {% if suscripcion.condiciones_contratadas %}
+        <p>Precio mensual contratado: {{ suscripcion.condiciones_contratadas.precio_mensual }}.</p>
+        {% else %}<p>Esta suscripción histórica no tiene una copia de sus condiciones comerciales originales.</p>{% endif %}
+    {% else %}<p>Esta empresa aún no tiene una suscripción asignada.</p>{% endif %}
+    {% if request|puede:'saas.pagos' %}<p><a href="{% url 'tenants:saas_pagos' %}">Pagos manuales y comprobantes</a></p>{% endif %}
+    <h2 class="h6">Recursos del local</h2>
+    <p>Usuarios activos propios: {{ usuarios_usados }}{% if limite_usuarios != None %} de {{ limite_usuarios }}{% endif %} · Sucursales registradas: {{ sucursales_usadas }}.</p>
+    {% if limite_usuarios %}<progress value="{{ usuarios_usados }}" max="{{ limite_usuarios }}" aria-label="Uso de usuarios"></progress>{% endif %}
+    <h2 class="h6">Módulos asignados</h2>
+    <ul class="mb-0">{% for enlace in modulos %}<li>{{ enlace.modulo.nombre }}</li>{% empty %}<li>Sin módulos asignados.</li>{% endfor %}</ul>
+</section>
+{% if puede_solicitar %}
+<section class="card p-4 mb-3">
+    <h2 class="h5">Solicitar un cambio o servicio</h2>
+    <form method="post">
+        {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+        {{ form.as_p }}
+        <button class="btn btn-primary">Registrar solicitud</button>
+    </form>
+</section>
+{% endif %}
+<section class="card p-4">
+    <h2 class="h5">Solicitudes</h2>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Estado</th><th>Respuesta</th></tr></thead>
+        <tbody>{% for fila in solicitudes %}<tr><td>{{ fila.creada|date:"SHORT_DATE_FORMAT" }}</td><td>{{ fila.get_tipo_display }}</td><td>{{ fila.get_estado_display }}</td><td>{{ fila.respuesta|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="4">Aún no hay solicitudes.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include 'company/saas_paginacion.html' with pagina=solicitudes %}
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block page_title %}Exportaciones{% endblock %}
+{% block content %}
+<section class="card p-4">
+    <h1 class="h4">Exportaciones de la empresa</h1>
+    <p>Descarga datos para consulta. Los respaldos restaurables se administran por separado.</p>
+    {% if catalogo_disponible %}<p><a class="btn btn-outline-primary" href="{% url 'tenants:saas_exportar_catalogo' %}">Descargar JSON</a>
+        <a class="btn btn-outline-primary" href="{% url 'tenants:saas_exportar_formato' 'csv' %}">Descargar CSV</a>
+        <a class="btn btn-outline-primary" href="{% url 'tenants:saas_exportar_formato' 'xlsx' %}">Descargar Excel</a></p>
+    {% else %}<p>El catálogo requiere el módulo de inventario activo.</p>{% endif %}
+</section>
+{% endblock %}

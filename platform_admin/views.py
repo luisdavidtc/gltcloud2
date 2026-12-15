@@ -118,7 +118,21 @@ def dashboard(request):
     empresas_recientes = Empresa.objects.order_by('-fecha_creacion')[:8]
     auditoria_reciente = RegistroAuditoria.objects.select_related('empresa', 'usuario')[:10]
 
+    from django.db.models import Sum
+    from tenants.models import ConsumoAPI, Licencia, SolicitudServicio
+
+    licencias = Licencia.objects.filter(estado=Licencia.Estado.ACTIVA)
+    solicitudes = SolicitudServicio.objects.filter(
+        estado__in=(SolicitudServicio.Estado.PENDIENTE, SolicitudServicio.Estado.REVISION),
+    )
     contexto = {
+        'empresas_registradas': empresas.count(),
+        'saas_licencias_operativas': licencias.filter(
+            Q(vence__isnull=True) | Q(vence__gt=hoy),
+        ).count(),
+        'saas_licencias_por_vencer': licencias.filter(vence__gt=hoy, vence__lte=limite_vencimiento).count(),
+        'saas_solicitudes_abiertas': solicitudes.count(),
+        'saas_api_hoy': ConsumoAPI.objects.filter(fecha=hoy.date()).aggregate(total=Sum('admitidas'))['total'] or 0,
         'empresas_activas': empresas_activas,
         'empresas_suspendidas': empresas_suspendidas,
         'empresas_prueba': empresas_prueba,

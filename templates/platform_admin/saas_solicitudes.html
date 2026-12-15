@@ -1,0 +1,26 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block page_title %}Solicitudes de servicio{% endblock %}
+{% block content %}
+<section class="card p-4">
+    <h1 class="h4">Solicitudes · {{ empresa.nombre_comercial }}</h1>
+    <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}">Volver a la empresa</a>
+    {% for fila in solicitudes %}
+        <article class="border-bottom py-3">
+            <h2 class="h6">{{ fila.get_tipo_display }} · {{ fila.get_estado_display }}</h2>
+            <p>{{ fila.solicitante|default:"Usuario no disponible" }} · {{ fila.creada|date:"SHORT_DATETIME_FORMAT" }}</p>
+            <p>{{ fila.detalle|linebreaksbr }}</p>
+            {% if fila.respuesta %}<p>{{ fila.respuesta|linebreaksbr }}</p>{% endif %}
+            {% if fila.estado == 'pendiente' or fila.estado == 'revision' %}
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="solicitud" value="{{ fila.pk }}">
+                    {% if seleccionada.pk == fila.pk %}{{ form.as_p }}{% else %}
+                    <p><label>Estado {{ form.estado }}</label></p><p><label>Respuesta {{ form.respuesta }}</label></p>
+                    {% endif %}
+                    <button class="btn btn-outline-primary">Guardar respuesta</button>
+                </form>
+            {% endif %}
+        </article>
+    {% empty %}<p class="mt-3">Sin solicitudes.</p>{% endfor %}
+    {% include 'company/saas_paginacion.html' with pagina=solicitudes %}
+</section>
+{% endblock %}

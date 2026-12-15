@@ -4,11 +4,17 @@ URLs de `platform_admin`, montadas en `/superadmin/` (ver erp_config/urls.py).
 
 from django.urls import path
 
+from tenants import saas_pagos, saas_views
+
 from . import views, views_mensajes, views_programas
 
 app_name = 'platform_admin'
 
 urlpatterns = [
+    path('empresas/<int:pk>/pagos-saas/', saas_pagos.conciliacion, name='saas_pagos'),
+    path('empresas/<int:pk>/pagos-saas/<int:pago_pk>/comprobante/', saas_pagos.comprobante, name='saas_comprobante'),
+    path('empresas/<int:pk>/licencia-saas/', saas_views.administrar_licencia, name='saas_licencia'),
+    path('empresas/<int:pk>/solicitudes-saas/', saas_views.administrar_solicitudes, name='saas_solicitudes'),
     path('', views.dashboard, name='dashboard'),
     path('mensajes/', views_mensajes.mensaje_list, name='mensaje_list'),
     path('mensajes/nuevo/', views_mensajes.mensaje_create, name='mensaje_create'),

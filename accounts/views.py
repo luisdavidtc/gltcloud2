@@ -464,9 +464,15 @@ def user_create(request):
         if form.is_valid():
             usuario = form.save(commit=False)
             usuario.empresa = empresa
-            usuario.save()
-            messages.success(request, 'Usuario creado correctamente.')
-            return redirect('accounts:user_list')
+            from tenants.saas_services import guardar_usuario_local
+
+            try:
+                guardar_usuario_local(usuario)
+            except ValueError as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(request, 'Usuario creado correctamente.')
+                return redirect('accounts:user_list')
         messages.error(request, 'Corrige los errores del formulario.')
     else:
         form = UserCreateForm(puede_asignar_dueno=es_dueno(request))
@@ -521,7 +527,18 @@ def user_update(request, pk):
                     'empresas_para_compartir': empresas_para_compartir,
                     'accesos_actuales_ids': accesos_actuales_ids,
                 })
-            form.save()
+            from tenants.saas_services import guardar_usuario_local
+
+            try:
+                guardar_usuario_local(form.save(commit=False))
+            except ValueError as exc:
+                form.add_error(None, str(exc))
+                return render(request, 'accounts/user_form.html', {
+                    'form': form, 'titulo': f'Editar usuario: {usuario.username}',
+                    'puede_gestionar_accesos': puede_gestionar_accesos,
+                    'empresas_para_compartir': empresas_para_compartir,
+                    'accesos_actuales_ids': accesos_actuales_ids,
+                })
             if puede_gestionar_accesos:
                 seleccionadas_ids = {int(x) for x in request.POST.getlist('empresas_acceso') if x.isdigit()}
                 # Nunca se otorga acceso a una empresa fuera de lo que el

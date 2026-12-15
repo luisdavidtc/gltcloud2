@@ -1,0 +1,22 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block page_title %}Conciliar pagos SaaS{% endblock %}
+{% block content %}
+<section class="card p-4">
+    <h1 class="h4">Pagos SaaS · {{ empresa.nombre_comercial }}</h1>
+    <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}">Volver a la empresa</a>
+    {% for pago in pagos %}
+        <article class="border-bottom py-3">
+            <h2 class="h6">{{ pago.referencia }} · {{ pago.valor_cop|floatformat:2 }} COP · {{ pago.get_estado_display }}</h2>
+            <p>{{ pago.get_medio_display }} · {{ pago.creado|date:"SHORT_DATETIME_FORMAT" }} · {{ pago.observacion }}</p>
+            <p><a href="{% url 'platform_admin:saas_comprobante' empresa.pk pago.pk %}">Descargar comprobante</a></p>
+            {% if pago.estado == 'pendiente' %}
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="pago" value="{{ pago.pk }}">
+                    {{ form.as_p }}<button class="btn btn-outline-primary">Guardar conciliación</button>
+                </form>
+            {% endif %}
+        </article>
+    {% empty %}<p class="mt-3">Sin pagos registrados.</p>{% endfor %}
+    {% include 'company/saas_paginacion.html' with pagina=pagos %}
+</section>
+{% endblock %}

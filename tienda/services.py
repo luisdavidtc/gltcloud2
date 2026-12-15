@@ -80,7 +80,12 @@ class TiendaError(ValueError):
 # ---------------------------------------------------------------- disponibilidad
 
 def _licencia_vencida(empresa):
-    """Versión de solo lectura de la política de licencia del middleware."""
+    """Aplica la licencia SaaS sin modificar el estado desde la tienda."""
+    from tenants.saas_services import licencia_de
+
+    licencia = licencia_de(empresa)
+    if licencia is not None:
+        return licencia.solo_lectura
     suscripcion = empresa.suscripciones.order_by('-fecha_creacion').first()
     if suscripcion is None:
         return False

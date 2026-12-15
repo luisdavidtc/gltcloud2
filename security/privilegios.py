@@ -258,6 +258,13 @@ MODULOS = [
         _p('usuarios.eliminar', 'Eliminar usuarios', (), ('accounts:user_delete',)),
     ]},
     {'clave': 'configuracion', 'nombre': 'Configuración', 'icono': 'bi-building-gear', 'permisos': [
+        _p('saas.pagos', 'Registrar pagos de la suscripción', (), ('tenants:saas_pagos',)),
+        _p('saas.variables', 'Configurar la alerta de licencia SaaS', (), ('tenants:saas_variables',)),
+        _p('saas.api', 'Administrar credenciales de API de la empresa', (), ('tenants:saas_api',)),
+        _p('saas.exportar', 'Exportar el catálogo de la empresa', (), ('tenants:saas_exportaciones', 'tenants:saas_exportar_catalogo')),
+        _p('saas.licencia', 'Consultar la licencia SaaS', (), ('tenants:saas_licencia',)),
+        _p('saas.plan', 'Consultar el plan SaaS', (), ('tenants:saas_plan',)),
+        _p('saas.solicitar', 'Solicitar servicios SaaS', ()),
         _p('configuracion.empresa', 'Configuración de la empresa', (), ('company:config', 'inventory:configuracion')),
         _p('configuracion.migraciones', 'Importar datos y saldos iniciales', (),
            ('company:migraciones', 'company:migracion_plantilla', 'company:migracion_detalle', 'company:migracion_fila')),

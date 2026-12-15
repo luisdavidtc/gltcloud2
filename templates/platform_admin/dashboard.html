@@ -13,6 +13,17 @@
     </a>
 </div>
 
+<section class="card p-3 mb-3">
+    <h2 class="h5">Operación SaaS</h2>
+    <dl class="row mb-0">
+        <dt class="col-sm-8">Empresas registradas</dt><dd class="col-sm-4">{{ empresas_registradas }}</dd>
+        <dt class="col-sm-8">Licencias SaaS activas dentro de su vigencia</dt><dd class="col-sm-4">{{ saas_licencias_operativas }}</dd>
+        <dt class="col-sm-8">Licencias SaaS que vencen en {{ dias_alerta_vencimiento }} días o menos</dt><dd class="col-sm-4">{{ saas_licencias_por_vencer }}</dd>
+        <dt class="col-sm-8">Solicitudes pendientes o en revisión</dt><dd class="col-sm-4">{{ saas_solicitudes_abiertas }}</dd>
+        <dt class="col-sm-8">Solicitudes admitidas por la API hoy (UTC)</dt><dd class="col-sm-4">{{ saas_api_hoy }}</dd>
+    </dl>
+</section>
+
 <div class="row g-3">
     <div class="col-12 col-sm-6 col-xl-4">
         <div class="card kpi-card h-100">

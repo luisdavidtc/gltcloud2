@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block page_title %}Pagos manuales{% endblock %}
+{% block content %}
+<section class="card p-4 mb-3">
+    <h1 class="h4">Pagos manuales de la suscripción</h1>
+    {% if disponible %}
+    <p>Adjunta el comprobante para que la plataforma verifique el pago.</p>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+        {{ form.as_p }}<button class="btn btn-primary">Registrar comprobante</button>
+    </form>
+    {% else %}<p class="alert alert-secondary">La recepción de comprobantes está deshabilitada en este entorno.</p>{% endif %}
+</section>
+<section class="card p-4">
+    <h2 class="h5">Historial</h2>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Referencia</th><th>Valor COP</th><th>Estado</th><th>Respuesta</th></tr></thead>
+        <tbody>{% for pago in pagos %}
+        <tr><td>{{ pago.referencia }}</td><td>{{ pago.valor_cop|floatformat:2 }}</td><td>{{ pago.get_estado_display }}</td><td>{{ pago.observacion|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="4">Aún no hay pagos registrados.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include 'company/saas_paginacion.html' with pagina=pagos %}
+</section>
+{% endblock %}

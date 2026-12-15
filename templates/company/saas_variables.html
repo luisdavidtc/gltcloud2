@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block page_title %}Aviso de licencia{% endblock %}
+{% block content %}
+<section class="card p-4 mb-3">
+    <h1 class="h4">Aviso de licencia</h1>
+    <p>Valor aplicado: {{ valor }} días · {{ origen }}</p>
+    <form method="post">
+        {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+        {{ form.as_p }}
+        <button class="btn btn-primary">Guardar</button>
+    </form>
+</section>
+<section class="card p-4">
+    <h2 class="h5">Otras configuraciones</h2>
+    <ul class="mb-0">
+        {% load privilegios %}
+        {% if request|puede:'configuracion.empresa' %}
+        <li><a href="{% url 'company:config' %}?tab=empresa">Datos regionales e impuestos de la empresa</a></li>
+        <li><a href="{% url 'company:config' %}?tab=ventas">Preferencias de venta</a></li>
+        {% endif %}
+        {% if 'inventario' in modulos_activos_codigos and request|puede:'configuracion.empresa' %}
+        <li><a href="{% url 'inventory:configuracion' %}">Configuración de inventario</a></li>
+        {% endif %}
+    </ul>
+</section>
+{% endblock %}

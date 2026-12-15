@@ -549,6 +549,9 @@
                         </a>
                     </div>
                     {% endif %}
+                    {% if request|puede:'saas.api' %}<a href="{% url 'tenants:saas_api' %}" class="nav-link"><i class="bi bi-code-slash"></i> API de catálogo</a>{% endif %}
+                    {% if request|puede:'saas.exportar' %}<a href="{% url 'tenants:saas_exportaciones' %}" class="nav-link"><i class="bi bi-download"></i> Exportaciones</a>{% endif %}
+                    {% if request|puede:'saas.variables' %}<a href="{% url 'tenants:saas_variables' %}" class="nav-link"><i class="bi bi-bell"></i> Aviso de licencia</a>{% endif %}
                     {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-api' %}" class="nav-link">
                         <i class="bi bi-code-slash"></i> <span class="erp-nav-text">API</span>
@@ -561,14 +564,19 @@
                     </a>
                     {% endif %}
                     {% if request|puede:'configuracion.empresa' %}
-                    <a href="{% url 'core:en_desarrollo' 'config-licencia' %}" class="nav-link">
+                    {% endif %}
+                    {% if request|puede:'saas.licencia' %}
+                    <a href="{% url 'tenants:saas_licencia' %}" class="nav-link">
                         <i class="bi bi-patch-check"></i> <span class="erp-nav-text">Licencia</span>
-                        <span class="erp-badge-soon">Próximamente</span>
                     </a>
-                    <a href="{% url 'core:en_desarrollo' 'config-plan' %}" class="nav-link">
+                    {% endif %}
+                    {% if request|puede:'saas.plan' %}
+                    <a href="{% url 'tenants:saas_plan' %}" class="nav-link">
                         <i class="bi bi-card-checklist"></i> <span class="erp-nav-text">Plan contratado</span>
-                        <span class="erp-badge-soon">Próximamente</span>
+                        <span class="erp-badge-soon">Gestión básica</span>
                     </a>
+                    {% endif %}
+                    {% if request|puede:'configuracion.empresa' %}
                     <a href="{% url 'core:en_desarrollo' 'config-respaldos' %}" class="nav-link">
                         <i class="bi bi-cloud-arrow-up"></i> <span class="erp-nav-text">Respaldos</span>
                         <span class="erp-badge-soon">Próximamente</span>
@@ -882,6 +890,15 @@
             </div>
             {% endif %}
 
+            {% if request.licencia_saas_actual %}
+                {% if request.licencia_saas_actual.solo_lectura %}
+                    <p class="alert alert-warning">Modo de solo lectura · {{ request.licencia_saas_actual.etiqueta_actual }}</p>
+                {% elif request.licencia_saas_actual.estado_actual == 'gracia' %}
+                    <p class="alert alert-warning">Licencia en período de gracia hasta {{ request.licencia_saas_actual.fecha_limite|date:"SHORT_DATETIME_FORMAT" }}.</p>
+                {% elif request.licencia_aviso %}
+                    <p class="alert alert-warning">La licencia vence el {{ request.licencia_saas_actual.vence|date:"SHORT_DATE_FORMAT" }}.</p>
+                {% endif %}
+            {% endif %}
             {% block content %}{% endblock %}
         </main>
     </div>

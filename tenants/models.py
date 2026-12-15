@@ -75,6 +75,7 @@ class Empresa(models.Model):
     razon_social = models.CharField('Razón social', max_length=200, blank=True)
     programa = models.CharField(max_length=24, choices=Programa.choices, blank=True)
     representante_legal = models.CharField(max_length=150, blank=True)
+    dias_aviso_licencia = models.PositiveSmallIntegerField(null=True, blank=True)
     configuracion_inicial_completa = models.BooleanField(default=False)
     nit = models.CharField('NIT', max_length=30, unique=True)
 
@@ -278,6 +279,7 @@ class Plan(models.Model):
     max_usuarios = models.PositiveIntegerField(
         'Máximo de usuarios', null=True, blank=True, help_text='Vacío = sin límite.',
     )
+    max_api_por_dia = models.PositiveIntegerField('Solicitudes de API por día', default=0)
     max_facturas_mes = models.PositiveIntegerField(
         'Máximo de facturas por mes', null=True, blank=True, help_text='Vacío = sin límite.',
     )
@@ -334,6 +336,18 @@ class Suscripcion(models.Model):
         related_name='suscripciones_creadas', verbose_name='Creada por',
     )
     fecha_creacion = models.DateTimeField('Fecha de creación', auto_now_add=True)
+    condiciones_contratadas = models.JSONField(default=dict, blank=True, editable=False)
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.condiciones_contratadas:
+            self.condiciones_contratadas = {
+                'nombre': str(self.plan),
+                'precio_mensual': str(self.plan.precio_mensual),
+                'max_usuarios': self.plan.max_usuarios,
+                'max_facturas_mes': self.plan.max_facturas_mes,
+                'max_api_por_dia': self.plan.max_api_por_dia,
+            }
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = 'Suscripción'
@@ -383,3 +397,6 @@ class AsistenteEmpresa(models.Model):
     actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     fecha_corte = models.DateField(null=True, blank=True)
     anterior_al_asistente = models.BooleanField(default=False)
+
+
+from .saas_models import ConsumoAPI, CredencialAPI, Licencia, PagoSuscripcion, SolicitudServicio  # noqa: E402,F401

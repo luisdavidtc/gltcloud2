@@ -221,6 +221,12 @@ class EmpresaMiddleware:
             request.empresa = empresa_soporte
             request.rol_en_empresa = request.user.rol_en(empresa_soporte)
             request.modo_soporte = True
+            from .saas_services import licencia_de
+
+            licencia = licencia_de(empresa_soporte)
+            if licencia is not None and licencia.solo_lectura:
+                request.licencia_saas_actual = licencia
+                return self._aplicar_solo_lectura(request)
             return None
         return redirect('platform_admin:dashboard')
 
@@ -255,14 +261,47 @@ class EmpresaMiddleware:
         return None
 
     def _aplicar_gate_licencia(self, request):
-        if self._es_ruta_exenta(request.path):
+        from .saas_services import licencia_de, mostrar_aviso
+
+        licencia = licencia_de(request.empresa)
+        if licencia is not None:
+            request.licencia_saas_actual = licencia
+            request.licencia_vencida = licencia.solo_lectura
+            request.licencia_aviso = mostrar_aviso(request.empresa, licencia)
+            if licencia.solo_lectura:
+                return self._aplicar_solo_lectura(request)
             return None
 
+        if self._es_ruta_exenta(request.path):
+            return None
         suscripcion = request.empresa.suscripciones.order_by('-fecha_creacion').first()
         request.licencia_vencida = self._licencia_esta_vencida(suscripcion)
         if request.licencia_vencida:
             return redirect('tenants:licencia_vencida')
         return None
+
+    @staticmethod
+    def _aplicar_solo_lectura(request):
+        from django.urls import Resolver404, resolve
+
+        try:
+            ruta = resolve(request.path_info).view_name
+        except Resolver404:
+            return None
+        gestion = {
+            'tenants:saas_licencia', 'tenants:saas_plan', 'tenants:saas_pagos', 'tenants:cambiar_empresa_activa',
+            'accounts:logout', 'accounts:login', 'accounts:login_verificar', 'accounts:login_reenviar_codigo',
+            'accounts:login_seleccionar_empresa', 'accounts:cambiar_password_obligatorio',
+            'accounts:dispositivos_confiables', 'accounts:revocar_dispositivo', 'accounts:revocar_todos_dispositivos',
+        }
+        consultas = {
+            'dashboard:index', 'sales:sale_list', 'sales:sale_detail',
+            'inventory:product_list', 'clients:client_list', 'reports:index',
+            'tenants:saas_exportaciones', 'tenants:saas_exportar_catalogo', 'tenants:saas_exportar_formato', 'sales:sale_pdf', 'sales:nota_pdf',
+        }
+        if ruta in gestion or (request.method in ('GET', 'HEAD') and ruta in consultas):
+            return None
+        return redirect('tenants:saas_licencia')
 
     @staticmethod
     def _licencia_esta_vencida(suscripcion):
