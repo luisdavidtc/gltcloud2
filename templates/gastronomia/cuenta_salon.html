@@ -1,0 +1,61 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% load privilegios %}
+{% block salon_content %}
+<header class="salon-cabecera"><h1>Cuenta #{{ pedido.pk }}</h1><a href="{% url 'gastronomia:zona_salon' pedido.mesa.zona_id %}?cuenta={{ pedido.pk }}">Volver al salón</a></header>
+{% if error %}<p class="alert alert-warning">{{ error }}</p>{% endif %}
+<div class="salon-layout">
+    <div class="d-grid gap-3">
+        <form method="post" class="salon-tarjeta salon-form" data-salon-carta>
+            {% csrf_token %}
+            <h2 class="h5">Agregar plato</h2>
+            <p><label for="buscar-plato">Buscar en el menú</label><input type="search" id="buscar-plato" autocomplete="off"></p>
+            <p><label for="categoria-plato">Categoría</label><select id="categoria-plato">
+                <option value="">Todas</option>
+                {% for id, nombre in categorias %}<option value="{{ id }}">{{ nombre }}</option>{% endfor %}
+            </select></p>
+            {{ form.as_p }}
+            <button class="btn btn-primary" name="accion" value="agregar">Agregar plato</button>
+        </form>
+        {% if request|puede:'gastronomia.configurar' %}
+        <form method="post" class="salon-tarjeta salon-form">
+            {% csrf_token %}
+            <h2 class="h5">Mover, unir o separar</h2>
+            {{ cambio.as_p }}
+            <p class="small text-body-secondary">La separación mueve líneas pendientes. Las comandas enviadas conservan su cuenta de origen.</p>
+            <button class="btn btn-outline-primary" name="accion" value="cambiar">Aplicar cambio</button>
+        </form>
+        {% endif %}
+    </div>
+    <section class="salon-tarjeta">
+        {% include 'gastronomia/cuenta_resumen_salon.html' %}
+        <form method="post" class="d-flex flex-wrap gap-2 mt-3">
+            {% csrf_token %}
+            {% if pendientes %}<button class="btn btn-primary" name="accion" value="enviar">Enviar comanda</button>{% endif %}
+            {% if lineas %}<button class="btn btn-outline-secondary" name="accion" value="precuenta">Precuenta</button>{% endif %}
+            {% if not subtotal and request|puede:'gastronomia.configurar' %}<button class="btn btn-outline-secondary" name="accion" value="cerrar_vacia">Cerrar cuenta vacía</button>{% endif %}
+        </form>
+        {% for linea in lineas %}
+            {% if not linea.anulada and not linea.venta_id %}
+                {% if not linea.comanda_id or request|puede:'gastronomia.configurar' %}
+                    <details class="mt-2">
+                        <summary>Anular {{ linea.nombre }}</summary>
+                        <form method="post" class="salon-form mt-2">
+                            {% csrf_token %}<input type="hidden" name="linea" value="{{ linea.pk }}">
+                            <label>Motivo <input name="motivo" maxlength="200" {% if linea.comanda_id %}required{% endif %}></label>
+                            <button name="accion" value="anular" class="btn btn-outline-danger">Anular línea</button>
+                        </form>
+                    </details>
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+        {% if request|puede:'ventas.crear' and subtotal %}
+            <a class="btn btn-primary mt-3" href="{% url 'gastronomia:cobrar_salon' pedido.pk %}">Cobrar o dividir por platos</a>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            {% for comanda in pedido.comandas.all %}
+                <a href="{% url 'gastronomia:ticket_salon' comanda.pk %}">Comanda {{ comanda.pk }} · {{ comanda.get_estacion_display }}</a>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

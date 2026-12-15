@@ -1,0 +1,18 @@
+.salon-operacion { background:#f6f8f8; padding:clamp(.7rem,2vw,1.8rem); border-radius:.9rem; color:#213030; }
+.salon-cabecera { display:flex; flex-wrap:wrap; gap:.8rem; align-items:center; justify-content:space-between; margin-bottom:1.3rem; }
+.salon-cabecera h1 { font-size:clamp(1.4rem,2.5vw,2rem); margin:0; }
+.salon-layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(19rem,1fr); align-items:start; gap:1rem; }
+.salon-tarjeta { padding:clamp(.9rem,2vw,1.5rem); background:#fff; border:1px solid #e1e9e9; border-radius:.9rem; min-width:0; }
+.salon-mesas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); gap:.7rem; }
+.salon-mesa { position:relative; display:flex; flex-direction:column; justify-content:space-between; gap:.25rem; min-height:7rem; padding:.85rem; border:1px solid #e1e9e9; border-radius:.65rem; }
+.salon-mesa-abierto { background:#e8f5f2; border-color:#c6e9e2; }
+.salon-mesa-cuenta { background:#fcf4e1; border-color:#edddb3; }
+.salon-mesa-limpiar { background:#f4f6f6; border-style:dashed; }
+.salon-mesa-elegida { outline:2px solid #087f74; outline-offset:-2px; }
+.salon-mesa a { color:#087f74; font-weight:650; }
+.salon-linea { border-top:1px solid #e1e9e9; padding:.7rem 0; }
+.salon-form label { display:block; font-size:.88rem; margin-bottom:.25rem; }
+.salon-form :is(input:not([type=hidden],[type=checkbox]), textarea, select) { width:100%; min-height:2.5rem; border:1px solid #dce6e6; padding:.45rem .6rem; border-radius:.5rem; background:#fff; color:#213030; }
+.salon-operacion .btn-primary { --bs-btn-bg:#087f74; --bs-btn-border-color:#087f74; --bs-btn-hover-bg:#066a61; --bs-btn-hover-border-color:#066a61; }
+.salon-operacion .nav-pills .active { background:#e8f5f2; color:#087f74; }
+@media(max-width:900px) { .salon-layout { grid-template-columns:minmax(0,1fr); } }

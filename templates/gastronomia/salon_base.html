@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block page_title %}Salón{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/operacion-salon.css' %}">{% endblock %}
+{% block content %}
+<div class="salon-operacion">
+    {% block salon_content %}{% endblock %}
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/operacion-salon.js' %}" defer></script>{% endblock %}

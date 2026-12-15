@@ -116,7 +116,14 @@ class LoteGastronomico(models.Model):
         indexes = [models.Index(fields=['existencia', 'vencimiento'], name='gastro_lote_fefo_idx')]
 
 
+class EstacionPreparacion(models.TextChoices):
+    COCINA = 'cocina', 'Cocina'
+    BAR = 'bar', 'Barra'
+    POSTRES = 'postres', 'Postres'
+
+
 class PlatoMenu(models.Model):
+    estacion = models.CharField(max_length=8, choices=EstacionPreparacion.choices, default=EstacionPreparacion.COCINA)
     producto_empresa = models.OneToOneField(
         'inventory.ProductoEmpresa', on_delete=models.CASCADE, related_name='plato_menu',
     )
@@ -156,3 +163,99 @@ class SolicitudVentaReceta(models.Model):
         constraints = [
             models.UniqueConstraint(fields=('empresa', 'usuario', 'token'), name='gastro_pos_token_unico'),
         ]
+
+
+class ZonaSalon(models.Model):
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=60)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ('nombre', 'pk')
+        constraints = [
+            models.UniqueConstraint(fields=('empresa', 'nombre'), name='gastro_zona_nombre_empresa'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class MesaSalon(models.Model):
+    zona = models.ForeignKey(ZonaSalon, on_delete=models.PROTECT, related_name='mesas')
+    nombre = models.CharField(max_length=30)
+    capacidad = models.PositiveSmallIntegerField(default=4)
+    activa = models.BooleanField(default=True)
+    por_limpiar = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ('nombre', 'pk')
+        constraints = [
+            models.UniqueConstraint(fields=('zona', 'nombre'), name='gastro_mesa_nombre_zona'),
+            models.CheckConstraint(condition=models.Q(capacidad__gte=1), name='gastro_mesa_capacidad_valida'),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
+class PedidoSalon(models.Model):
+    class Estado(models.TextChoices):
+        ABIERTO = 'abierto', 'Ocupada'
+        CUENTA = 'cuenta', 'Cuenta solicitada'
+        CANCELADO = 'cancelado', 'Cancelado'
+        CERRADO = 'cerrado', 'Cerrado'
+        UNIDO = 'unido', 'Unido'
+
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.PROTECT)
+    mesa = models.ForeignKey(MesaSalon, on_delete=models.PROTECT, null=True, blank=True, related_name='pedidos')
+    mesero = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.ABIERTO)
+    comensales = models.PositiveSmallIntegerField(default=1)
+    creado = models.DateTimeField(auto_now_add=True)
+    cerrado = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('mesa',), condition=models.Q(mesa__isnull=False, estado__in=('abierto', 'cuenta')),
+                name='gastro_un_pedido_activo_por_mesa',
+            ),
+        ]
+
+
+class ComandaSalon(models.Model):
+    pedido = models.ForeignKey(PedidoSalon, on_delete=models.PROTECT, related_name='comandas')
+    estacion = models.CharField(max_length=8, choices=EstacionPreparacion.choices)
+    creada = models.DateTimeField(auto_now_add=True)
+    mesero = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT)
+    ronda = models.PositiveIntegerField()
+    
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('pedido', 'estacion', 'ronda'), name='gastro_comanda_ronda_estacion'),
+        ]
+
+
+class LineaSalon(models.Model):
+    venta = models.ForeignKey('sales.Sale', on_delete=models.PROTECT, null=True, blank=True, related_name='lineas_salon')
+
+    comanda = models.ForeignKey(ComandaSalon, on_delete=models.PROTECT, null=True, blank=True, related_name='lineas')
+    estacion = models.CharField(max_length=8, choices=EstacionPreparacion.choices, default=EstacionPreparacion.COCINA)
+    pedido = models.ForeignKey(PedidoSalon, on_delete=models.PROTECT, related_name='lineas')
+    plato = models.ForeignKey(PlatoMenu, on_delete=models.PROTECT)
+    nombre = models.CharField(max_length=150)
+    precio = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad = models.PositiveSmallIntegerField(default=1)
+    indicaciones = models.CharField(max_length=250, blank=True)
+    anulada = models.DateTimeField(null=True, blank=True)
+    motivo_anulacion = models.CharField(max_length=200, blank=True)
+    anulada_por = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT, null=True, blank=True)
+
+    @property
+    def subtotal(self):
+        return self.precio * self.cantidad
+
+
+class ConfiguracionSalon(models.Model):
+    empresa = models.OneToOneField('tenants.Empresa', on_delete=models.CASCADE)
+    activo = models.BooleanField(default=False)

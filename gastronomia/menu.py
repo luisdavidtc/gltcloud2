@@ -11,7 +11,7 @@ from inventory.models import Category, Product
 from security.privilegios import tiene_permiso
 from tenants.models import Empresa
 
-from .models import PlatoMenu
+from .models import EstacionPreparacion, PlatoMenu
 from .views import empresa_autorizada
 
 
@@ -25,6 +25,7 @@ class PlatoForm(forms.Form):
     nombre = forms.CharField(label='Nombre del plato o bebida', max_length=150)
     categoria = forms.CharField(label='Categoría', max_length=100)
     precio = forms.DecimalField(label='Precio', min_value=0, max_digits=12, decimal_places=2)
+    estacion = forms.ChoiceField(choices=EstacionPreparacion.choices, initial=EstacionPreparacion.COCINA, required=False)
     visible = forms.BooleanField(label='Mostrar en el menú del mesero', initial=True, required=False)
 
 
@@ -72,7 +73,7 @@ def menu(request, pk=None):
         disponible = plato.producto_empresa
         inicial = {
             'nombre': disponible.producto.nombre, 'categoria': disponible.producto.categoria.nombre,
-            'precio': disponible.precio_venta, 'visible': plato.visible,
+            'precio': disponible.precio_venta, 'visible': plato.visible, 'estacion': plato.estacion,
         }
     form = PlatoForm(request.POST if request.method == 'POST' else None, initial=inicial)
     if request.method == 'POST' and form.is_valid():
@@ -96,6 +97,7 @@ def menu(request, pk=None):
             disponible.precio_venta = datos['precio']
             disponible.save(update_fields=['precio_venta'])
             plato.visible = datos['visible']
+            plato.estacion = datos['estacion'] or plato.estacion
             plato.save()
         return redirect('gastronomia:menu')
     return render(request, 'gastronomia/menu.html', {'form': form, 'platos': platos, 'editando': plato})

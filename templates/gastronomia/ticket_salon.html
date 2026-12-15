@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comanda {{ comanda.pk }}</title><style>
+@page {margin:4mm} body {max-width:72mm;margin:0 auto;color:#000;font:12px monospace}
+@media print {button{display:none}body{margin:0}}
+</style></head><body>
+<h1>{{ comanda.get_estacion_display }} · #{{ comanda.pk }}</h1>
+<p>{{ request.empresa.nombre_comercial }}<br>Cuenta {{ comanda.pedido_id }} · ronda {{ comanda.ronda }}<br>{{ comanda.mesero.username }} · {{ comanda.creada|date:"d/m/Y H:i" }}</p>
+{% for linea in comanda.lineas.all %}<p>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %}<br>{{ linea.indicaciones }}{% endif %}{% if linea.anulada %}<br><strong>ANULADA · {{ linea.motivo_anulacion }}</strong>{% endif %}</p>{% endfor %}
+<button type="button" onclick="window.print()">Imprimir comanda</button>
+</body></html>

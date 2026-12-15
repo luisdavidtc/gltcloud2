@@ -1,0 +1,14 @@
+<h2 class="h5 mb-1">{{ pedido.mesa.nombre }}</h2>
+<p class="small text-body-secondary">{{ pedido.mesero.get_full_name|default:pedido.mesero.username }} · {{ pedido.comensales }} comensales</p>
+<ul class="list-unstyled mb-0">
+{% for linea in lineas %}
+    <li class="salon-linea">
+        <div class="d-flex justify-content-between gap-2">
+            <strong>{{ linea.cantidad }} × {{ linea.nombre }}</strong>
+            <span>{{ request.empresa.moneda }} {{ linea.subtotal|floatformat:2 }}</span>
+        </div>
+        <small class="text-body-secondary">{% if linea.anulada %}Anulada · {{ linea.motivo_anulacion }}{% elif linea.venta_id %}Cobrada{% elif linea.comanda_id %}Enviada{% else %}Sin enviar{% endif %}{% if linea.indicaciones %} · {{ linea.indicaciones }}{% endif %}</small>
+    </li>
+{% empty %}<li class="text-body-secondary">La cuenta está vacía.</li>{% endfor %}
+</ul>
+<div class="d-flex justify-content-between border-top pt-3 mt-3"><strong>Subtotal</strong><strong>{{ request.empresa.moneda }} {{ subtotal|floatformat:2 }}</strong></div>
