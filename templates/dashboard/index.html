@@ -8,6 +8,13 @@
     <p class="text-muted mb-0">Resumen general de la actividad de la empresa</p>
 </div>
 
+{% if pasos_pendientes %}
+<section class="card p-3 mb-3">
+    <h2 class="h5">Completa tu configuración</h2>
+    <p>{{ pasos_pendientes|length }} pasos pendientes</p>
+    <ul>{% for paso in pasos_pendientes %}<li><a href="{% url 'company:onboarding' %}?paso={{ paso.clave }}">{{ paso.titulo }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
 <div class="row g-3">
     {% for kpi in kpis %}
     <div class="col-12 col-sm-6 col-xl-4">

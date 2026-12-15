@@ -11,7 +11,7 @@ from tenants.services import (
 )
 
 from .decorators import superadmin_required
-from .forms import AdminUsuarioForm, generar_password_temporal
+from .forms import AdminUsuarioForm, AsignarPlanForm, generar_password_temporal
 
 
 class ProgramaSelect(forms.Select):
@@ -38,9 +38,11 @@ class SeleccionProgramaForm(forms.Form):
 
 
 class AltaProgramaForm(SeleccionProgramaForm, AdminUsuarioForm):
+    nombre_comercial = forms.CharField(label='Nombre comercial', max_length=150, required=False)
+    plan = AsignarPlanForm.base_fields['plan']
     nit = forms.CharField(label='NIT', max_length=30)
     representante_legal = forms.CharField(label='Representante legal', max_length=150)
-    field_order = ['programa', 'nit', 'representante_legal', 'admin_username', 'admin_email']
+    field_order = ['programa', 'nombre_comercial', 'nit', 'plan', 'representante_legal', 'admin_username', 'admin_email']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -48,7 +50,8 @@ class AltaProgramaForm(SeleccionProgramaForm, AdminUsuarioForm):
             self.fields.pop(nombre)
         self.order_fields(self.field_order)
         ejemplos = {
-            'nit': 'Ej. 901234567-8',
+            'nombre_comercial': 'Ej. El Fogón Paisa',
+            'nit': 'Ej. 901234567',
             'admin_username': 'Ej. admin.empresa',
             'admin_email': 'Ej. acceso@empresa.com',
             'representante_legal': 'Ej. María Fernanda López',
@@ -66,12 +69,12 @@ def alta_programa(request):
         empresa = Empresa(
             programa=datos['programa'], nit=datos['nit'],
             representante_legal=datos['representante_legal'],
-            nombre_comercial=f"Negocio {datos['nit']}",
+            nombre_comercial=datos['nombre_comercial'] or f"Negocio {datos['nit']}",
         )
         propietario = CustomUser(username=datos['admin_username'], email=datos['admin_email'])
         clave = generar_password_temporal()
         try:
-            crear_empresa_con_prueba(empresa, propietario, clave, actor=request.user)
+            crear_empresa_con_prueba(empresa, propietario, clave, actor=request.user, plan=datos['plan'])
         except ProgramaNoDisponible:
             form.add_error('programa', 'Algún módulo de este programa no está disponible en el catálogo.')
         except IdentidadDuplicada:

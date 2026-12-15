@@ -1,0 +1,23 @@
+.alta-inicial { --alta-teal: #00796e; margin: 1rem auto; max-width: 68rem; }
+.alta-tarjeta { border: 1px solid #dce6e3; border-radius: 1rem; padding: clamp(1rem, 4vw, 2.5rem); background: var(--bs-body-bg, #fff); }
+.alta-tarjeta h1 { font-size: clamp(1.45rem, 3vw, 2rem); margin: 1.3rem 0 .5rem; }
+.alta-tarjeta progress { width: 100%; height: .5rem; accent-color: var(--alta-teal); }
+.alta-pasos { list-style: none; display: flex; gap: .65rem; flex-wrap: wrap; padding: 0; margin: 0 0 .7rem; }
+.alta-pasos li { padding: .35rem .6rem; border: 1px solid #dce6e3; border-radius: .55rem; }
+.alta-pasos li[aria-current] { outline: 2px solid var(--alta-teal); }
+.alta-pasos small, .alta-campos small { display: block; }
+.alta-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin: 1.25rem 0; }
+.alta-campos label { display: block; margin-bottom: .3rem; }
+.alta-campos input:not([type="checkbox"]), .alta-campos select { width: 100%; min-height: 2.7rem; }
+.alta-campos .errorlist { color: #b42318; margin: .3rem 0 0; padding-left: 1rem; }
+.alta-resumen { list-style: none; padding: 0; }
+.alta-resumen li { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #dce6e3; }
+.alta-enlaces li { margin-bottom: .4rem; }
+.alta-lote { padding: 1rem; border: 1px solid #dce6e3; border-radius: .65rem; }
+.alta-pie, .alta-pie div { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.alta-pie { padding-top: 1rem; margin-top: 1.5rem; border-top: 1px solid #dce6e3; justify-content: space-between; }
+.alta-primario, .alta-secundario { display: inline-block; border-radius: .5rem; border: 1px solid #dce6e3; padding: .55rem .85rem; text-decoration: none; }
+.alta-primario { background: var(--alta-teal); color: #fff; }
+.alta-secundario { background: var(--bs-body-bg, #fff); color: inherit; }
+.alta-mensaje { border-left: 3px solid var(--alta-teal); padding-left: .7rem; }
+.alta-vista { width: 100%; min-height: 22rem; border: 1px solid #dce6e3; border-radius: .65rem; }

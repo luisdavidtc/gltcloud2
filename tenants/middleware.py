@@ -137,6 +137,14 @@ class EmpresaMiddleware:
                     if redireccion is not None:
                         return redireccion
 
+        if request.empresa is not None and not self._es_ruta_exenta(request.path):
+            from django.urls import reverse
+            from .onboarding import acceso, estado_inicial
+
+            if acceso(request) and request.path != reverse('company:onboarding'):
+                estado = estado_inicial(request.empresa)
+                if estado and not estado.anterior_al_asistente and 'empresa' not in estado.completados:
+                    return redirect('company:onboarding')
         return self.get_response(request)
 
     @staticmethod

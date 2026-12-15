@@ -79,6 +79,13 @@ def _destino_post_login(user, request=None, empresa=None):
         empresa = empresa or user.empresas_accesibles.filter(
             pk=request.session.get('empresa_activa_id'),
         ).first()
+        if empresa and user.es_dueno and user.rol_en(empresa) == 'admin':
+            from tenants.models import AsistenteEmpresa
+
+            if AsistenteEmpresa.objects.filter(
+                empresa=empresa, anterior_al_asistente=False, estado__in=('pendiente', 'progreso'),
+            ).exists():
+                return 'company:onboarding'
         return destino_programa(empresa) or 'dashboard:index'
     return 'dashboard:index'
 

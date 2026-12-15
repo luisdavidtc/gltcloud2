@@ -132,7 +132,7 @@ class _Paginas(Canvas):
 
 def generar_a4(*, empresa, config, titulo, referencia, contraparte, datos_contraparte,
                datos_documento, columnas, pesos, filas, unidades, totales,
-               observaciones=(), firmas=(), condiciones=(), pie=''):
+               observaciones=(), firmas=(), condiciones=(), pie='', tamano_pagina=A4):
     """Dibuja datos y valores ya calculados por el documento que lo invoca."""
     emp = config['empresa']
     branding = config['branding']
@@ -196,8 +196,8 @@ def generar_a4(*, empresa, config, titulo, referencia, contraparte, datos_contra
         ])]
 
     salida = BytesIO()
-    documento = BaseDocTemplate(salida, pagesize=A4, title=f'{titulo} {referencia}', author=nombre)
-    marco = Frame(MARGEN, 54, ANCHO, A4[1] - MARGEN - 54, leftPadding=0, bottomPadding=0,
+    documento = BaseDocTemplate(salida, pagesize=tamano_pagina, title=f'{titulo} {referencia}', author=nombre)
+    marco = Frame(MARGEN, 54, ANCHO, tamano_pagina[1] - MARGEN - 54, leftPadding=0, bottomPadding=0,
                   rightPadding=0, topPadding=0)
     documento.addPageTemplates(PageTemplate(id='a4', frames=[marco]))
     documento.build(contenido, canvasmaker=lambda *a, **k: _Paginas(*a, pie=pie, **k))

@@ -365,3 +365,21 @@ class IntentosRegistroEmpresa(models.Model):
     clave = models.CharField(max_length=96, primary_key=True)
     ventana = models.BigIntegerField(db_index=True)
     total = models.PositiveSmallIntegerField(default=0)
+
+
+class AsistenteEmpresa(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        PROGRESO = 'progreso', 'En progreso'
+        COMPLETADO = 'completado', 'Completado'
+
+    empresa = models.OneToOneField(Empresa, related_name='asistente_inicial', on_delete=models.CASCADE)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
+    paso = models.CharField(max_length=32, default='empresa')
+    completados = models.JSONField(default=list)
+    omitidos = models.JSONField(default=list)
+    finalizado = models.DateTimeField(null=True, blank=True)
+    actualizado = models.DateTimeField(auto_now=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    fecha_corte = models.DateField(null=True, blank=True)
+    anterior_al_asistente = models.BooleanField(default=False)

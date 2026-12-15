@@ -139,7 +139,7 @@ def empresa_list(request):
     busqueda = request.GET.get('q', '').strip()
     estado = request.GET.get('estado', '').strip()
 
-    empresas = Empresa.objects.all()
+    empresas = Empresa.objects.select_related('asistente_inicial')
     if busqueda:
         empresas = empresas.filter(
             Q(nombre_comercial__icontains=busqueda)

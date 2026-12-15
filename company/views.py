@@ -123,6 +123,7 @@ def company_config(request):
         }
 
     contexto = {
+        'onboarding_disponible': es_dueno(request),
         'forms': forms_finales,
         'tab_activa': tab_activa,
         'seccion_activa': 'configuracion_empresa',

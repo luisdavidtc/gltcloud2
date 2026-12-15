@@ -34,6 +34,15 @@ class ProgramaRestauranteTests(TestCase):
         self.client.force_login(duena)
         inicio = reverse('gastronomia:inicio')
         menu = reverse('gastronomia:menu')
+        asistente = reverse('company:onboarding')
+        self.assertRedirects(self.client.get(inicio), asistente)
+        respuesta = self.client.post(asistente, {
+            'accion': 'guardar', 'empresa': str(empresa.pk), 'nombre_comercial': 'La Esquina', 'razon_social': 'La Esquina SAS',
+            'tipo_empresa': 'juridica', 'regimen_tributario': 'comun', 'telefono': '3105550101',
+            'correo': 'ana@example.com', 'direccion': 'Calle 1', 'pais': 'Colombia',
+            'departamento': 'Cundinamarca', 'municipio': 'Chía', 'moneda': 'COP', 'nit_confirmado': 'on',
+        })
+        self.assertRedirects(respuesta, asistente + '?paso=identidad')
         self.assertContains(self.client.get(inicio), 'Configura tu restaurante')
         self.assertRedirects(self.client.post(inicio, {'nombre_comercial': 'La Esquina'}), menu)
         self.assertRedirects(self.client.post(menu, {

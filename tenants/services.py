@@ -9,7 +9,7 @@ from accounts.models import CustomUser
 from platform_admin.models import ConsentimientoAceptado, EmpresaModulo, Modulo, RegistroAuditoria
 
 from .programas import MODULOS_POR_PROGRAMA
-from .models import Empresa, Plan, RegistroEmpresaPendiente, Suscripcion
+from .models import AsistenteEmpresa, Empresa, Plan, RegistroEmpresaPendiente, Suscripcion
 
 MOTIVOS_REGISTRO = (
     ('ventas', 'Ventas'),
@@ -104,7 +104,7 @@ def crear_empresa_con_prueba(
         codigos = modulos_plan_alta(plan)
 
     if not publico and empresa.programa:
-        plan = prueba
+        plan = plan or prueba
         modulos = modulos_de_programa(empresa.programa)
     else:
         modulos = list(Modulo.objects.filter(codigo__in=codigos))
@@ -119,6 +119,8 @@ def crear_empresa_con_prueba(
     propietario.debe_cambiar_password = not publico
     propietario.set_password(password)
     propietario.save()
+    if not publico and empresa.programa:
+        AsistenteEmpresa.objects.create(empresa=empresa, actualizado_por=actor)
 
     if plan is not None:
         ahora = timezone.now()

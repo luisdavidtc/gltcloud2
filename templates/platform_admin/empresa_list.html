@@ -58,7 +58,7 @@
                                 {{ empresa.nombre_comercial }}
                             </a>
                         </td>
-                        <td>{{ empresa.nit }}</td>
+                        <td>{{ empresa.nit }}{% if empresa.asistente_inicial %}<div class="small text-muted">Asistente · {{ empresa.asistente_inicial.get_estado_display }}{% if not empresa.asistente_inicial.anterior_al_asistente %} · {{ empresa.asistente_inicial.paso }}{% endif %}</div>{% endif %}</td>
                         <td>{{ empresa.ciudad|default:"—" }}</td>
                         <td>{{ empresa.suscripcion_actual.plan|default:"Sin plan asignado" }}</td>
                         <td><span class="badge badge-estado-{{ empresa.estado }}">{{ empresa.get_estado_display }}</span></td>

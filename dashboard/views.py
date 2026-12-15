@@ -129,7 +129,11 @@ def index(request):
                 ventas.get(d, {}).get('ganancia', 0) - gastos.get(d, 0) for d in dias_grupo
             )))
 
+    from tenants.onboarding import acceso, estado_inicial
+    from tenants.onboarding_pasos import pendientes
+
     contexto = {
+        'pasos_pendientes': pendientes(empresa, estado_inicial(empresa)) if acceso(request) else [],
         'kpis': kpis,
         'grafico': grafico,
         'desde_input': desde_input, 'hasta_input': hasta_input,

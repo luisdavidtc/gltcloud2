@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Configuración inicial · GLT Cloud{% endblock %}
+{% block page_title %}Configuración inicial{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/onboarding.css' %}">
+<script src="{% static 'js/onboarding.js' %}" defer></script>
+<main class="alta-inicial">
+{% if legacy %}
+    <section class="alta-tarjeta">
+        <h1>Configuración inicial</h1>
+        <p>Revisa los datos y las herramientas de configuración de esta empresa.</p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+            <button class="alta-primario" name="accion" value="reabrir">Abrir asistente</button>
+            <a href="{% url 'company:config' %}">Volver a Configuración</a>
+        </form>
+    </section>
+{% else %}
+    <section class="alta-tarjeta">
+        <nav aria-label="Pasos de configuración">
+            <ol class="alta-pasos">
+                {% for item, estado in fila %}
+                <li{% if item.clave == paso.clave %} aria-current="step"{% endif %}>
+                    {% if obligatorio_listo %}<a href="?paso={{ item.clave }}">{{ item.titulo }}</a>{% else %}{{ item.titulo }}{% endif %}
+                    <small>{% if item.clave == paso.clave %}Actual{% else %}{{ estado }}{% endif %}</small>
+                </li>
+                {% endfor %}
+                <li{% if paso.clave == 'final' %} aria-current="step"{% endif %}>{% if obligatorio_listo %}<a href="?paso=final">Resumen</a>{% else %}Resumen{% endif %}</li>
+            </ol>
+        </nav>
+        <progress value="{{ numero }}" max="{{ total }}" aria-label="Paso {{ numero }} de {{ total }}"></progress>
+        <h1>{{ paso.titulo }}</h1>
+        <p>{{ paso.descripcion }}</p>
+        {% if mensaje %}<p class="alta-mensaje" role="status">{{ mensaje }}</p>{% endif %}
+        {% if paso.clave == 'final' %}
+            <ul class="alta-resumen">
+            {% for item, estado in fila %}<li><a href="?paso={{ item.clave }}">{{ item.titulo }}</a><span>{{ estado }}</span></li>{% endfor %}
+            </ul>
+        {% endif %}
+        {% if enlaces %}
+            <ul class="alta-enlaces">
+                {% for titulo, ruta, consulta in enlaces %}<li><a href="{% url ruta %}{% if consulta %}?{{ consulta }}{% endif %}" target="_blank" rel="noopener">{{ titulo }} <span class="visually-hidden">(se abre en otra pestaña)</span></a></li>{% endfor %}
+            </ul>
+        {% endif %}
+        {% if paso.clave == 'saldos' %}
+            <form method="post" class="alta-lote">
+                {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+                {{ form.as_p }}
+                <button class="alta-secundario" name="accion" value="fecha">Guardar fecha de corte</button>
+            </form>
+            {% if fecha_corte %}
+                <ul class="alta-enlaces mt-3">
+                    <li><a href="{% url 'company:migraciones' %}?apertura=cobrar" target="_blank" rel="noopener">Cuentas por cobrar</a></li>
+                    <li><a href="{% url 'company:migraciones' %}?apertura=pagar" target="_blank" rel="noopener">Cuentas por pagar</a></li>
+                    <li><a href="{% url 'company:migraciones' %}?apertura=tesoreria" target="_blank" rel="noopener">Caja y bancos</a></li>
+                </ul>
+            {% endif %}
+        {% endif %}
+        {% if paso.clave == 'identidad' %}
+            <div class="alta-campos">
+                <div><h2 class="h6">Ticket de 80 mm</h2><iframe class="alta-vista" data-alta-muestra title="Ticket de muestra" src="{% url 'company:onboarding_muestra' 'ticket' %}"></iframe></div>
+                <div><h2 class="h6">PDF tamaño carta</h2><iframe class="alta-vista" data-alta-muestra title="PDF de muestra" src="{% url 'company:onboarding_muestra' 'carta' %}"></iframe></div>
+            </div>
+        {% endif %}
+        {% if paso.clave == 'restaurante' and form %}
+            <form method="post" class="alta-lote">
+                {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+                <div class="alta-campos">{% for campo in form %}<div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}</div>
+                <button class="alta-secundario" name="accion" value="mesas">Crear mesas</button>
+            </form>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}<input type="hidden" name="empresa" value="{{ request.empresa.pk }}">
+            {% if paso.clave == 'empresa' %}
+                {{ form.non_field_errors }}
+                <div class="alta-campos">
+                    {% for campo in form %}<div>{{ campo.label_tag }}{{ campo }}{% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}{{ campo.errors }}</div>{% endfor %}
+                </div>
+            {% endif %}
+            <footer class="alta-pie">
+                {% if anterior %}<a class="alta-secundario" href="?paso={{ anterior.clave }}">Atrás</a>{% endif %}
+                <span>Paso {{ numero }} de {{ total }}</span>
+                <div>
+                {% if paso.clave == 'final' %}
+                    <button class="alta-primario" name="accion" value="finalizar">Finalizar</button>
+                {% elif paso.clave == 'empresa' %}
+                    <button class="alta-primario" name="accion" value="guardar">Guardar y continuar</button>
+                {% else %}
+                    <button class="alta-secundario" name="accion" value="saltar">{% if paso.clave == 'factura' %}Activar más adelante{% else %}Saltar por ahora{% endif %}</button>
+                    {% if paso.clave != 'factura' %}<button class="alta-primario" name="accion" value="guardar">Marcar como listo</button>{% endif %}
+                    <a href="?paso=final">Ir al resumen</a>
+                {% endif %}
+                </div>
+            </footer>
+        </form>
+    </section>
+{% endif %}
+</main>
+{% endblock %}

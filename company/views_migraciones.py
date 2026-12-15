@@ -51,15 +51,43 @@ def _empresa(request):
 @require_http_methods(['GET', 'HEAD', 'POST'])
 def inicio(request):
     empresa = _empresa(request)
-    form = ArchivoMigracionForm(request.POST, request.FILES) if request.method == 'POST' else ArchivoMigracionForm()
+    apertura = request.GET.get('apertura')
+    inicial = {}
+    if apertura in (T.COBRAR, T.PAGAR, T.TESORERIA):
+        from tenants.onboarding import acceso, estado_inicial
+
+        estado = estado_inicial(empresa) if acceso(request) else None
+        if not estado or not estado.fecha_corte or 'empresa' not in estado.completados:
+            raise PermissionDenied
+        inicial = {'tipo': apertura, 'fecha_corte': estado.fecha_corte}
+    form = ArchivoMigracionForm(
+        request.POST if request.method == 'POST' else None, request.FILES or None, initial=inicial,
+    )
+    for campo in inicial:
+        form.fields[campo].disabled = True
     if request.method == 'POST' and form.is_valid():
         datos = form.cleaned_data
         archivo = datos['archivo']
         try:
-            lote, creado = cargar_lote(
-                empresa, request.user, datos['tipo'], archivo.name,
-                archivo.read(MAX_ARCHIVO + 1), datos['fecha_corte'],
-            )
+            if inicial:
+                from tenants.models import Empresa
+                from tenants.onboarding import estado_inicial
+
+                with transaction.atomic():
+                    Empresa.objects.select_for_update().get(pk=empresa.pk)
+                    if estado_inicial(empresa).fecha_corte != datos['fecha_corte']:
+                        raise ValueError('Cambió la fecha de corte. Recarga esta página antes de cargar el archivo.')
+                    lote, creado = cargar_lote(
+                        empresa, request.user, datos['tipo'], archivo.name,
+                        archivo.read(MAX_ARCHIVO + 1), datos['fecha_corte'],
+                    )
+                    if lote.fecha_corte != datos['fecha_corte']:
+                        raise ValueError('Ya existe un lote de este archivo con otra fecha de corte.')
+            else:
+                lote, creado = cargar_lote(
+                    empresa, request.user, datos['tipo'], archivo.name,
+                    archivo.read(MAX_ARCHIVO + 1), datos['fecha_corte'],
+                )
         except ValueError as exc:
             form.add_error(None, str(exc))
         else:
