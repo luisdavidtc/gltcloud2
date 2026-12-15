@@ -11,6 +11,7 @@ from django.db import close_old_connections, connection
 from django.test import Client as ClienteWeb, TransactionTestCase
 from django.urls import reverse
 
+from cashregister.denominations import DENOMINACIONES
 from cashregister.models import CashSession
 from clients.models import Client
 from company.models import Company
@@ -32,7 +33,10 @@ class ConsumoConcurrenteTests(TransactionTestCase):
             modulo, _ = Modulo.objects.get_or_create(codigo=codigo, defaults={'nombre': codigo})
             EmpresaModulo.objects.get_or_create(empresa=empresa, modulo=modulo)
         usuario = get_user_model().objects.create_user('admin-gastro', role='admin', empresa=empresa)
-        CashSession.objects.create(empresa=empresa, usuario=usuario, saldo_inicial=0)
+        CashSession.objects.create(
+            empresa=empresa, usuario=usuario, saldo_inicial=0,
+            apertura_denominaciones={str(denominacion): 0 for denominacion in DENOMINACIONES},
+        )
         cliente = Client.objects.create(empresa=empresa, nombre='Consumidor', documento='200')
         metodo = Company.para_empresa(empresa).metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
         categoria = Category.objects.create(empresa=empresa, nombre='Comidas')
