@@ -121,3 +121,38 @@ class PlatoMenu(models.Model):
         'inventory.ProductoEmpresa', on_delete=models.CASCADE, related_name='plato_menu',
     )
     visible = models.BooleanField(default=True)
+
+
+class PoliticaStockReceta(models.TextChoices):
+    ALERTA = 'alerta', 'Permitir con alerta'
+    CONFIRMAR = 'confirmar', 'Pedir confirmación'
+    BLOQUEAR = 'bloquear', 'Bloquear la venta'
+
+
+class ConfiguracionConsumo(models.Model):
+    empresa = models.OneToOneField('tenants.Empresa', on_delete=models.CASCADE)
+    politica = models.CharField(max_length=12, choices=PoliticaStockReceta.choices, default=PoliticaStockReceta.ALERTA)
+    bodega = models.ForeignKey('inventory.Bodega', on_delete=models.PROTECT, blank=True, null=True)
+
+
+class DescuentoPorReceta(models.Model):
+    producto_empresa = models.OneToOneField('inventory.ProductoEmpresa', on_delete=models.CASCADE)
+
+
+class ConsumoRecetaPOS(models.Model):
+    item = models.OneToOneField('sales.SaleItem', on_delete=models.PROTECT, related_name='consumo_receta')
+    version = models.ForeignKey(VersionReceta, on_delete=models.PROTECT)
+    versiones = models.JSONField(default=dict)
+    reintegrado = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+
+
+class SolicitudVentaReceta(models.Model):
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.PROTECT)
+    usuario = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT)
+    token = models.CharField(max_length=32)
+    venta = models.OneToOneField('sales.Sale', on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('empresa', 'usuario', 'token'), name='gastro_pos_token_unico'),
+        ]

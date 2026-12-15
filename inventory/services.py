@@ -55,7 +55,7 @@ def registrar_entrada_inventario(producto, empresa, cantidad, costo_unitario, *,
     costo_anterior = pe.costo_promedio or Decimal('0')
 
     nuevo_stock = stock_anterior + cantidad
-    if nuevo_stock > 0:
+    if nuevo_stock > 0 and stock_anterior >= 0:
         nuevo_costo = (
             (stock_anterior * costo_anterior) + (cantidad * costo_unitario)
         ) / nuevo_stock
@@ -631,7 +631,7 @@ def cancelar_conteo(conteo, usuario, empresa):
 
 def registrar_movimiento(empresa, producto, origen, delta, stock_anterior, stock_posterior, *,
                          costo=0, documento='', detalle='', usuario=None, ajuste=None, clave='',
-                         bodega=None, estricta=False, costo_promedio=None):
+                         bodega=None, estricta=False, costo_promedio=None, permitir_negativo=False):
     """Inserta el movimiento en el historial Y reparte el cambio entre las
     bodegas (ver `inventory.bodegas.aplicar_delta`). No toca el stock total:
     eso ya lo hizo quien llama. No hace nada si `delta` es 0 o si ya existe un
@@ -652,7 +652,7 @@ def registrar_movimiento(empresa, producto, origen, delta, stock_anterior, stock
         if previo is not None:
             return previo
     partes = bodegas_services.aplicar_delta(
-        empresa, producto, Decimal(delta), Decimal(stock_anterior), bodega=bodega, estricta=estricta)
+        empresa, producto, Decimal(delta), Decimal(stock_anterior), bodega=bodega, estricta=estricta, permitir_negativo=permitir_negativo)
     costo = Decimal(costo or 0).quantize(Decimal('0.01'))
     filas, total = [], Decimal(stock_anterior)
     for i, (b, parte, antes_b, despues_b) in enumerate(partes):

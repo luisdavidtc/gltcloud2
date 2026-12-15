@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block page_title %}Consumo teórico por ingrediente{% endblock %}
+{% block content %}
+<section class="card card-body mb-3">
+    <h1 class="h4">Consumo teórico por ingrediente</h1>
+    <form method="get" class="d-flex flex-wrap align-items-end gap-3 mb-3">
+        <div><label class="form-label" for="consumo-local">Local</label>
+            <select class="form-select" name="sucursal" id="consumo-local">
+                {% for item in locales %}<option value="{{ item.pk }}"{% if item.pk == local.pk %} selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}
+            </select></div>
+        <div>{{ consulta.bodega.label_tag }}{{ consulta.bodega }}{{ consulta.bodega.errors }}</div>
+        <div>{{ consulta.desde.label_tag }}{{ consulta.desde }}</div><div>{{ consulta.hasta.label_tag }}{{ consulta.hasta }}{{ consulta.hasta.errors }}</div>
+        <button class="btn btn-primary">Filtrar</button><button class="btn btn-outline-secondary" name="exportar" value="xlsx">Exportar Excel</button>
+    </form>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Insumo</th><th>Bodega</th><th>Movimiento</th><th>Cantidad</th></tr></thead>
+        <tbody>{% for fila in filas %}<tr>
+            <td>{{ fila.producto__nombre }}</td><td>{{ fila.bodega__nombre|default:"—" }}</td>
+            <td>{% if fila.origen == 'consumo_receta' %}Consumo por receta{% else %}Reversa de consumo{% endif %}</td>
+            <td>{{ fila.unidades|floatformat:"-3" }} {{ fila.producto__unidad_medida }}</td>
+        </tr>{% empty %}<tr><td colspan="4">No hay movimientos para estos filtros.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section class="card card-body">
+    <h2 class="h5">Existencias negativas actuales</h2>
+    <ul class="mb-0">
+        {% for fila in negativos %}<li>{{ fila.producto.nombre }} · {{ fila.bodega.nombre }} · {{ fila.stock|floatformat:"-3" }}</li>
+        {% empty %}<li>No hay existencias negativas en las bodegas seleccionadas.</li>{% endfor %}
+    </ul>
+</section>
+{% endblock %}

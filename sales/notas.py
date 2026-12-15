@@ -108,7 +108,7 @@ def _ya_emitida(empresa, token):
 
 
 @transaction.atomic
-def crear_nota_credito(venta, usuario, devoluciones, motivo, detalle='', metodo=None, reingresa_stock=True, token=''):
+def crear_nota_credito(venta, usuario, devoluciones, motivo, detalle='', metodo=None, reingresa_stock=True, token='', *, reingresa_receta=False):
     """`devoluciones`: {id_de_SaleItem: cantidad}. Devuelve la `NotaVenta`."""
     previa = _ya_emitida(venta.empresa, token)
     if previa is not None:
@@ -164,21 +164,29 @@ def crear_nota_credito(venta, usuario, devoluciones, motivo, detalle='', metodo=
         aplicado = min(valor, credito.saldo_pendiente)
     reembolso = valor - aplicado
     metodo = _validar_metodo(empresa, metodo, reembolso > 0, 'devolver el dinero al cliente')
+    from gastronomia.consumo_venta import reintegrar_receta_nota
+    from gastronomia.models import ConsumoRecetaPOS
+
     reingresa_stock = reingresa_stock and any(item.movio_inventario for item, _ in lineas)
+    reingresa_receta = reingresa_receta and ConsumoRecetaPOS.objects.filter(
+        item_id__in=[item.pk for item, _ in lineas],
+    ).exists()
     if reingresa_stock and hasattr(venta, 'orden_servicio'):
         reingresa_stock = False                                  # los repuestos de una reparación no vuelven por aquí
-    if reingresa_stock and inventario.conteo_abierto(empresa) is not None:
+    if (reingresa_stock or reingresa_receta) and inventario.conteo_abierto(empresa) is not None:
         raise ValueError(inventario.MENSAJE_CONTEO_ABIERTO)
 
     nota = NotaVenta.objects.create(
         empresa=empresa, venta=venta, tipo=NotaVenta.Tipo.CREDITO, consecutivo=_siguiente_consecutivo(empresa, NotaVenta.Tipo.CREDITO),
         motivo=motivo, detalle=detalle.strip(), valor=valor, valor_a_cartera=aplicado,
-        metodo_pago=metodo if reembolso > 0 else None, reingresa_stock=reingresa_stock, usuario=usuario, token=token or None)
+        metodo_pago=metodo if reembolso > 0 else None, reingresa_stock=reingresa_stock or reingresa_receta, usuario=usuario, token=token or None)
     for item, cant, unitario, sub in detalle_lineas:
         NotaVentaItem.objects.create(nota=nota, item_venta=item, producto=item.producto, cantidad=cant,
                                      valor_unitario=unitario, subtotal=sub)
         if _devuelto(item) >= item.cantidad:
             garantias.anular_de_item(item)                       # devuelto por completo: la garantía deja de aplicar
+        if reingresa_receta:
+            reintegrar_receta_nota(nota, item, cant, usuario)
         if reingresa_stock and item.movio_inventario:
             pe = item.producto.para_empresa(empresa)
             pe.stock += cant

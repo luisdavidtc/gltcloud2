@@ -407,6 +407,10 @@ def _render_pos(request, template_name, contexto):
         raise PermissionDenied("No hay una empresa activa.")
     contexto = dict(contexto)
     contexto['titulo'] = 'POS'
+    from uuid import uuid4
+
+    if empresa_tiene_modulo(empresa, 'gastronomia'):
+        contexto['token_receta_pos'] = request.POST.get('token_receta_pos', '')[:32] or uuid4().hex
     return render(request, template_name, contexto)
 
 
@@ -472,9 +476,14 @@ def sale_create(request):
         from .pos_documentos import guardar_documento_pos
         return guardar_documento_pos(request)
     empresa = obtener_empresa_actual(request)
-    from core.modulos import empresa_tiene_modulo
+
+    from gastronomia.consumo_venta import ConfirmarFaltantes, consumir_receta
+    from gastronomia.models import DescuentoPorReceta, SolicitudVentaReceta
 
     consumo_gastronomico = request.method == 'POST' and empresa_tiene_modulo(empresa, 'gastronomia')
+    confirmar_faltantes = False
+    token_receta = request.POST.get('token_receta_pos', '')[:32] if consumo_gastronomico else ''
+    avisos_receta = []
     if conteo_abierto(empresa) is not None:
         messages.error(request, MENSAJE_CONTEO_ABIERTO)
         return redirect('sales:sale_list')
@@ -521,12 +530,25 @@ def sale_create(request):
 
                     from .cupones import aplicar_cupon
 
+                    if consumo_gastronomico:
+                        type(empresa).objects.select_for_update().get(pk=empresa.pk)
+                    if token_receta:
+                        previa = SolicitudVentaReceta.objects.filter(
+                            empresa=empresa, usuario=request.user, token=token_receta,
+                        ).first()
+                        if previa:
+                            return redirect('sales:sale_detail', pk=previa.venta_id)
+
                     venta = form.save(commit=False)
                     venta.empresa = empresa
                     venta.vendedor = request.user
                     venta.sesion_caja = sesion_caja
                     venta.estado = Sale.Estado.COMPLETADA
                     venta.save()
+                    if token_receta:
+                        SolicitudVentaReceta.objects.create(
+                            empresa=empresa, usuario=request.user, token=token_receta, venta=venta,
+                        )
                     # Asigna el consecutivo de facturación al confirmar la venta.
                     # select_for_update() dentro del método bloquea la fila de
                     # InvoiceSettings para que dos ventas concurrentes nunca
@@ -557,7 +579,10 @@ def sale_create(request):
 
                         # Validar stock disponible (stock real por empresa).
                         producto_empresa = pe
-                        if producto.inventariable and cantidad > producto_empresa.stock:
+                        por_receta = consumo_gastronomico and DescuentoPorReceta.objects.filter(
+                            producto_empresa=producto_empresa,
+                        ).exists()
+                        if not por_receta and producto.inventariable and cantidad > producto_empresa.stock:
                             raise ValueError(
                                 f'Stock insuficiente para "{producto.nombre}". '
                                 f'Disponible: {producto_empresa.stock}, solicitado: {cantidad}.'
@@ -608,12 +633,17 @@ def sale_create(request):
                             precio_compra=producto_empresa.precio_compra,
                             descuento=desc,
                             iva_porcentaje=iva_pct_item,
-                            movio_inventario=producto.inventariable,
+                            movio_inventario=producto.inventariable and not por_receta,
                         )
                         item.save()
 
                         # Descontar stock (real, por empresa)
-                        if producto.inventariable:
+                        if por_receta:
+                            avisos_receta.extend(consumir_receta(
+                                item, producto_empresa, request.user,
+                                confirmado=request.POST.get('confirmar_stock_receta') == 'on',
+                            ))
+                        elif producto.inventariable:
                             producto_empresa.stock -= cantidad
                             producto_empresa.save(update_fields=['stock'])
                             inventory_services.registrar_movimiento_pe(
@@ -621,10 +651,6 @@ def sale_create(request):
                                 costo=producto_empresa.costo_promedio, documento=venta.numero,
                                 detalle='Venta', clave=f'venta:{item.pk}',
                             )
-                        elif consumo_gastronomico:
-                            from gastronomia.consumo_venta import consumir_receta
-
-                            consumir_receta(item, producto_empresa, request.user)
 
                     # Recalcular totales en el servidor (fuente de verdad)
                     items = list(venta.items.select_related('producto'))
@@ -730,6 +756,8 @@ def sale_create(request):
                     _registrar_efectivo_recibido(venta, request.POST.get('efectivo_recibido'))
                     cashregister_services.registrar_venta_en_caja(venta)
 
+                for aviso in dict.fromkeys(avisos_receta):
+                    messages.warning(request, aviso)
                 if es_credito:
                     messages.success(
                         request,
@@ -746,6 +774,9 @@ def sale_create(request):
                     request.session['pos_venta_exitosa'] = venta.pk
                     return redirect('sales:sale_create')
                 return redirect('sales:sale_detail', pk=venta.pk)
+            except ConfirmarFaltantes as e:
+                confirmar_faltantes = True
+                messages.warning(request, str(e))
             except ValueError as e:
                 messages.error(request, str(e))
         else:
@@ -796,6 +827,7 @@ def sale_create(request):
             whatsapp_manual = f'https://wa.me/{telefono}?' + urlencode({'text': agradecimiento_whatsapp})
     contexto = {
         'venta_exitosa': venta_exitosa,
+        'confirmar_faltantes_receta': confirmar_faltantes,
         'denominaciones_cierre_pos': DENOMINACIONES,
         'imprimir_pos': PrintSettings.objects.filter(
             company__empresa=empresa, auto_imprimir_pos=True,
@@ -829,7 +861,7 @@ def sale_detail(request, pk):
     config = obtener_configuracion_empresa(empresa)
     contexto = {
         'venta': venta,
-        'items': venta.items.select_related('producto').all(),
+        'items': venta.items.select_related('producto', 'consumo_receta__version').all(),
         'facturacion': config['facturacion'],
         'ventas_cfg': config['ventas_cfg'],
         # Venta generada desde una orden de servicio técnico: se facturan

@@ -39,6 +39,8 @@ TIPOS = [
     ('ajuste', 'Ajuste'),
     ('traslado', 'Traslado'),
     ('baja', 'Baja'),
+    ('consumo_receta', 'Consumo por receta'),
+    ('reversa_receta', 'Reversa de consumo'),
     ('saldo_inicial', 'Saldo inicial'),
 ]
 TIPOS_DICT = dict(TIPOS)
@@ -51,6 +53,8 @@ _MOTIVOS_BAJA = ('dano', 'vencimiento', 'perdida', 'uso_interno', 'muestra')
 def clasificar(mov):
     """Tipo de Kardex (compra, venta, devolución, ajuste, traslado, baja…)."""
     o = mov.origen
+    if o in (_O.CONSUMO_RECETA, _O.REVERSA_RECETA):
+        return o
     if o == _O.COMPRA:
         return 'compra'
     if o in (_O.VENTA, _O.TIENDA):

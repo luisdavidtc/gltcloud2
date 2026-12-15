@@ -208,7 +208,7 @@ def conciliar_producto(empresa, producto, total):
         sobra = -diff
         orden = sorted(filas.values(), key=lambda f: (f.bodega_id != principal.pk, -f.stock, f.bodega_id))
         for f in orden:
-            tomar = min(f.stock, sobra)
+            tomar = min(max(f.stock, 0), sobra)
             if tomar:
                 f.stock -= tomar
                 f.save(update_fields=['stock', 'actualizado'])
@@ -231,7 +231,7 @@ def conciliar_empresa(empresa):
             conciliar_producto(empresa, pe.producto, pe.stock)
 
 
-def aplicar_delta(empresa, producto, delta, total_anterior, *, bodega=None, estricta=False):
+def aplicar_delta(empresa, producto, delta, total_anterior, *, bodega=None, estricta=False, permitir_negativo=False):
     """Reparte un cambio de stock `delta` (con signo) entre las bodegas y lo
     aplica. `total_anterior` es el stock total ANTES del cambio.
 
@@ -246,7 +246,11 @@ def aplicar_delta(empresa, producto, delta, total_anterior, *, bodega=None, estr
     if bodega is not None and bodega.empresa_id != empresa.pk:
         raise ValueError('La bodega no pertenece a esta empresa.')
 
-    if delta > 0:
+    if permitir_negativo and delta < 0:
+        if bodega is None or not bodega.activa or not estricta:
+            raise ValueError('El consumo con faltantes requiere una bodega activa y explícita.')
+        partes = [(bodega, delta)]
+    elif delta > 0:
         if bodega is not None and not bodega.activa and estricta:
             raise ValueError(f'La bodega "{bodega.nombre}" está desactivada: elige otra para la entrada.')
         destino = bodega if (bodega is not None and bodega.activa) else principal
@@ -265,7 +269,7 @@ def aplicar_delta(empresa, producto, delta, total_anterior, *, bodega=None, estr
         partes = []
         for b in orden:
             f = filas.get(b.pk)
-            tomar = min(f.stock if f else 0, restante)
+            tomar = min(max(f.stock, 0) if f else 0, restante)
             if tomar:
                 partes.append((b, -tomar))
                 restante -= tomar

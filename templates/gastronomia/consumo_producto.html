@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Consumo de inventario · {{ producto.producto.nombre }}{% endblock %}
+{% block page_title %}Consumo de inventario{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-consumo.css' %}">{% endblock %}
+{% block content %}
+<div class="gastro-consumo">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">{{ producto.producto.nombre }}</h1>
+            <p class="text-body-secondary mb-0">{% if vigente %}Receta v{{ vigente.numero }} vigente{% else %}Sin receta vigente{% endif %}</p>
+        </div>
+        <a href="{% url 'gastronomia:recetas' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a recetas</a>
+    </header>
+    <div class="gastro-consumo-columnas">
+        <div class="d-grid gap-3">
+            <section class="card gastro-consumo-tarjeta">
+                <h2 class="h5 mb-3">Descuento de inventario</h2>
+                <p class="text-body-secondary">{% if modo_receta %}Por receta · el POS descuenta los ingredientes de la receta vigente.{% else %}Producto directo · el POS aplica el descuento habitual del producto.{% endif %}</p>
+                {% if puede_editar %}
+                    <form method="post" class="gastro-consumo-form">
+                        {% csrf_token %}
+                        {{ ajustes.as_p }}
+                        <div><button class="btn btn-primary">Guardar configuración</button></div>
+                    </form>
+                {% endif %}
+                <hr>
+                <h3 class="h6">Simular consumo</h3>
+                <form method="get" class="gastro-consumo-form row g-2">
+                    <div class="col-sm-5">{{ consulta.cantidad.label_tag }}{{ consulta.cantidad }}{{ consulta.cantidad.errors }}</div>
+                    <div class="col-sm-7">{{ consulta.bodega.label_tag }}{{ consulta.bodega }}{{ consulta.bodega.errors }}</div>
+                    {% for campo in consulta %}{% if campo.name != 'cantidad' and campo.name != 'bodega' %}{{ campo.as_hidden }}{% endif %}{% endfor %}
+                    <div><button class="btn btn-outline-primary">Simular consumo</button></div>
+                </form>
+            </section>
+
+            <section class="card gastro-consumo-tarjeta">
+                <h2 class="h5">Resultado de la simulación</h2>
+                {% if error %}<p class="alert alert-warning">{{ error }}</p>{% endif %}
+                {% if simulacion %}
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead><tr><th>Ingrediente</th><th>Necesita</th><th>Hay</th><th>Estado</th></tr></thead>
+                        <tbody>
+                        {% for fila in simulacion %}
+                            <tr>
+                                <td>{{ fila.pe.producto.nombre }}</td>
+                                <td>{{ fila.requiere|floatformat:"-3" }} {{ fila.pe.producto.unidad_medida }}</td>
+                                <td>{{ fila.hay|floatformat:"-3" }} {{ fila.pe.producto.unidad_medida }}</td>
+                                <td>{% if fila.falta %}<span class="text-danger">Falta {{ fila.falta|floatformat:"-3" }} {{ fila.pe.producto.unidad_medida }}</span>{% elif fila.bajo %}<span class="text-warning-emphasis">Queda bajo</span>{% else %}<span class="text-success">Alcanza</span>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mb-0 mt-3 text-body-secondary">Porciones completas estimadas con las existencias actuales: {{ maximo }}.</p>
+                {% elif not error %}<p class="text-body-secondary mb-0">Publica una receta para calcular sus ingredientes.</p>{% endif %}
+            </section>
+        </div>
+
+        <section class="card gastro-consumo-tarjeta">
+            <h2 class="h5">Kardex{% if ingrediente %} · {{ ingrediente.producto.nombre }}{% endif %}</h2>
+            <p class="text-body-secondary">{{ request.empresa.nombre_comercial }}{% if bodega %} · {{ bodega.nombre }}{% endif %}</p>
+            <form method="get" class="gastro-consumo-form row g-2 mb-3">
+                {{ consulta.cantidad.as_hidden }}{{ consulta.bodega.as_hidden }}
+                <div class="col-md">{{ consulta.ingrediente.label_tag }}{{ consulta.ingrediente }}</div>
+                <div class="col-md">{{ consulta.desde.label_tag }}{{ consulta.desde }}</div>
+                <div class="col-md">{{ consulta.hasta.label_tag }}{{ consulta.hasta }}</div>
+                {{ consulta.hasta.errors }}
+                <div class="col-md-auto align-self-end"><button class="btn btn-outline-secondary">Filtrar</button></div>
+            </form>
+            {% if ingrediente %}
+            <div class="table-responsive">
+                <table class="table gastro-consumo-kardex">
+                    <thead><tr><th>Fecha</th><th>Documento</th><th>Tipo</th><th>Entrada</th><th>Salida</th><th>Costo unit.</th><th>Saldo</th><th>Valorizado</th></tr></thead>
+                    <tbody>
+                    {% for fila in tabla.filas|slice:"-30:" %}
+                    <tr>
+                        <td>{{ fila.fecha|date:"d M H:i" }}</td><td>{{ fila.documento|default:"—" }}</td>
+                        <td>{{ fila.tipo_label }}</td><td>{{ fila.entrada|default:"—" }}</td><td>{{ fila.salida|default:"—" }}</td>
+                        <td>{{ fila.costo_unitario|floatformat:2 }}</td><td>{{ fila.saldo_unidades }}</td><td>{{ fila.saldo_valor|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="8">No hay movimientos para este período.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if stock_ingrediente < ingrediente.stock_minimo %}
+            <p class="alert alert-warning">{{ ingrediente.producto.nombre }} está por debajo del mínimo ({{ ingrediente.stock_minimo|floatformat:"-3" }} {{ ingrediente.producto.unidad_medida }}).</p>
+            {% endif %}
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary" href="{% url 'inventory:kardex_exportar' 'xlsx' %}?{{ query }}">Exportar Excel</a>
+                <a class="btn btn-outline-secondary" href="{% url 'inventory:kardex' %}?{{ query }}">Ver Kardex completo</a>
+                <a class="btn btn-outline-secondary" href="{% url 'gastronomia:consumo_teorico' %}?{{ query }}">Consumo teórico por ingrediente</a>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}
