@@ -19,7 +19,7 @@ from tenants.models import Empresa
 
 from .forms import ConfiguracionForm, FefoForm, IngredientesFormSet, InsumoForm, LoteForm, RecetaForm, productos_de
 from .lotes import estado_existencias, existencias_de, guardar_lote, proponer_fefo
-from .models import ConfiguracionGastronomica, FichaInsumo, LoteGastronomico, VersionReceta
+from .models import ConfiguracionGastronomica, ConfiguracionSalon, FichaInsumo, LoteGastronomico, VersionReceta
 from .recetas import publicar_receta
 
 
@@ -36,7 +36,8 @@ def empresa_autorizada(request, privilegio):
 def panel(request):
     empresa = empresa_autorizada(request, 'gastronomia.panel')
     config = ConfiguracionGastronomica.objects.filter(empresa=empresa).first()
-    return render(request, 'gastronomia/panel.html', {'config': config, 'seccion_activa': 'gastronomia'})
+    return render(request, 'gastronomia/panel.html', {'config': config, 'salon_activo': ConfiguracionSalon.objects.filter(empresa=empresa, activo=True).exists(),
+                    'seccion_activa': 'gastronomia'})
 
 
 @login_required

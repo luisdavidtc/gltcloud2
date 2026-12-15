@@ -1,0 +1,17 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<header class="salon-cabecera"><h1>Cobrar · {{ pedido.mesa.nombre }}</h1><a href="{% url 'gastronomia:cuenta_salon' pedido.pk %}">Volver a cuenta</a></header>
+<section class="salon-tarjeta col-lg-7">
+    <p><strong>Pendiente:</strong> {{ request.empresa.moneda }} {{ pendiente|floatformat:2 }}</p>
+    {% if not sesion %}<p class="alert alert-warning">Abre una caja antes de cobrar la cuenta.</p>
+    {% elif not habilitado %}<p class="alert alert-warning">Envía primero los platos a preparación.</p>
+    {% else %}
+    <form method="post" class="salon-form">
+        {% csrf_token %}
+        <p class="text-body-secondary">Selecciona todos los platos para cobrar la cuenta completa o algunos para hacer un cobro separado.</p>
+        {{ form.as_p }}
+        <button class="btn btn-primary">Registrar cobro</button>
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<header class="salon-cabecera"><h1>Comandas · {{ estacion }}</h1><a href="{% url 'gastronomia:tablero_salon' %}">Volver al salón</a></header>
+<div class="row g-3" data-salon-comandas>
+    {% for comanda in comandas %}
+    <div class="col-md-6 col-xl-4"><article class="salon-tarjeta">
+        <h2 class="h5">Comanda #{{ comanda.pk }} · Ronda {{ comanda.ronda }}</h2>
+        <p>{{ comanda.creada|date:"H:i" }} · {{ comanda.mesero.username }}</p>
+        <ul>
+            {% for linea in comanda.lineas.all %}
+                <li>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %} · {{ linea.indicaciones }}{% endif %}
+                {% if linea.anulada %}<strong class="text-danger d-block">Anulada · {{ linea.motivo_anulacion }}</strong>{% endif %}</li>
+            {% endfor %}
+        </ul>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:ticket_salon' comanda.pk %}">Ticket 80 mm</a>
+    </article></div>
+    {% empty %}<p class="text-body-secondary">No hay comandas de hoy para esta estación.</p>{% endfor %}
+</div>
+{% endblock %}

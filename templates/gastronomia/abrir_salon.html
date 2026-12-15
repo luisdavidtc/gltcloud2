@@ -1,0 +1,11 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<form method="post" class="salon-tarjeta salon-form col-md-6">
+    {% csrf_token %}
+    <h1 class="h4">Abrir cuenta · {{ mesa.nombre }}</h1>
+    <p class="text-body-secondary">{{ mesa.zona }} · Capacidad {{ mesa.capacidad }}</p>
+    {{ form.as_p }}
+    <button class="btn btn-primary">Abrir cuenta</button>
+    <a class="btn btn-outline-secondary" href="{% url 'gastronomia:tablero_salon' %}">Volver al salón</a>
+</form>
+{% endblock %}

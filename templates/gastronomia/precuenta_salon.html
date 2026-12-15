@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precuenta {{ pedido.pk }}</title><style>
+@page {margin:4mm} body {max-width:72mm;margin:0 auto;color:#000;font:12px monospace}
+@media print {button,a{display:none}body{margin:0}}
+</style></head><body>
+<h1>Precuenta #{{ pedido.pk }}</h1>
+<p>{{ request.empresa.nombre_comercial }} · {{ pedido.mesa.nombre }}</p>
+<p>Documento informativo de consumo</p>
+{% for linea in lineas %}{% if not linea.anulada %}<p>{{ linea.cantidad }} × {{ linea.nombre }} · {{ request.empresa.moneda }} {{ linea.subtotal|floatformat:2 }}</p>{% endif %}{% endfor %}
+<p><strong>Subtotal · {{ request.empresa.moneda }} {{ subtotal|floatformat:2 }}</strong></p>
+<button type="button" onclick="window.print()">Imprimir precuenta</button>
+<a href="{% url 'gastronomia:cuenta_salon' pedido.pk %}">Volver a cuenta</a>
+</body></html>

@@ -1,0 +1,49 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<header class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0">Configurar salón</h1>
+    {% if config.activo %}<a class="btn btn-outline-primary" href="{% url 'gastronomia:tablero_salon' %}">Abrir salón</a>{% endif %}
+</header>
+<form method="post" class="salon-tarjeta mb-3">
+    {% csrf_token %}
+    <h2 class="h5">Disponibilidad en {{ request.empresa.nombre_comercial }}</h2>
+    <input type="hidden" name="accion" value="config">
+    {% if config.activo %}
+        <button class="btn btn-outline-secondary" name="activo" value="0">Desactivar salón</button>
+    {% else %}
+        <button class="btn btn-primary" name="activo" value="1">Habilitar salón</button>
+    {% endif %}
+</form>
+<div class="row g-3">
+    <div class="col-md-6">
+        <section class="salon-tarjeta">
+            <h2 class="h5">Zonas</h2>
+            <ul class="list-group list-group-flush mb-3">
+                {% for zona in zonas %}<li class="list-group-item"><a href="?zona={{ zona.pk }}">{{ zona.nombre }}</a> · {% if zona.activa %}Activa{% else %}Inactiva{% endif %}</li>
+                {% empty %}<li class="list-group-item">Aún no hay zonas configuradas.</li>{% endfor %}
+            </ul>
+            <form method="post" class="salon-form">
+                {% csrf_token %}
+                <input type="hidden" name="pk" value="{{ zona_form.instance.pk|default:'' }}">
+                {{ zona_form.as_p }}
+                <button class="btn btn-primary" name="accion" value="zona">{% if zona_form.instance.pk %}Guardar zona{% else %}Crear zona{% endif %}</button>
+            </form>
+        </section>
+    </div>
+    <div class="col-md-6">
+        <section class="salon-tarjeta">
+            <h2 class="h5">Mesas</h2>
+            <ul class="list-group list-group-flush mb-3">
+                {% for mesa in mesas %}<li class="list-group-item"><a href="?mesa={{ mesa.pk }}">{{ mesa.nombre }}</a> · {{ mesa.zona }} · {{ mesa.capacidad }} personas {% if not mesa.activa %}· Inactiva{% endif %}</li>
+                {% empty %}<li class="list-group-item">Aún no hay mesas configuradas.</li>{% endfor %}
+            </ul>
+            <form method="post" class="salon-form">
+                {% csrf_token %}
+                <input type="hidden" name="pk" value="{{ mesa_form.instance.pk|default:'' }}">
+                {{ mesa_form.as_p }}
+                <button class="btn btn-primary" name="accion" value="mesa">{% if mesa_form.instance.pk %}Guardar mesa{% else %}Crear mesa{% endif %}</button>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
