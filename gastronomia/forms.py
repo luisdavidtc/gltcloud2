@@ -42,6 +42,8 @@ class RecetaForm(forms.Form):
             self.fields['producto'].initial = producto
             self.fields['producto'].disabled = True
         self.fields['producto'].queryset = productos
+        for campo in self.fields.values():
+            campo.widget.attrs['class'] = 'form-select' if isinstance(campo.widget, forms.Select) else 'form-control'
 
 
 class IngredienteForm(forms.Form):
@@ -54,6 +56,8 @@ class IngredienteForm(forms.Form):
     def __init__(self, *args, empresa, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['ingrediente'].queryset = productos_de(empresa)
+        for campo in self.fields.values():
+            campo.widget.attrs['class'] = 'form-select' if isinstance(campo.widget, forms.Select) else 'form-control'
 
 
 IngredientesFormSet = formset_factory(IngredienteForm, extra=0, min_num=1, max_num=60,

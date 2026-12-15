@@ -1,11 +1,13 @@
 from datetime import timedelta
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
@@ -131,6 +133,25 @@ def receta_form(request, producto_id=None):
     datos = request.POST if request.method == 'POST' else None
     form = RecetaForm(datos, empresa=empresa, producto=producto, initial=inicial)
     ingredientes = IngredientesFormSet(datos, initial=lineas, form_kwargs={'empresa': empresa})
+    from .resumen_receta import catalogo_receta, cotizar_receta
+
+    if request.method == 'POST' and request.GET.get('resumen') == '1':
+        margen = forms.DecimalField(min_value=0, max_value=95, max_digits=4, decimal_places=2)
+        if not (form.is_valid() and ingredientes.is_valid()):
+            return JsonResponse({'error': 'Completa el producto, las porciones y los ingredientes válidos.'}, status=400)
+        vigentes = [(i, fila.cleaned_data) for i, fila in enumerate(ingredientes)
+                    if fila.cleaned_data and not fila.cleaned_data['DELETE']]
+        try:
+            datos_resumen = cotizar_receta(
+                empresa, form.cleaned_data, [fila for _, fila in vigentes], margen.clean(request.POST.get('margen', '40')),
+            )
+        except ValidationError as error:
+            return JsonResponse({'error': ' '.join(error.messages)}, status=400)
+        datos_resumen['lineas'] = {
+            i: linea for (i, _), linea in zip(vigentes, datos_resumen['lineas'])
+        }
+        return JsonResponse(datos_resumen)
+
     if request.method == 'POST' and form.is_valid() and ingredientes.is_valid():
         campos = form.cleaned_data
         try:
@@ -147,6 +168,9 @@ def receta_form(request, producto_id=None):
             return redirect('gastronomia:receta_detalle', pk=version.pk)
     return render(request, 'gastronomia/receta_form.html', {
         'form': form, 'ingredientes': ingredientes, 'seccion_activa': 'gastronomia',
+        'catalogo_receta': catalogo_receta(form.fields['producto'].queryset),
+        'moneda_receta': empresa.moneda,
+        'editando_receta': anterior is not None,
     })
 
 

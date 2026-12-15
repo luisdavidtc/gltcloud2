@@ -1,26 +1,83 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block page_title %}Guardar receta gastronómica{% endblock %}
+{% block title %}{% if editando_receta %}Nueva versión{% else %}Nueva receta{% endif %} · GLT Cloud{% endblock %}
+{% block page_title %}Recetas e insumos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-receta.css' %}">{% endblock %}
 {% block content %}
-{% if request.empresa.programa == 'gastronomia' %}<a class="btn btn-outline-primary mb-3" href="{% url 'gastronomia:menu' %}">Volver al menú</a>{% endif %}
-<form method="post" class="card card-body">
+<form method="post" class="receta-editor" id="receta-editor" data-moneda="{{ moneda_receta }}">
     {% csrf_token %}
-    <p>Si registras rendimientos, usa la unidad de inventario del producto elaborado. Las cantidades de ingredientes son netas.</p>
-    {{ form.as_p }}
-    <fieldset>
-        <legend class="h5">Ingredientes</legend>
-        {{ ingredientes.management_form }}
-        {{ ingredientes.non_form_errors }}
-        <div id="receta-ingredientes">
-            {% for fila in ingredientes %}{% include 'gastronomia/receta_ingrediente.html' with fila=fila %}{% endfor %}
+    <header class="receta-editor-cabecera">
+        <h1>{% if editando_receta %}Nueva versión de receta{% else %}Nueva receta{% endif %}</h1>
+        <a href="{% url 'gastronomia:recetas' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a recetas</a>
+    </header>
+    {{ form.non_field_errors }}
+    <div class="receta-editor-layout">
+        <div class="receta-editor-cuerpo">
+            <section class="receta-ed-tarjeta" aria-labelledby="receta-datos">
+                <h2 id="receta-datos">Datos generales</h2>
+                <div class="receta-ed-campos">
+                    <div>{{ form.producto.label_tag }}{{ form.producto }}{{ form.producto.errors }}</div>
+                    <div><label for="receta-categoria">Categoría</label><input id="receta-categoria" class="form-control" readonly></div>
+                    <div><label for="receta-impuesto">Impuesto de venta</label><input id="receta-impuesto" class="form-control" readonly></div>
+                    <div>{{ form.porciones.label_tag }}{{ form.porciones }}{{ form.porciones.errors }}</div>
+                    <div>{{ form.minutos.label_tag }}{{ form.minutos }}{{ form.minutos.errors }}</div>
+                    <div><label for="receta-rendimiento">Rendimiento</label><input id="receta-rendimiento" class="form-control" readonly></div>
+                </div>
+                <div class="receta-ed-campos receta-ed-campos-peso">
+                    <div>{{ form.rendimiento_bruto.label_tag }}{{ form.rendimiento_bruto }}{{ form.rendimiento_bruto.errors }}</div>
+                    <div>{{ form.rendimiento_neto.label_tag }}{{ form.rendimiento_neto }}{{ form.rendimiento_neto.errors }}</div>
+                </div>
+                <p id="receta-unidad" class="receta-ed-secundario mt-2 mb-0">Usa la unidad de inventario del producto elaborado.</p>
+            </section>
+
+            <section class="receta-ed-tarjeta" aria-labelledby="receta-ingredientes-titulo">
+                <div class="receta-ed-acciones mb-2">
+                    <h2 id="receta-ingredientes-titulo" class="mb-0">Ingredientes</h2>
+                    <button type="button" id="receta-agregar-ingrediente" class="btn receta-ed-secundario-btn" hidden><i class="bi bi-plus" aria-hidden="true"></i> Agregar ingrediente</button>
+                </div>
+                <p class="receta-ed-secundario">Ingresa las cantidades netas. La merma incrementa el consumo y el costo calculado.</p>
+                {{ ingredientes.management_form }}
+                {{ ingredientes.non_form_errors }}
+                <div class="table-responsive">
+                    <table class="table receta-ed-tabla mb-0">
+                        <thead><tr><th scope="col">Ingrediente o subreceta</th><th scope="col">Cantidad</th><th scope="col">Unidad</th><th scope="col">Merma %</th><th scope="col">Costo</th><th scope="col">% del total</th><th scope="col">Excluir</th></tr></thead>
+                        <tbody id="receta-ingredientes">
+                            {% for fila in ingredientes %}{% include 'gastronomia/receta_ingrediente.html' with fila=fila %}{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <template id="receta-ingrediente-nuevo">{% include 'gastronomia/receta_ingrediente.html' with fila=ingredientes.empty_form %}</template>
+            </section>
+
+            <section class="receta-ed-tarjeta" aria-labelledby="receta-preparacion">
+                <h2 id="receta-preparacion">Preparación</h2>
+                {{ form.instrucciones.label_tag }}{{ form.instrucciones }}{{ form.instrucciones.errors }}
+            </section>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn receta-ed-principal">Guardar nueva versión</button>
+                <a class="btn receta-ed-secundario-btn" href="{% url 'gastronomia:recetas' %}">Cancelar</a>
+            </div>
         </div>
-        <template id="receta-ingrediente-nuevo">{% include 'gastronomia/receta_ingrediente.html' with fila=ingredientes.empty_form %}</template>
-        <button type="button" id="receta-agregar-ingrediente" class="btn btn-outline-primary mb-3" hidden>Agregar ingrediente</button>
-    </fieldset>
-    <div class="d-flex gap-2">
-        <button type="submit" class="btn btn-primary">Guardar nueva versión</button>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Cancelar</a>
+        <aside class="receta-ed-tarjeta receta-ed-resumen" aria-labelledby="receta-resumen-titulo">
+            <h2 id="receta-resumen-titulo">Resumen de costos</h2>
+            <p id="receta-resumen-mensaje" class="receta-ed-secundario" role="status">Completa los datos para calcular los costos.</p>
+            <dl class="receta-ed-indicadores">
+                <div><dt>Costo total</dt><dd data-resumen="total">—</dd></div>
+                <div><dt>Costo por porción</dt><dd data-resumen="porcion">—</dd></div>
+                <div><dt>Food cost</dt><dd data-resumen="food_cost">—</dd><span id="receta-food-cost-meta" class="receta-ed-secundario">Sobre el precio de venta sin impuesto.</span></div>
+            </dl>
+            <div class="receta-ed-margen">
+                <label for="receta-margen">Margen para el precio sugerido</label><output id="receta-margen-valor" for="receta-margen">40 %</output>
+                <input name="margen" id="receta-margen" type="range" min="0" max="95" step="1" value="40">
+            </div>
+            <dl class="receta-ed-precios">
+                <div><dt>Precio antes de impuesto</dt><dd data-resumen="base">—</dd></div>
+                <div><dt>Impuesto</dt><dd data-resumen="tributo">—</dd></div>
+                <div class="receta-ed-sugerido"><dt>Precio sugerido</dt><dd data-resumen="sugerido">—</dd></div>
+            </dl>
+        </aside>
     </div>
+    {{ catalogo_receta|json_script:"receta-catalogo" }}
 </form>
 {% endblock %}
 {% block extra_js %}<script src="{% static 'js/gastronomia-receta.js' %}" defer></script>{% endblock %}
