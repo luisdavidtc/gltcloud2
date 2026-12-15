@@ -1,0 +1,18 @@
+.gastro-plano {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(7.5rem, 1fr));
+    grid-template-rows: repeat(8, 7.25rem);
+    min-width: 60rem;
+    background-image:
+        linear-gradient(to right, var(--bs-border-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bs-border-color) 1px, transparent 1px);
+    background-size: calc(100% / 8) 7.25rem;
+    border: 1px solid var(--bs-border-color);
+}
+.gastro-mesa {
+    margin: .2rem;
+    line-height: 1.25;
+}
+.gastro-mesa[draggable="true"] {
+    cursor: grab;
+}

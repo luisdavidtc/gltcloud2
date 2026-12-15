@@ -1,0 +1,98 @@
+{% extends 'gastronomia/programa_base.html' %}
+{% load static %}
+{% block title %}Plano del restaurante{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia_plano.css' %}">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/gastronomia_plano.js' %}" defer></script>{% endblock %}
+{% block programa_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <h1 class="h3 mb-0">Plano del restaurante</h1>
+    <form method="post" action="{% url 'gastronomia:abrir_para_llevar' %}">
+        {% csrf_token %}
+        <button class="btn btn-primary">Nuevo pedido para llevar</button>
+    </form>
+</div>
+<nav class="nav nav-pills gap-2 mb-3" aria-label="Zonas del restaurante">
+    {% for item in zonas %}
+        <a class="nav-link {% if item.pk == zona.pk %}active{% endif %}" href="{% url 'gastronomia:zona' item.pk %}">{{ item.nombre }}</a>
+    {% endfor %}
+</nav>
+{% if zona %}
+    <div class="table-responsive mb-3">
+        <div class="gastro-plano" data-gastro-plano>
+            {% for mesa in mesas %}
+                <article data-mesa="{{ mesa.pk }}" {% if editar %}draggable="true"{% endif %}
+                         class="gastro-mesa card p-2" style="grid-column: {{ mesa.columna }}; grid-row: {{ mesa.fila }};">
+                    <strong>{{ mesa.nombre }}</strong>
+                    <small>{{ mesa.capacidad }} personas</small>
+                    {% with pedido=mesa.pedidos_activos.0 %}
+                        {% if pedido %}
+                            <span class="badge {% if pedido.estado == 'cuenta' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ pedido.get_estado_display }}</span>
+                            {% if editar or pedido.mesero_id == request.user.pk %}
+                                <a href="{% url 'gastronomia:pedido_salon' pedido.pk %}">Ver pedido</a>
+                            {% endif %}
+                        {% else %}
+                            {% if mesa.reservada %}<span class="badge text-bg-warning">Reservada</span>
+                            {% else %}<span class="badge text-bg-success">Disponible</span>{% endif %}
+                            {% if editar %}
+                                <form method="post" action="{% url 'gastronomia:reservar_mesa' mesa.pk %}">
+                                    {% csrf_token %}
+                                    {% if mesa.reservada %}<button name="reservada" value="0" class="btn btn-link p-0">Quitar reserva</button>
+                                    {% else %}<button name="reservada" value="1" class="btn btn-link p-0">Reservar</button>{% endif %}
+                                </form>
+                            {% endif %}
+                            <form method="post" action="{% url 'gastronomia:abrir_mesa' mesa.pk %}">
+                                {% csrf_token %}
+                                <button class="btn btn-link p-0">Abrir</button>
+                            </form>
+                        {% endif %}
+                    {% endwith %}
+                </article>
+            {% endfor %}
+        </div>
+    </div>
+    {% if editar %}
+        <details class="mb-3">
+            <summary>Mover una mesa con fila y columna</summary>
+            {% for mesa in mesas %}
+                <form method="post" action="{% url 'gastronomia:mover_mesa' mesa.pk %}" data-mover-mesa="{{ mesa.pk }}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    {% csrf_token %}
+                    <strong>{{ mesa.nombre }}</strong>
+                    <label>Fila <input type="number" name="fila" min="1" max="8" value="{{ mesa.fila }}" required></label>
+                    <label>Columna <input type="number" name="columna" min="1" max="8" value="{{ mesa.columna }}" required></label>
+                    <button class="btn btn-sm btn-outline-primary">Mover</button>
+                </form>
+            {% endfor %}
+        </details>
+    {% endif %}
+{% endif %}
+{% if editar %}
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <form class="card card-body" method="post">
+            {% csrf_token %}
+            <h2 class="h5">Crear zona</h2>
+            {{ zona_form.as_p }}
+            <div><button name="accion" value="zona" class="btn btn-primary">Crear zona</button></div>
+        </form>
+    </div>
+    {% if zona %}
+    <div class="col-md-6">
+        <form class="card card-body" method="post">
+            {% csrf_token %}
+            <h2 class="h5">Añadir mesa a {{ zona.nombre }}</h2>
+            {{ mesa_form.as_p }}
+            <div><button name="accion" value="mesa" class="btn btn-primary">Añadir mesa</button></div>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+<section class="card card-body">
+    <h2 class="h5">Pedidos para llevar</h2>
+    {% for pedido in para_llevar %}
+        <a href="{% url 'gastronomia:pedido_salon' pedido.pk %}">Pedido {{ pedido.pk }} · {{ pedido.creado|date:'H:i' }}</a>
+    {% empty %}
+        <p class="mb-0">No hay pedidos para llevar abiertos.</p>
+    {% endfor %}
+</section>
+{% endblock %}

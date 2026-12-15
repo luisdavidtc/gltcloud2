@@ -33,8 +33,10 @@ def empresa_autorizada(request, privilegio):
 @require_safe
 def panel(request):
     empresa = empresa_autorizada(request, 'gastronomia.panel')
-    config = ConfiguracionGastronomica.objects.filter(empresa=empresa).first()
-    return render(request, 'gastronomia/panel.html', {'config': config, 'seccion_activa': 'gastronomia'})
+    from .tablero import contexto_tablero
+
+    contexto = contexto_tablero(empresa, request.user, tiene_permiso(request, 'gastronomia.configurar'))
+    return render(request, 'gastronomia/panel.html', {**contexto, 'seccion_activa': 'gastronomia'})
 
 
 @login_required

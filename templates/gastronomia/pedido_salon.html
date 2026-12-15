@@ -1,0 +1,44 @@
+{% extends 'gastronomia/programa_base.html' %}
+{% block title %}Pedido {{ pedido.pk }}{% endblock %}
+{% block programa_content %}
+<h1 class="h3">{% if pedido.mesa %}{{ pedido.mesa.zona }} · {{ pedido.mesa }}{% else %}Para llevar · Pedido {{ pedido.pk }}{% endif %}</h1>
+<p class="text-body-secondary">Mesero: {{ pedido.mesero.get_full_name|default:pedido.mesero.username }}</p>
+<div class="row g-3">
+    <div class="col-lg-5">
+        <form method="post" class="card card-body">
+            {% csrf_token %}
+            <h2 class="h5">Añadir plato o bebida</h2>
+            {{ form.as_p }}
+            <div><button name="accion" value="agregar" class="btn btn-primary">Añadir al pedido</button></div>
+        </form>
+    </div>
+    <div class="col-lg-7">
+        <section class="card card-body">
+            <h2 class="h5">Pedido guardado</h2>
+            <ul class="list-group list-group-flush mb-3">
+                {% for linea in lineas %}
+                    <li class="list-group-item d-flex justify-content-between gap-2">
+                        <div>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %}<small class="d-block text-body-secondary">{{ linea.indicaciones }}</small>{% endif %}</div>
+                        <span>{{ request.empresa.moneda }} {{ linea.subtotal }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item">Agrega el primer plato o bebida.</li>
+                {% endfor %}
+            </ul>
+            <strong>Total · {{ request.empresa.moneda }} {{ total }}</strong>
+            <form method="post" class="d-flex flex-wrap gap-2 mt-3">
+                {% csrf_token %}
+                {% if pendientes %}
+                    <button name="accion" value="enviar" class="btn btn-primary">Enviar a cocina y bar</button>
+                {% endif %}
+                {% if lineas and pedido.estado == 'abierto' %}
+                    <button name="accion" value="cuenta" class="btn btn-outline-primary">Solicitar cuenta</button>
+                {% endif %}
+                {% if administrar %}
+                    <button name="accion" value="cancelar" class="btn btn-outline-danger">Cancelar pedido</button>
+                {% endif %}
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

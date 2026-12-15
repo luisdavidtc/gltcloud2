@@ -4,10 +4,10 @@
 {% block page_title %}Restaurantes y Gastronomía{% endblock %}
 {% block content %}
 <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Restaurante">
-    <a class="btn btn-outline-primary" href="{% url 'gastronomia:pedido' %}">Tomar pedido</a>
+    <a class="btn btn-outline-primary" href="{% url 'gastronomia:plano' %}">Mesas</a>
+    <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Tablero</a>
     {% if request|puede:'gastronomia.configurar' %}
         <a class="btn btn-outline-primary" href="{% url 'gastronomia:menu' %}">Editar menú</a>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Gestión</a>
     {% endif %}
 </nav>
 {% block programa_content %}{% endblock %}
