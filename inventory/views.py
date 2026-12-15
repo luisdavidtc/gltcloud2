@@ -297,8 +297,14 @@ def product_create(request):
         messages.error(request, 'Corrige los errores del formulario.')
     else:
         form = ProductForm(empresa=empresa, empresas_disponibles=empresas_disponibles)
+    from gastronomia.models import VersionReceta
+
+    receta = VersionReceta.objects.filter(
+        producto_empresa__empresa=empresa, producto_empresa__producto=producto,
+    ).first()
     contexto = {
         'form': form,
+        'receta_gastronomica': receta,
         'perfil_contable': perfil_contable,
         'perfil_efectivo': resolver_perfil(empresa, form.instance) if perfil_contable is not None else None,
         'titulo': 'Nuevo producto',
@@ -430,6 +436,12 @@ def product_toggle_activo(request, pk):
     producto = pe.producto
     if request.method != 'POST':
         return redirect('inventory:product_list')
+    if pe.activo:
+        from gastronomia.models import DescuentoPorReceta
+
+        if DescuentoPorReceta.objects.filter(producto_empresa=pe).exists():
+            messages.warning(request, 'Cambia el descuento a Producto directo antes de archivar un producto que consume por receta.')
+            return redirect('inventory:product_list')
     pe.activo = not pe.activo
     pe.save(update_fields=['activo'])
     if pe.activo:

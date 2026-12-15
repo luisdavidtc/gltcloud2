@@ -22,6 +22,12 @@
         <label class="form-label small fw-semibold mt-2">Detalle *</label>
         <textarea name="detalle" class="form-control" rows="2" minlength="5" required placeholder="Ej.: producto defectuoso, el cliente lo devolvió"></textarea>
         <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="reingresa" id="reingresa" checked><label class="form-check-label small" for="reingresa">Reingresar las unidades al inventario</label></div>
+        {% if puede_reintegrar_receta %}
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" name="reingresa_receta" id="reingresa_receta" {% if datos.reingresa_receta %}checked{% endif %}>
+            <label class="form-check-label small" for="reingresa_receta">Reintegrar los ingredientes de las porciones devueltas (solo si corresponde físicamente)</label>
+        </div>
+        {% endif %}
         <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="confirmar" id="confirmarNc" required><label class="form-check-label small" for="confirmarNc">Confirmo la emisión de esta nota crédito. Queda registrada con mi usuario, fecha y motivo.</label></div>
         <div class="d-flex gap-2 mt-3"><a href="{% url 'sales:sale_detail' venta.pk %}" class="btn btn-outline-secondary btn-sm">Cancelar</a><button class="btn btn-success btn-sm">Emitir nota crédito</button></div>
     </form></div></div></div></div>

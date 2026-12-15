@@ -33,10 +33,13 @@ def _metodo(venta, valor):
 @login_required
 @role_required(*ROLES_VENTAS)
 def nota_credito_nueva(request, pk):
+    from gastronomia.models import ConsumoRecetaPOS
+
     venta = _venta(request, pk)
     contexto = {'venta': venta, 'filas': notas.pendientes_de_devolver(venta), 'metodos': _metodos(venta),
                 'motivos': MOTIVOS_CREDITO, 'seccion_activa': 'ventas', 'token': uuid.uuid4().hex,
                 'credito': getattr(venta, 'credito', None), 'detalle': '', 'datos': request.POST}
+    contexto['puede_reintegrar_receta'] = ConsumoRecetaPOS.objects.filter(item__venta=venta).exists()
     if request.method == 'POST':
         try:
             if request.POST.get('confirmar') != 'on':
@@ -47,7 +50,8 @@ def nota_credito_nueva(request, pk):
             nota = notas.crear_nota_credito(
                 venta, request.user, devoluciones, request.POST.get('motivo', ''), request.POST.get('detalle', ''),
                 metodo=_metodo(venta, request.POST.get('metodo')), reingresa_stock=request.POST.get('reingresa') == 'on',
-                token=request.POST.get('token', '')[:40])
+                token=request.POST.get('token', '')[:40],
+                reingresa_receta=request.POST.get('reingresa_receta') == 'on')
         except ValueError as exc:
             messages.error(request, str(exc))
             contexto['token'] = request.POST.get('token') or contexto['token']

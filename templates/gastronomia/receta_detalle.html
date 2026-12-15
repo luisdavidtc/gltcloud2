@@ -19,6 +19,7 @@
     <ul>{% for anterior in historial %}<li><a href="{% url 'gastronomia:receta_detalle' anterior.pk %}" {% if anterior.pk == version.pk %}aria-current="page"{% endif %}>Versión {{ anterior.numero }} · {{ anterior.creada }}</a></li>{% endfor %}</ul>
     <div class="d-flex gap-2 flex-wrap">
         {% if version.producto_empresa.activo %}<a class="btn btn-primary" href="{% url 'gastronomia:receta_version' version.producto_empresa_id %}">Crear nueva versión</a>{% endif %}
+        <a class="btn btn-outline-primary" href="{% url 'gastronomia:ficha_consumo' version.producto_empresa_id %}">Consumo de inventario</a>
         <a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Volver a recetas</a>
     </div>
 </section>

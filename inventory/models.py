@@ -696,6 +696,8 @@ class MovimientoInventario(_InmutableModel):
         AJUSTE = 'ajuste', 'Ajuste de inventario'
         COMPRA = 'compra', 'Compra'
         VENTA = 'venta', 'Venta'
+        CONSUMO_RECETA = 'consumo_receta', 'Consumo por receta'
+        REVERSA_RECETA = 'reversa_receta', 'Reversa de consumo'
         ANULACION_VENTA = 'anulacion_venta', 'Anulación de venta (devolución)'
         NOTA_CREDITO = 'nota_credito', 'Devolución por nota crédito'
         TRASLADO_SALIDA = 'traslado_salida', 'Traslado enviado'

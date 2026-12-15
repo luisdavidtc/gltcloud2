@@ -68,6 +68,13 @@
       data-cliente-mostrador-limite="{{ cliente_mostrador.limite_credito }}"
       {% endif %}>
     {% csrf_token %}
+    {% if token_receta_pos %}<input type="hidden" name="token_receta_pos" value="{{ token_receta_pos }}">{% endif %}
+    {% if confirmar_faltantes_receta %}
+    <div class="alert alert-warning">
+        <label><input type="checkbox" class="form-check-input me-1" name="confirmar_stock_receta">
+            Confirmo registrar la venta con faltantes de inventario</label>
+    </div>
+    {% endif %}
     <input type="hidden" name="origen" value="pos">
     <input type="hidden" name="sesion_caja_pos" value="{{ sesion_caja_activa.pk|default:'' }}">
 

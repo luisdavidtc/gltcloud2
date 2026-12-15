@@ -15,6 +15,10 @@
 {% endblock %}
 
 {% block content %}
+{% load privilegios %}
+{% if receta_gastronomica and 'gastronomia' in modulos_activos_codigos and request|puede:'gastronomia.recetas' %}
+<a class="btn btn-outline-secondary mb-3" href="{% url 'gastronomia:ficha_consumo' receta_gastronomica.producto_empresa_id %}">Descuento de inventario y simulación</a>
+{% endif %}
 <div class="row justify-content-center">
     <div class="col-lg-10">
         <div class="card">

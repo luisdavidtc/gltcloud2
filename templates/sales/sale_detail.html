@@ -126,6 +126,7 @@
                             <tr>
                                 <td>
                                     <div class="fw-semibold">{{ item.producto.nombre }}</div>
+                                    {% if item.consumo_receta %}<div class="small text-body-secondary">Consumo por receta · versión {{ item.consumo_receta.version.numero }}</div>{% endif %}
                                     <small class="text-muted">{{ item.producto.codigo }}</small>
                                 </td>
                                 <td class="text-end">{{ item.cantidad|floatformat:"-3" }} {{ item.producto.unidad_medida }}</td>
