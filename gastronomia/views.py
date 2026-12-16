@@ -7,9 +7,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.template.loader import render_to_string
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
 from core.modulos import requiere_modulo
@@ -19,7 +21,7 @@ from tenants.models import Empresa
 
 from .forms import ConfiguracionForm, FefoForm, IngredientesFormSet, InsumoForm, LoteForm, RecetaForm, productos_de
 from .lotes import estado_existencias, existencias_de, guardar_lote, proponer_fefo
-from .models import ConfiguracionGastronomica, ConfiguracionSalon, FichaInsumo, LoteGastronomico, VersionReceta
+from .models import ConfiguracionGastronomica, FichaInsumo, LoteGastronomico, VersionReceta
 from .recetas import publicar_receta
 
 
@@ -32,12 +34,17 @@ def empresa_autorizada(request, privilegio):
 
 @login_required
 @requiere_modulo('gastronomia')
+@never_cache
 @require_safe
 def panel(request):
+    from .panel import navegacion, resumen
+
     empresa = empresa_autorizada(request, 'gastronomia.panel')
-    config = ConfiguracionGastronomica.objects.filter(empresa=empresa).first()
-    return render(request, 'gastronomia/panel.html', {'config': config, 'salon_activo': ConfiguracionSalon.objects.filter(empresa=empresa, activo=True).exists(),
-                    'seccion_activa': 'gastronomia'})
+    nav = navegacion(request, empresa)
+    contexto = {'nav': nav, **resumen(request, empresa, nav), 'seccion_activa': 'gastronomia'}
+    if request.GET.get('en_vivo') == '1':
+        return HttpResponse(render_to_string('gastronomia/panel_en_vivo.html', contexto))
+    return render(request, 'gastronomia/panel.html', contexto)
 
 
 @login_required

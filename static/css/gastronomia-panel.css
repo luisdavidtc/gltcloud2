@@ -1,0 +1,36 @@
+.gastro-panel { display: grid; gap: 1.5rem; padding-bottom: 4rem; }
+.gastro-header, .gastro-modalidades, .gastro-estaciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+.gastro-header { justify-content: space-between; }
+.gastro-modalidad {
+    background: var(--erp-surface-alt);
+    border: 1px solid var(--erp-border);
+    border-radius: 2rem;
+    padding: .35rem .75rem;
+}
+.gastro-section-title { font-size: .85rem; margin: 0; color: var(--erp-text-muted); }
+.gastro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; }
+.gastro-grid-live { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); }
+.gastro-card, .gastro-action { padding: 1rem 1.15rem; min-width: 0; }
+.gastro-action { display: flex; flex-direction: row; align-items: center; gap: .8rem; text-align: start; }
+.gastro-action.card { color: inherit; text-decoration: none; }
+.gastro-action.card:is(a):hover { border-color: var(--erp-brand-accent); }
+.gastro-action i {
+    display: grid;
+    flex: 0 0 2.5rem;
+    place-items: center;
+    height: 2.5rem;
+    border-radius: .75rem;
+    background: var(--erp-surface-alt);
+    color: var(--erp-text);
+}
+.gastro-action small { display: block; }
+.gastro-links, .gastro-alertas { list-style: none; padding: 0; margin: 0; }
+.gastro-links li + li, .gastro-alertas li + li { border-top: 1px solid var(--erp-border); }
+.gastro-links a, .gastro-alertas li { display: block; padding-block: .55rem; }
+.gastro-alertas li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+[data-cronometro] { font-variant-numeric: tabular-nums; }
