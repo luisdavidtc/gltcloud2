@@ -1,27 +1,48 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Configuración gastronómica · GLT Cloud{% endblock %}
 {% block page_title %}Configuración gastronómica{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-configuracion.css' %}">{% endblock %}
 {% block content %}
-<form method="post" class="card">
-    <div class="card-body">
+<div class="gastro-workspace">
+    <a class="gastro-back" href="{% url 'gastronomia:panel' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Gastronomía</a>
+    <form method="post">
         {% csrf_token %}
         {% if insumo %}
-            <h2 class="h5">Ficha de insumo</h2>
+        <section class="card gastro-box">
+            <h1 class="h4">Ficha de insumo</h1>
             {{ form.as_p }}
+            <div class="gastro-actions">
+                <button class="btn btn-primary" type="submit">Guardar configuración</button>
+                <a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Volver a recetas</a>
+            </div>
+        </section>
         {% else %}
-        <fieldset>
-            <legend class="h5">{{ form.modalidades.label }}</legend>
-            {{ form.modalidades.errors }}
-            <div class="row g-2 mb-3">
-                {% for opcion in form.modalidades %}
-                    <div class="col-sm-6 col-lg-4">{{ opcion }}</div>
+        <header class="mb-4">
+            <h1 class="h3 mb-1">Modalidades de atención</h1>
+            <p class="text-body-secondary mb-0">Selecciona cómo atiende {{ request.empresa.nombre_comercial }}. Puedes combinar varias modalidades.</p>
+        </header>
+        {{ form.non_field_errors }}
+        {% if form.modalidades.errors %}<div class="alert alert-danger" role="alert">{{ form.modalidades.errors }}</div>{% endif %}
+        {% for titulo, opciones in grupos %}
+        <fieldset class="card gastro-box mb-3">
+            <legend class="h6">{{ titulo }}</legend>
+            {% if forloop.last %}<p class="small text-body-secondary">Estas opciones describen tu servicio. Activarlas por sí solas no habilita una pantalla de despacho.</p>{% endif %}
+            <div class="gastro-option-grid">
+                {% for opcion, ayuda in opciones %}
+                <label class="gastro-option" for="{{ opcion.id_for_label }}">
+                    {{ opcion.tag }}
+                    <span><strong>{{ opcion.choice_label }}</strong><small>{{ ayuda }}</small></span>
+                </label>
                 {% endfor %}
             </div>
         </fieldset>
+        {% endfor %}
+        <div class="gastro-actions">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Guardar configuración</button>
+            <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Cancelar</a>
+        </div>
         {% endif %}
-        <button class="btn btn-primary" type="submit">Guardar configuración</button>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:panel' %}">Volver al panel</a>
-        {% if insumo %}<a class="btn btn-outline-secondary" href="{% url 'gastronomia:recetas' %}">Volver a recetas</a>{% endif %}
-    </div>
-</form>
+    </form>
+</div>
 {% endblock %}

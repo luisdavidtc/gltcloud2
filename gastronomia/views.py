@@ -74,7 +74,30 @@ def configuracion(request):
                 )
         messages.success(request, 'Modalidades guardadas.')
         return redirect('gastronomia:panel')
-    return render(request, 'gastronomia/configuracion.html', {'form': form, 'seccion_activa': 'gastronomia'})
+    grupos = (
+        ('Atención en el local', {
+            'mesa': 'Atiende pedidos desde el salón.',
+            'cafeteria': 'Combina el POS con el salón si está habilitado.',
+            'bar': 'Accede al salón y a las comandas por estación.',
+        }),
+        ('Venta directa', {
+            'mostrador': 'Abre el POS desde Gastronomía.',
+            'panaderia': 'Cobra productos directamente en el POS.',
+            'rapidas': 'Accede al POS para cobrar en caja.',
+            'autoservicio': 'Registra y cobra las compras en el POS.',
+            'ambulante': 'Usa el POS sin salón si es la única modalidad activa.',
+        }),
+        ('Pedidos fuera del local', {
+            'llevar': 'Identifica el servicio para recoger.',
+            'domicilio': 'Identifica el servicio a domicilio.',
+        }),
+    )
+    opciones = {opcion.data['value']: opcion for opcion in form['modalidades']}
+    return render(request, 'gastronomia/configuracion.html', {
+        'form': form, 'seccion_activa': 'gastronomia',
+        'grupos': [(titulo, [(opciones[codigo], ayuda) for codigo, ayuda in grupo.items()])
+                   for titulo, grupo in grupos],
+    })
 
 
 @login_required

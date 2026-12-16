@@ -1,0 +1,38 @@
+.gastro-workspace { display: grid; gap: 1rem; padding-bottom: 4rem; }
+.gastro-back { justify-self: start; text-decoration: none; }
+.gastro-box { padding: clamp(1rem, 2vw, 1.5rem); min-width: 0; }
+.gastro-box legend { float: none; width: auto; margin-bottom: .75rem; }
+.gastro-option-grid, .gastro-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .75rem;
+}
+.gastro-option {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .8rem;
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius-lg);
+    cursor: pointer;
+}
+.gastro-option:has(input:checked) { border-color: var(--erp-brand-accent); background: var(--erp-surface-alt); }
+.gastro-option:has(input:focus-visible) { outline: 2px solid var(--erp-brand-accent); outline-offset: 2px; }
+.gastro-option input { accent-color: var(--erp-brand-accent); margin-top: .25em; }
+.gastro-option small { display: block; margin-top: .2rem; color: var(--erp-text-muted); }
+.gastro-actions, .gastro-row, .gastro-local { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.gastro-row { justify-content: space-between; }
+.gastro-local { align-items: end; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--erp-border); }
+.gastro-local > div { flex: 0 1 20rem; min-width: 0; }
+.gastro-filters > .gastro-actions { align-self: end; }
+.gastro-empty {
+    display: grid;
+    justify-items: center;
+    gap: .35rem;
+    padding: 1.5rem .8rem;
+    border-radius: var(--erp-radius-lg);
+    background: var(--erp-surface-alt);
+    color: var(--erp-text-muted);
+    text-align: center;
+}
+.gastro-empty strong { color: var(--erp-text); }

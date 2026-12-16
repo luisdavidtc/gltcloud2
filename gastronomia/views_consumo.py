@@ -30,6 +30,12 @@ class ConfigurarConsumoForm(forms.Form):
     bodega = forms.ModelChoiceField(queryset=Bodega.objects.none(), required=False, empty_label='Bodega principal')
 
 
+def validar_intervalo(form, datos):
+    if datos.get('desde') and datos.get('hasta') and datos['desde'] > datos['hasta']:
+        form.add_error('hasta', 'La fecha final debe ser posterior o igual a la inicial.')
+    return datos
+
+
 class SimularConsumoForm(forms.Form):
     cantidad = forms.DecimalField(label='Platos', max_digits=9, decimal_places=3, min_value=Decimal('0.001'), initial=1, required=False)
     bodega = forms.ModelChoiceField(queryset=Bodega.objects.none(), required=False, empty_label='Bodega configurada')
@@ -38,10 +44,23 @@ class SimularConsumoForm(forms.Form):
     hasta = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
 
     def clean(self):
-        datos = super().clean()
-        if datos.get('desde') and datos.get('hasta') and datos['desde'] > datos['hasta']:
-            self.add_error('hasta', 'La fecha final debe ser posterior o igual a la inicial.')
-        return datos
+        return validar_intervalo(self, super().clean())
+
+
+class FiltrosConsumoForm(forms.Form):
+    bodega = forms.ModelChoiceField(
+        queryset=Bodega.objects.none(), required=False, empty_label='Todas las bodegas',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    desde = forms.DateField(required=False, widget=forms.DateInput(format='%Y-%m-%d', attrs={
+        'type': 'date', 'class': 'form-control',
+    }))
+    hasta = forms.DateField(required=False, widget=forms.DateInput(format='%Y-%m-%d', attrs={
+        'type': 'date', 'class': 'form-control',
+    }))
+
+    def clean(self):
+        return validar_intervalo(self, super().clean())
 
 
 @login_required
@@ -139,10 +158,10 @@ def consumo_teorico(request):
                                             and empresa_tiene_modulo(local, 'gastronomia'))]
     local = next((local for local in locales if str(local.pk) == request.GET.get('sucursal')), empresa)
     bodegas = Bodega.objects.filter(empresa=local).order_by('nombre')
-    consulta = SimularConsumoForm(request.GET or None)
+    consulta = FiltrosConsumoForm(request.GET)
     consulta.fields['bodega'].queryset = bodegas
-    consulta.fields['ingrediente'].queryset = ProductoEmpresa.objects.filter(empresa=local)
-    datos = consulta.cleaned_data if consulta.is_valid() else {}
+    filtros_validos = consulta.is_valid()
+    datos = consulta.cleaned_data if filtros_validos else {}
     origen = MovimientoInventario.Origen
     consumo = MovimientoInventario.objects.filter(empresa=local, origen__in=(origen.CONSUMO_RECETA, origen.REVERSA_RECETA))
     if datos.get('desde'):
@@ -157,7 +176,9 @@ def consumo_teorico(request):
     negativos = ExistenciaBodega.objects.filter(empresa=local, stock__lt=0).select_related('bodega', 'producto')
     if datos.get('bodega'):
         negativos = negativos.filter(bodega=datos['bodega'])
-    if request.GET.get('exportar') == 'xlsx':
+    if not filtros_validos:
+        filas, negativos = filas.none(), negativos.none()
+    if filtros_validos and request.GET.get('exportar') == 'xlsx':
         from openpyxl import Workbook
 
         libro = Workbook()
@@ -176,4 +197,9 @@ def consumo_teorico(request):
         return salida
     return render(request, 'gastronomia/consumo_teorico.html', {
         'filas': filas, 'negativos': negativos, 'locales': locales, 'local': local, 'consulta': consulta,
+        'seccion_activa': 'gastronomia', 'filtros_validos': filtros_validos,
+        'exportacion': urlencode({
+            'sucursal': local.pk, 'exportar': 'xlsx',
+            **{campo: valor.pk if campo == 'bodega' else valor for campo, valor in datos.items() if valor},
+        }) if filtros_validos else '',
     })

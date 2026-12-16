@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from io import BytesIO
+from urllib.parse import parse_qs
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.messages import get_messages
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from inventory import kardex
 from inventory.models import Product
@@ -85,6 +88,31 @@ class ConsumoRecetaVentaTests(BaseKardex):
         kx = kardex.construir(self.matriz, self.producto)
         self.assertEqual(kx.filas[-1].tipo, 'reversa_receta')
         self.assertEqual(kx.cierre_unidades, self.pe().stock)
+
+    def test_reporte_exporta_los_filtros_aplicados_y_rechaza_fechas_invalidas(self):
+        self.publicar(self.plato, self.pe())
+        DescuentoPorReceta.objects.create(producto_empresa=self.plato)
+        self.pos(cantidad=2)
+        movimiento = movimientos_receta(Sale.objects.get()).get()
+        url = reverse('gastronomia:consumo_teorico')
+        respuesta = self.client.get(url, {
+            'bodega': movimiento.bodega_id, 'desde': '2026-07-14', 'hasta': '2026-07-14',
+        })
+        self.assertContains(respuesta, movimiento.producto.nombre)
+        self.assertEqual(respuesta.context['filas'][0]['unidades'], -4)
+        exportacion = self.client.get(url, parse_qs(respuesta.context['exportacion']))
+        libro = load_workbook(BytesIO(exportacion.content), read_only=True, data_only=True)
+        self.addCleanup(libro.close)
+        filas = list(libro.active.values)
+        self.assertEqual(len(filas), 2)
+        self.assertEqual(filas[1][-1], -4)
+
+        invalida = self.client.get(url, {
+            'desde': '2026-07-15', 'hasta': '2026-07-14', 'exportar': 'xlsx',
+        })
+        self.assertContains(invalida, 'La fecha final debe ser posterior o igual a la inicial.')
+        self.assertFalse(invalida.context['filas'])
+        self.assertNotContains(invalida, 'Exportar Excel')
 
     def test_faltantes_segun_politica(self):
         self.publicar(self.plato, self.pe())

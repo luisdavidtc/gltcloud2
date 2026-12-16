@@ -1,31 +1,77 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}Consumo teórico · GLT Cloud{% endblock %}
 {% block page_title %}Consumo teórico por ingrediente{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-configuracion.css' %}">{% endblock %}
 {% block content %}
-<section class="card card-body mb-3">
-    <h1 class="h4">Consumo teórico por ingrediente</h1>
-    <form method="get" class="d-flex flex-wrap align-items-end gap-3 mb-3">
-        <div><label class="form-label" for="consumo-local">Local</label>
-            <select class="form-select" name="sucursal" id="consumo-local">
-                {% for item in locales %}<option value="{{ item.pk }}"{% if item.pk == local.pk %} selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}
-            </select></div>
-        <div>{{ consulta.bodega.label_tag }}{{ consulta.bodega }}{{ consulta.bodega.errors }}</div>
-        <div>{{ consulta.desde.label_tag }}{{ consulta.desde }}</div><div>{{ consulta.hasta.label_tag }}{{ consulta.hasta }}{{ consulta.hasta.errors }}</div>
-        <button class="btn btn-primary">Filtrar</button><button class="btn btn-outline-secondary" name="exportar" value="xlsx">Exportar Excel</button>
-    </form>
-    <div class="table-responsive"><table class="table">
-        <thead><tr><th>Insumo</th><th>Bodega</th><th>Movimiento</th><th>Cantidad</th></tr></thead>
-        <tbody>{% for fila in filas %}<tr>
-            <td>{{ fila.producto__nombre }}</td><td>{{ fila.bodega__nombre|default:"—" }}</td>
-            <td>{% if fila.origen == 'consumo_receta' %}Consumo por receta{% else %}Reversa de consumo{% endif %}</td>
-            <td>{{ fila.unidades|floatformat:"-3" }} {{ fila.producto__unidad_medida }}</td>
-        </tr>{% empty %}<tr><td colspan="4">No hay movimientos para estos filtros.</td></tr>{% endfor %}</tbody>
-    </table></div>
-</section>
-<section class="card card-body">
-    <h2 class="h5">Existencias negativas actuales</h2>
-    <ul class="mb-0">
-        {% for fila in negativos %}<li>{{ fila.producto.nombre }} · {{ fila.bodega.nombre }} · {{ fila.stock|floatformat:"-3" }}</li>
-        {% empty %}<li>No hay existencias negativas en las bodegas seleccionadas.</li>{% endfor %}
-    </ul>
-</section>
+<div class="gastro-workspace">
+    <a class="gastro-back" href="{% url 'gastronomia:panel' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Gastronomía</a>
+    <header class="gastro-row">
+        <div>
+            <h1 class="h3 mb-1">Consumo teórico por ingrediente</h1>
+            <p class="text-body-secondary mb-0">Consulta las cantidades descontadas por receta y sus reversas.</p>
+        </div>
+        {% if exportacion %}<a class="btn btn-outline-primary" href="?{{ exportacion }}"><i class="bi bi-download" aria-hidden="true"></i> Exportar Excel</a>{% endif %}
+    </header>
+    <section class="card gastro-box" aria-labelledby="consumo-filtros">
+        <h2 class="h6" id="consumo-filtros">Filtros del reporte</h2>
+        <form method="get" class="gastro-local">
+            <div>
+                <label class="form-label" for="consumo-local">Local</label>
+                <select class="form-select" name="sucursal" id="consumo-local">
+                    {% for item in locales %}<option value="{{ item.pk }}"{% if item.pk == local.pk %} selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}
+                </select>
+            </div>
+            {% if locales|length > 1 %}<button class="btn btn-outline-secondary" type="submit">Cambiar local</button>{% endif %}
+        </form>
+        <form method="get" class="gastro-filters">
+            <input type="hidden" name="sucursal" value="{{ local.pk }}">
+            {{ consulta.non_field_errors }}
+            <div>
+                <label class="form-label" for="{{ consulta.bodega.id_for_label }}">Bodega</label>
+                {{ consulta.bodega }}{{ consulta.bodega.errors }}
+            </div>
+            <div>
+                <label class="form-label" for="{{ consulta.desde.id_for_label }}">Desde</label>
+                {{ consulta.desde }}{{ consulta.desde.errors }}
+            </div>
+            <div>
+                <label class="form-label" for="{{ consulta.hasta.id_for_label }}">Hasta</label>
+                {{ consulta.hasta }}{{ consulta.hasta.errors }}
+            </div>
+            <div class="gastro-actions">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
+                <a class="btn btn-outline-secondary" href="?sucursal={{ local.pk }}">Limpiar</a>
+            </div>
+        </form>
+    </section>
+    {% if filtros_validos %}
+    <section class="card gastro-box" aria-labelledby="consumo-movimientos">
+        <h2 class="h6 mb-3" id="consumo-movimientos">Movimientos de recetas</h2>
+        {% if filas %}
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th scope="col">Insumo</th><th scope="col">Bodega</th><th scope="col">Movimiento</th><th scope="col" class="text-end">Cantidad</th></tr></thead>
+            <tbody>{% for fila in filas %}<tr>
+                <th scope="row">{{ fila.producto__nombre }}</th><td>{{ fila.bodega__nombre|default:"—" }}</td>
+                <td><span class="badge bg-body-secondary text-body">{% if fila.origen == 'consumo_receta' %}Consumo por receta{% else %}Reversa de consumo{% endif %}</span></td>
+                <td class="text-end text-nowrap">{{ fila.unidades|floatformat:"-3" }} {{ fila.producto__unidad_medida }}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}
+        <div class="gastro-empty"><i class="bi bi-clipboard-data" aria-hidden="true"></i><strong>No hay movimientos para estos filtros</strong><span>Prueba con otro periodo o consulta todas las bodegas.</span></div>
+        {% endif %}
+    </section>
+    <section class="card gastro-box" aria-labelledby="consumo-existencias">
+        <h2 class="h6 mb-1" id="consumo-existencias">Existencias negativas actuales</h2>
+        <p class="text-body-secondary small mb-3">Saldo actual de las bodegas seleccionadas, independiente del periodo del reporte.</p>
+        {% if negativos %}
+        <ul class="list-group list-group-flush">
+            {% for fila in negativos %}<li class="list-group-item px-0 gastro-row"><span><strong>{{ fila.producto.nombre }}</strong> · {{ fila.bodega.nombre }}</span><strong class="text-danger">{{ fila.stock|floatformat:"-3" }} {{ fila.producto.unidad_medida }}</strong></li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="mb-0 text-body-secondary"><i class="bi bi-check-circle me-1" aria-hidden="true"></i> No hay existencias negativas en las bodegas seleccionadas.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
 {% endblock %}
