@@ -3,6 +3,14 @@
 {% block page_title %}{{ empresa.nombre_comercial }}{% endblock %}
 
 {% block content %}
+<section class="card p-3 mb-3">
+    <h2 class="h6">Asistente GLT</h2>
+    <p>{{ asistente_consultas }} consultas registradas en los últimos 30 días.</p>
+    <form method="post" action="{% url 'platform_admin:asistente_glt' empresa.pk %}">
+        {% csrf_token %}<input type="hidden" name="activo" value="{{ empresa.asistente_glt_activo|yesno:'0,1' }}">
+        <button class="btn btn-outline-secondary">{% if empresa.asistente_glt_activo %}Desactivar asistente{% else %}Activar asistente{% endif %}</button>
+    </form>
+</section>
 <div class="d-flex flex-wrap gap-2 mb-3">
     <a class="btn btn-outline-primary" href="{% url 'platform_admin:saas_licencia' empresa.pk %}">Gestionar licencia SaaS</a>
     <a class="btn btn-outline-secondary" href="{% url 'platform_admin:saas_solicitudes' empresa.pk %}">Solicitudes de servicio</a>

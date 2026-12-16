@@ -4,6 +4,7 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
+{% if asistente_glt %}{% include 'dashboard/asistente_glt.html' %}{% endif %}
 <div class="mb-4">
     <h4 class="fw-bold mb-1">Bienvenido, {{ user.get_full_name|default:user.username }}</h4>
     <p class="text-muted mb-0">Resumen general de la actividad de la empresa</p>
@@ -14,7 +15,7 @@
     <header class="alta-panel-aviso">
         <div>
             <h2 id="alta-pendientes-titulo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Completa tu configuración</h2>
-            <p>{{ pasos_pendientes|length }} pasos pendientes</p>
+            <p>{{ pasos_pendientes|length }} paso{{ pasos_pendientes|length|pluralize }} pendiente{{ pasos_pendientes|length|pluralize }}</p>
         </div>
         {% with primero=pasos_pendientes.0 %}
         <a class="alta-secundario" href="{% url 'company:onboarding' %}?paso={{ primero.clave }}">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
@@ -115,6 +116,7 @@
 {% endblock %}
 
 {% block extra_css %}
+{% if asistente_glt %}<link rel="stylesheet" href="{% static 'css/asistente-glt.css' %}"><script src="{% static 'js/asistente-glt.js' %}" defer></script>{% endif %}
 {% if pasos_pendientes %}<link rel="stylesheet" href="{% static 'css/onboarding.css' %}">{% endif %}
 <style>
 .dashboard-finanzas {

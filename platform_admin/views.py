@@ -305,6 +305,7 @@ def empresa_detail(request, pk):
     auditoria = RegistroAuditoria.objects.filter(empresa=empresa).select_related('usuario')[:20]
 
     contexto = {
+        'asistente_consultas': empresa.asistentegltregistro_set.filter(creado__gte=timezone.now() - timedelta(days=30)).count(),
         'empresa': empresa,
         'suscripcion_actual': suscripcion_actual,
         'modulos_activos': modulos_activos,

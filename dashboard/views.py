@@ -132,7 +132,10 @@ def index(request):
     from tenants.onboarding import acceso, estado_inicial
     from tenants.onboarding_pasos import pendientes
 
+    from .asistente import disponible as asistente_disponible
+
     contexto = {
+        'asistente_glt': asistente_disponible(request),
         'pasos_pendientes': pendientes(empresa, estado_inicial(empresa)) if acceso(request) else [],
         'kpis': kpis,
         'grafico': grafico,

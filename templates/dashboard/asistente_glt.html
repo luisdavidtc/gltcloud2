@@ -1,0 +1,30 @@
+<div class="glt-chat" data-glt-chat data-url="{% url 'dashboard:asistente_glt' %}">
+    <button type="button" class="glt-chat-launch" aria-label="Abrir Asistente GLT" aria-controls="glt-chat-panel" aria-expanded="false">
+        <i class="bi bi-chat-dots" aria-hidden="true"></i>
+    </button>
+    <section id="glt-chat-panel" class="glt-chat-panel" aria-labelledby="glt-chat-titulo" hidden>
+        <header class="glt-chat-header">
+            <span class="glt-chat-logo" aria-hidden="true">G</span>
+            <div class="glt-chat-identidad">
+                <strong id="glt-chat-titulo">Asistente GLT</strong>
+                <small>{{ request.empresa.get_programa_display|default:"GLT Cloud" }}</small>
+            </div>
+            <button type="button" data-nueva aria-label="Nueva conversación"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+            <button type="button" data-borrar aria-label="Borrar historial"><i class="bi bi-trash" aria-hidden="true"></i></button>
+            <button type="button" data-minimizar aria-label="Minimizar"><i class="bi bi-dash" aria-hidden="true"></i></button>
+            <button type="button" data-cerrar aria-label="Cerrar asistente"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </header>
+        <div class="glt-chat-mensajes" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+        <p class="glt-chat-espera" role="status" hidden>Consultando…</p>
+        <div class="glt-chat-sugerencias" aria-label="Consultas rápidas"></div>
+        <div class="glt-chat-error" hidden>
+            <span role="alert"></span><button type="button" data-reintentar>Reintentar</button>
+        </div>
+        <form class="glt-chat-form">
+            {% csrf_token %}
+            <label class="visually-hidden" for="glt-chat-pregunta">Escribe tu consulta</label>
+            <input id="glt-chat-pregunta" name="pregunta" maxlength="400" placeholder="Escribe tu consulta…" autocomplete="off" required>
+            <button type="submit" aria-label="Enviar consulta"><i class="bi bi-send-fill" aria-hidden="true"></i></button>
+        </form>
+    </section>
+</div>

@@ -77,6 +77,7 @@ class Empresa(models.Model):
     representante_legal = models.CharField(max_length=150, blank=True)
     dias_aviso_licencia = models.PositiveSmallIntegerField(null=True, blank=True)
     configuracion_inicial_completa = models.BooleanField(default=False)
+    asistente_glt_activo = models.BooleanField(default=True)
     nit = models.CharField('NIT', max_length=30, unique=True)
 
     # --- Ubicación ---
@@ -400,3 +401,19 @@ class AsistenteEmpresa(models.Model):
 
 
 from .saas_models import ConsumoAPI, CredencialAPI, Licencia, PagoSuscripcion, SolicitudServicio  # noqa: E402,F401
+
+
+class AsistenteGLTRegistro(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    pregunta = models.CharField(max_length=400)
+    consulta = models.CharField(max_length=50, blank=True)
+    resultado = models.CharField(max_length=24, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    oculto = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=('empresa', 'creado')),
+            models.Index(fields=('empresa', 'usuario', 'creado')),
+        ]
