@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import cobro_salon, menu, operacion_salon, views, views_consumo
+from . import cobro_salon, menu, operacion_salon, personal, views, views_consumo
 
 app_name = 'gastronomia'
 
 urlpatterns = [
     path('', views.panel, name='panel'),
+    path('personal/', personal.personal, name='personal'),
     path('salon/', operacion_salon.tablero_salon, name='tablero_salon'),
     path('salon/configurar/', operacion_salon.configurar_salon, name='configurar_salon'),
     path('salon/zonas/<int:zona_id>/', operacion_salon.tablero_salon, name='zona_salon'),

@@ -60,7 +60,7 @@
         <section class="card gastro-card">
             <h2 class="h6">Menú y recetas</h2>
             <ul class="gastro-links">
-                {% if nav.configurar and not nav.ambulante %}<li><a href="{% url 'gastronomia:menu' %}">Platos, precios y estaciones</a></li>{% endif %}
+                {% if nav.configurar and not nav.ambulante %}<li><a href="{% url 'gastronomia:menu' %}">Carta · Platos y bebidas</a></li>{% endif %}
                 {% if nav.recetas %}<li><a href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a></li>{% endif %}
             </ul>
         </section>
@@ -78,7 +78,7 @@
         <section class="card gastro-card">
             <h2 class="h6">Equipo y configuración</h2>
             <ul class="gastro-links">
-                {% if nav.personal %}<li><a href="{% url 'accounts:user_list' %}">Personal y accesos</a></li>{% endif %}
+                {% if nav.personal %}<li><a href="{% url 'gastronomia:personal' %}">Personal y accesos</a></li>{% endif %}
                 {% if nav.roles %}<li><a href="{% url 'security:roles' %}">Roles y privilegios</a></li>{% endif %}
                 {% if nav.configurar and not nav.ambulante %}<li><a href="{% url 'gastronomia:configurar_salon' %}">Configurar salón</a></li>{% endif %}
             </ul>

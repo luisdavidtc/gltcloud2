@@ -37,7 +37,7 @@ def navegacion(request, empresa):
         'lotes': not ambulante and tiene_permiso(request, 'gastronomia.lotes'),
         'stock': (not ambulante and empresa_tiene_modulo(empresa, 'inventario')
                   and tiene_permiso(request, 'inventario.ver')),
-        'personal': tiene_permiso(request, 'usuarios.ver'),
+        'personal': es_dueno(request),
         'roles': es_dueno(request),
     }
 

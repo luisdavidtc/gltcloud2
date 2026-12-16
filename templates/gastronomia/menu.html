@@ -1,33 +1,56 @@
-{% extends 'gastronomia/programa_base.html' %}
-{% block title %}Editar menú{% endblock %}
-{% block programa_content %}
-<h1 class="h3">Editar menú</h1>
-<div class="row g-3">
-  <div class="col-lg-5">
-    <form method="post" class="card card-body">
-      {% csrf_token %}
-      <h2 class="h5">{% if editando %}Editar plato o bebida{% else %}Agregar plato o bebida{% endif %}</h2>
-      {{ form.as_p }}
-      <div><button type="submit" class="btn btn-primary">{% if editando %}Guardar cambios{% else %}Agregar al menú{% endif %}</button></div>
-    </form>
-  </div>
-  <div class="col-lg-7">
-    <ul class="list-group">
-      {% for plato in platos %}
-        {% with disponible=plato.producto_empresa %}
-        <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
-          <div class="me-auto">
-            <strong>{{ disponible.producto.nombre }}</strong>
-            <div class="text-secondary">{{ disponible.producto.categoria }} · {{ request.empresa.moneda }} {{ disponible.precio_venta }}</div>
-          </div>
-          <a class="btn btn-outline-secondary" href="{% url 'gastronomia:menu_editar' plato.pk %}">Editar</a>
-          <a class="btn btn-outline-primary" href="{% url 'gastronomia:receta_version' disponible.pk %}">Crear receta</a>
-        </li>
-        {% endwith %}
-      {% empty %}
-        <li class="list-group-item">Agrega tu primer plato o bebida.</li>
-      {% endfor %}
-    </ul>
-  </div>
+{% extends 'base.html' %}
+{% load static privilegios %}
+{% block title %}Carta · GLT Cloud{% endblock %}
+{% block page_title %}Carta{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-configuracion.css' %}">{% endblock %}
+{% block content %}
+<div class="gastro-workspace">
+    <a class="gastro-back" href="{% url 'gastronomia:panel' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Gastronomía</a>
+    <header><h1 class="h3 mb-1">Platos y bebidas</h1><p class="text-body-secondary mb-0">Gestiona la carta, los precios y las estaciones. Las existencias de ingredientes se consultan en Inventario.</p></header>
+    <div class="row g-3 align-items-start">
+        <div class="col-lg-5">
+            <form method="post" class="card gastro-box" action="{% if editando %}{% url 'gastronomia:menu_editar' editando.pk %}{% else %}{% url 'gastronomia:menu' %}{% endif %}">
+                {% csrf_token %}
+                <h2 class="h5">{% if editando %}Editar plato o bebida{% else %}Agregar a la carta{% endif %}</h2>
+                {{ form.as_p }}
+                <div class="gastro-actions">
+                    <button type="submit" class="btn btn-primary">{% if editando %}Guardar cambios{% else %}Agregar plato o bebida{% endif %}</button>
+                    {% if editando %}<a class="btn btn-outline-secondary" href="{% url 'gastronomia:menu' %}">Cancelar</a>{% endif %}
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-7">
+            <section class="card gastro-box">
+                <h2 class="h5">Carta del local</h2>
+                <form method="get" action="{% url 'gastronomia:menu' %}" class="gastro-actions mb-3">
+                    <div>
+                        <label for="buscar-plato" class="visually-hidden">Buscar plato o bebida</label>
+                        <input type="search" class="form-control" id="buscar-plato" name="q" value="{{ busqueda }}" placeholder="Buscar plato o bebida">
+                    </div>
+                    <button class="btn btn-outline-secondary" type="submit">Buscar</button>
+                    {% if busqueda %}<a href="{% url 'gastronomia:menu' %}">Ver todos</a>{% endif %}
+                </form>
+                <ul class="list-group list-group-flush">
+                    {% for plato in platos %}
+                    {% with disponible=plato.producto_empresa %}
+                    <li class="list-group-item px-0 gastro-row">
+                        <div>
+                            <strong>{{ disponible.producto.nombre }}</strong>
+                            <div class="text-body-secondary small">{{ disponible.producto.categoria }} · {{ plato.get_estacion_display }} · {{ request.empresa.moneda }} {{ disponible.precio_venta }}</div>
+                            {% if not plato.visible %}<small class="text-body-secondary">Oculto en el menú del mesero</small>{% endif %}
+                        </div>
+                        <div class="gastro-actions">
+                            <a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:menu_editar' plato.pk %}">Editar</a>
+                            {% if request|puede:'gastronomia.recetas' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'gastronomia:receta_version' disponible.pk %}">Receta</a>{% endif %}
+                        </div>
+                    </li>
+                    {% endwith %}
+                    {% empty %}
+                    <li class="list-group-item px-0 text-body-secondary">{% if busqueda %}No se encontraron platos con ese nombre.{% else %}Agrega tu primer plato o bebida.{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    </div>
 </div>
 {% endblock %}

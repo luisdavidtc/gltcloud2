@@ -179,7 +179,7 @@ MODULOS = [
         _p('servicio.facturar', 'Facturar órdenes', ('tecnico',), ('repairs:order_invoice',)),
     ]},
     {'clave': 'gastronomia', 'nombre': 'Restaurantes y Gastronomía', 'icono': 'bi-cup-hot', 'permisos': [
-        _p('gastronomia.panel', 'Consultar el panel gastronómico', ('gerente', 'cajero', 'vendedor'),
+        _p('gastronomia.panel', 'Consultar el panel gastronómico', ('gerente', 'cajero', 'vendedor', 'mesero'),
            ('gastronomia:panel',)),
         _p('gastronomia.configurar', 'Configurar modalidades de atención', ('gerente',),
            ('gastronomia:configuracion',)),

@@ -28,6 +28,16 @@ class PlatoForm(forms.Form):
     estacion = forms.ChoiceField(choices=EstacionPreparacion.choices, initial=EstacionPreparacion.COCINA, required=False)
     visible = forms.BooleanField(label='Mostrar en el menú del mesero', initial=True, required=False)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            if isinstance(campo.widget, forms.CheckboxInput):
+                campo.widget.attrs['class'] = 'form-check-input'
+            elif isinstance(campo.widget, forms.Select):
+                campo.widget.attrs['class'] = 'form-select'
+            else:
+                campo.widget.attrs['class'] = 'form-control'
+
 
 class LineaPedidoForm(forms.Form):
     cantidad = forms.IntegerField(min_value=1, max_value=99)
@@ -100,7 +110,13 @@ def menu(request, pk=None):
             plato.estacion = datos['estacion'] or plato.estacion
             plato.save()
         return redirect('gastronomia:menu')
-    return render(request, 'gastronomia/menu.html', {'form': form, 'platos': platos, 'editando': plato})
+    busqueda = request.GET.get('q', '').strip()[:100] if not plato else ''
+    if busqueda:
+        platos = platos.filter(producto_empresa__producto__nombre__icontains=busqueda)
+    return render(request, 'gastronomia/menu.html', {
+        'form': form, 'platos': platos, 'editando': plato, 'busqueda': busqueda,
+        'seccion_activa': 'gastronomia',
+    })
 
 
 @login_required

@@ -39,6 +39,7 @@ class CustomUser(AbstractUser):
     class Roles(models.TextChoices):
         ADMIN = 'admin', 'Administrador'
         VENDEDOR = 'vendedor', 'Vendedor'
+        MESERO = 'mesero', 'Mesero'
         TECNICO = 'tecnico', 'Técnico'
         GERENTE = 'gerente', 'Gerente'
         COMPRAS = 'compras', 'Compras'

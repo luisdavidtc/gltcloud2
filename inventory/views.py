@@ -116,6 +116,10 @@ def product_list(request):
     # Fuente de verdad de disponibilidad: ProductoEmpresa de esta empresa.
     disponibles_ids = ProductoEmpresa.objects.filter(empresa=empresa).values('producto_id')
     productos = Product.objects.select_related('categoria').filter(pk__in=disponibles_ids)
+    platos_de_carta = ProductoEmpresa.objects.filter(
+        empresa=empresa, plato_menu__isnull=False,
+    ).values('producto_id')
+    productos = productos.exclude(pk__in=platos_de_carta)
 
     # Archivar = desactivar el producto SOLO en esta empresa (ProductoEmpresa.activo).
     archivados_ids = ProductoEmpresa.objects.filter(

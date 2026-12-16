@@ -86,6 +86,14 @@ def _destino_post_login(user, request=None, empresa=None):
                 empresa=empresa, anterior_al_asistente=False, estado__in=('pendiente', 'progreso'),
             ).exists():
                 return 'company:onboarding'
+        if empresa and user.rol_en(empresa) == user.Roles.MESERO:
+            from core.modulos import empresa_tiene_modulo
+            from gastronomia.models import ConfiguracionSalon
+
+            if empresa_tiene_modulo(empresa, 'gastronomia'):
+                if ConfiguracionSalon.objects.filter(empresa=empresa, activo=True).exists():
+                    return 'gastronomia:tablero_salon'
+                return 'gastronomia:panel'
         return destino_programa(empresa) or 'dashboard:index'
     return 'dashboard:index'
 

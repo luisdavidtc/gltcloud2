@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Personal y accesos · GLT Cloud{% endblock %}
+{% block page_title %}Personal y accesos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-configuracion.css' %}">{% endblock %}
+{% block content %}
+<div class="gastro-workspace">
+    <a class="gastro-back" href="{% url 'gastronomia:panel' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Gastronomía</a>
+    <header><h1 class="h3 mb-1">Personal y accesos</h1><p class="text-body-secondary mb-0">Accesos de meseros para {{ request.empresa.nombre_comercial }}.</p></header>
+    {% if acceso %}
+    <section class="alert alert-success" aria-labelledby="acceso-creado">
+        <h2 class="h5" id="acceso-creado">Acceso temporal listo</h2>
+        <p>Entrega estos datos al mesero. La clave aparece en esta respuesta y deberá cambiarla al entrar.</p>
+        <dl class="mb-0"><dt>Usuario</dt><dd><code>{{ acceso.usuario }}</code></dd><dt>Clave temporal</dt><dd><code>{{ acceso.clave }}</code></dd></dl>
+    </section>
+    {% endif %}
+    <section class="card gastro-box">
+        <h2 class="h5">Agregar mesero</h2>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button class="btn btn-primary" type="submit">Generar acceso</button>
+        </form>
+    </section>
+    <section class="card gastro-box">
+        <h2 class="h5">Meseros registrados</h2>
+        {% if meseros %}
+        <ul class="list-group list-group-flush">
+            {% for mesero in meseros %}
+            <li class="list-group-item px-0 gastro-row">
+                <div><strong>{{ mesero.first_name }}</strong><div class="text-body-secondary">{{ mesero.username }}</div></div>
+                {% if mesero.is_active %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-secondary" name="reiniciar" value="{{ mesero.pk }}">Restablecer acceso</button>
+                </form>
+                {% else %}<span class="text-body-secondary">Inactivo</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="text-body-secondary mb-0">Aún no hay meseros registrados en este local.</p>{% endif %}
+    </section>
+</div>
+{% endblock %}

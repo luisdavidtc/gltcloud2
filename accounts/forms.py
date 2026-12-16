@@ -114,6 +114,9 @@ class UserCreateForm(UserCreationForm):
         if not puede_asignar_dueno:
             self.fields.pop('es_dueno', None)
         self.fields['email'].required = True
+        self.fields['role'].choices = [
+            (valor, etiqueta) for valor, etiqueta in self.fields['role'].choices if valor != CustomUser.Roles.MESERO
+        ]
         for nombre, campo in self.fields.items():
             if isinstance(campo.widget, forms.CheckboxInput):
                 campo.widget.attrs['class'] = 'form-check-input'
