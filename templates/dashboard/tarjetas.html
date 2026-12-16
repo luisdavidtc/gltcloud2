@@ -1,0 +1,18 @@
+<div class="dash-cards">
+    {% for tarjeta in tarjetas %}
+    <article class="dash-card{% if tarjeta.alerta %} dash-card-alerta{% endif %}">
+        <div class="dash-card-title"><h3>{{ tarjeta.label }}</h3><span><i class="bi {{ tarjeta.icono }}" aria-hidden="true"></i></span></div>
+        <strong class="dash-value">{{ tarjeta.valor }}</strong>
+        {% if tarjeta.detalle %}
+        <p class="dash-detail">
+            {% if tarjeta.cambio is not None %}
+                {% if tarjeta.cambio > 0 %}<b class="dash-up"><span aria-hidden="true">▲</span> +{{ tarjeta.cambio }} %</b>
+                {% elif tarjeta.cambio < 0 %}<b class="dash-down"><span aria-hidden="true">▼</span> {{ tarjeta.cambio }} %</b>
+                {% else %}<b>0 %</b>{% endif %}
+            {% endif %}
+            {{ tarjeta.detalle }}
+        </p>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>

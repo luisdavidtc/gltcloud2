@@ -3,183 +3,50 @@
 {% block title %}Dashboard - GLT Cloud{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 
-{% block content %}
-{% if asistente_glt %}{% include 'dashboard/asistente_glt.html' %}{% endif %}
-<div class="mb-4">
-    <h4 class="fw-bold mb-1">Bienvenido, {{ user.get_full_name|default:user.username }}</h4>
-    <p class="text-muted mb-0">Resumen general de la actividad de la empresa</p>
-</div>
-
-{% if pasos_pendientes %}
-<section class="alta-panel" aria-labelledby="alta-pendientes-titulo">
-    <header class="alta-panel-aviso">
-        <div>
-            <h2 id="alta-pendientes-titulo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Completa tu configuración</h2>
-            <p>{{ pasos_pendientes|length }} paso{{ pasos_pendientes|length|pluralize }} pendiente{{ pasos_pendientes|length|pluralize }}</p>
-        </div>
-        {% with primero=pasos_pendientes.0 %}
-        <a class="alta-secundario" href="{% url 'company:onboarding' %}?paso={{ primero.clave }}">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-        {% endwith %}
-    </header>
-    <ul class="alta-panel-lista">
-        {% for paso in pasos_pendientes %}
-        <li><a href="{% url 'company:onboarding' %}?paso={{ paso.clave }}"><i class="bi bi-circle" aria-hidden="true"></i><span>{{ paso.titulo }}</span><i class="bi bi-chevron-right alta-flecha" aria-hidden="true"></i></a></li>
-        {% endfor %}
-    </ul>
-</section>
-{% endif %}
-<div class="row g-3">
-    {% for kpi in kpis %}
-    <div class="col-12 col-sm-6 col-xl-4">
-        <div class="card kpi-card h-100">
-            <div class="card-body d-flex align-items-center gap-3">
-                <div class="kpi-icon" style="background-color: {{ kpi.color }};">
-                    <i class="bi {{ kpi.icono }}"></i>
-                </div>
-                <div>
-                    <p class="kpi-value">{{ kpi.valor }}</p>
-                    <p class="kpi-label">{{ kpi.label }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div class="row g-3 mt-1">
-    <div class="col-12">
-        <section class="card dashboard-finanzas" aria-labelledby="titulo-finanzas">
-            <div class="card-header py-3">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                    <div>
-                        <h2 class="h5 fw-semibold mb-1" id="titulo-finanzas">{% if grafico.utilidad %}Ventas y utilidad{% else %}Ventas{% endif %}</h2>
-                        <p class="mb-0 small">{% if paso_grafico == 1 %}Totales por día{% else %}Totales agrupados en períodos de hasta {{ paso_grafico }} días{% endif %}{% if grafico.utilidad %} · Utilidad = ganancia de ventas menos gastos registrados{% endif %}</p>
-                    </div>
-                    <form method="get" class="d-flex flex-wrap align-items-end gap-2">
-                        <label class="small">Desde<input type="date" name="desde" value="{{ desde_input }}" required class="form-control form-control-sm"></label>
-                        <label class="small">Hasta<input type="date" name="hasta" value="{{ hasta_input }}" required class="form-control form-control-sm"></label>
-                        <button class="btn btn-sm btn-primary" type="submit">Aplicar</button>
-                    </form>
-                </div>
-                {% if error_rango %}<p class="alert alert-warning mt-2 mb-0" role="alert">{{ error_rango }}</p>{% endif %}
-            </div>
-            <div class="card-body">
-                <div class="dashboard-finanzas-lienzo">
-                    <canvas id="graficoFinanzas" role="img" aria-label="Comparación diaria de los importes financieros disponibles"></canvas>
-                </div>
-            </div>
-        </section>
-    </div>
-</div>
-
-<div class="row g-3 mt-1">
-    <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header bg-white fw-semibold"><i class="bi bi-lightning-charge text-warning"></i> Accesos rápidos</div>
-            <div class="card-body d-flex flex-wrap gap-2">
-                {% if user.es_admin or user.role == 'vendedor' or user.role == 'cajero' %}
-                <a href="#" data-caja-trigger
-                   data-estado-url="{% url 'cashregister:cash_status' %}" data-abrir-url="{% url 'cashregister:cash_open' %}"
-                   class="btn btn-outline-success"><i class="bi bi-unlock"></i> Abrir caja</a>
-                {% endif %}
-                {% if user.es_admin or user.role == 'vendedor' %}
-                <a href="{% url 'sales:sale_create' %}" class="btn btn-outline-success"><i class="bi bi-cart-plus"></i> Nueva venta</a>
-                {% endif %}
-                {% if user.es_admin or user.role == 'tecnico' %}
-                <a href="{% url 'repairs:order_create' %}" class="btn btn-outline-warning"><i class="bi bi-tools"></i> Nueva orden</a>
-                {% endif %}
-                {% if user.es_admin or user.role == 'vendedor' %}
-                <a href="{% url 'clients:client_create' %}" class="btn btn-outline-primary"><i class="bi bi-person-plus"></i> Nuevo cliente</a>
-                {% endif %}
-                {% if user.es_admin %}
-                <a href="{% url 'inventory:product_create' %}" class="btn btn-outline-primary"><i class="bi bi-box-seam"></i> Nuevo producto</a>
-                <a href="{% url 'inventory:category_list' %}" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
-                <a href="{% url 'accounts:user_create' %}" class="btn btn-outline-secondary"><i class="bi bi-person-gear"></i> Nuevo usuario</a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history text-primary"></i> Estado del sistema</div>
-            <div class="card-body">
-                <ul class="list-unstyled mb-0">
-                    <li class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> Módulo de Clientes operativo</li>
-                    <li class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> Módulo de Inventario operativo</li>
-                    <li class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> Módulo de Ventas operativo</li>
-                    <li><i class="bi bi-check-circle-fill text-success"></i> Módulo de Servicio Técnico operativo</li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard-programa.css' %}">
+{% if asistente_glt %}<link rel="stylesheet" href="{% static 'css/asistente-glt.css' %}">{% endif %}
 {% endblock %}
 
-{% block extra_css %}
-{% if asistente_glt %}<link rel="stylesheet" href="{% static 'css/asistente-glt.css' %}"><script src="{% static 'js/asistente-glt.js' %}" defer></script>{% endif %}
-{% if pasos_pendientes %}<link rel="stylesheet" href="{% static 'css/onboarding.css' %}">{% endif %}
-<style>
-.dashboard-finanzas {
-    background: var(--bs-body-bg);
-    border: 1px solid var(--bs-border-color);
-    color: var(--bs-body-color);
-    border-radius: 1rem;
-}
-.dashboard-finanzas .card-header {
-    background: transparent;
-    border-color: var(--bs-border-color);
-    color: inherit;
-}
-.dashboard-finanzas .card-header p { color: var(--bs-secondary-color); }
-.dashboard-finanzas-lienzo { position: relative; height: clamp(300px, 42vh, 490px); }
-</style>
+{% block content %}
+{% if asistente_glt %}{% include 'dashboard/asistente_glt.html' %}{% endif %}
+<div class="erp-dashboard">
+    <header class="dash-heading">
+        <div>
+            <h1>Bienvenido, {{ user.first_name|default:user.username }}</h1>
+            <p>{{ request.empresa.nombre_comercial }} · {{ hoy|date:"j \\d\\e F \\d\\e Y" }}</p>
+        </div>
+        <nav class="dash-selector" aria-label="Periodo de resultados">
+            <a href="?periodo=hoy&amp;grafico={{ dias_grafico }}&amp;vista=completa"{% if periodo == 'hoy' %} aria-current="true"{% endif %}>Hoy</a>
+            <a href="?periodo=semana&amp;grafico={{ dias_grafico }}&amp;vista=completa"{% if periodo == 'semana' %} aria-current="true"{% endif %}>Semana</a>
+            <a href="?periodo=mes&amp;grafico={{ dias_grafico }}&amp;vista=completa"{% if periodo == 'mes' %} aria-current="true"{% endif %}>Mes</a>
+        </nav>
+    </header>
+    {% if pasos_pendientes %}
+        {% with primero=pasos_pendientes.0 %}
+        <aside class="dash-notice">
+            <div><strong>Completa tu configuración</strong> · {{ pasos_pendientes|length }} paso{{ pasos_pendientes|length|pluralize }} pendiente{{ pasos_pendientes|length|pluralize }} · {{ primero.titulo }}</div>
+            <a href="{% url 'company:onboarding' %}?paso={{ primero.clave|urlencode }}">Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </aside>
+        {% endwith %}
+    {% endif %}
+    <div id="dashboard-indicadores"{% if not completo %} data-cargar aria-busy="true"{% endif %}>
+        {% if completo %}
+            {% include 'dashboard/indicadores.html' %}
+        {% else %}
+            <p class="visually-hidden" role="status">Cargando indicadores</p>
+            <div class="dash-cards" aria-hidden="true">
+                <div class="dash-card dash-skeleton"></div><div class="dash-card dash-skeleton"></div>
+                <div class="dash-card dash-skeleton"></div><div class="dash-card dash-skeleton"></div>
+            </div>
+            <p class="mt-3"><a href="?periodo={{ periodo }}&amp;grafico={{ dias_grafico }}&amp;vista=completa">Ver indicadores</a></p>
+        {% endif %}
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
-{{ grafico|json_script:"dashboard-datos-financieros" }}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script>
-    (() => {
-        const canvas = document.getElementById('graficoFinanzas');
-        if (!canvas || !window.Chart) return;
-        const estilo = getComputedStyle(canvas);
-        const texto = estilo.getPropertyValue('--bs-secondary-color').trim() || '#5d6980';
-        const borde = estilo.getPropertyValue('--bs-border-color').trim() || '#dce2ec';
-        const datos = JSON.parse(document.getElementById('dashboard-datos-financieros').textContent);
-        const moneda = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 2});
-        const series = [
-            ['ventas', 'Ventas', '#2563eb'],
-            {% if grafico.utilidad %}['utilidad', 'Utilidad', '#d97706'],{% endif %}
-        ];
-        new Chart(canvas, {
-            type: 'line',
-            data: {
-                labels: datos.labels,
-                datasets: series.filter(([clave]) => datos[clave]).map(([clave, label, color]) => ({
-                    label, data: datos[clave], backgroundColor: color + '24', borderColor: color,
-                    borderWidth: 2, fill: 'origin', cubicInterpolationMode: 'monotone',
-                    pointRadius: datos.labels.length === 1 ? 4 : 0, pointHoverRadius: 4,
-                })),
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: {mode: 'index', intersect: false},
-                plugins: {
-                    legend: {align: 'end', labels: {color: texto, usePointStyle: true, padding: 14}},
-                    tooltip: {callbacks: {label: punto => punto.dataset.label + ': $ ' + moneda.format(punto.parsed.y)}},
-                },
-                scales: {
-                    x: {grid: {display: false}, ticks: {color: texto, maxTicksLimit: 8, maxRotation: 0}},
-                    y: {
-                        
-                        border: {display: false, dash: [4, 4]},
-                        grid: {color: borde},
-                        ticks: {color: texto, callback: valor => '$ ' + moneda.format(valor)},
-                    },
-                },
-            },
-        });
-    })();
-</script>
+{% if asistente_glt %}<script defer src="{% static 'js/asistente-glt.js' %}"></script>{% endif %}
+<script async id="dashboard-chart-library" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script defer src="{% static 'js/dashboard-programa.js' %}"></script>
 {% endblock %}

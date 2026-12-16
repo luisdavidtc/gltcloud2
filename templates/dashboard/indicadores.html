@@ -1,0 +1,70 @@
+{% load l10n %}
+{% if kpis %}
+<section class="dash-section" aria-labelledby="dashboard-resultados">
+    <h2 id="dashboard-resultados">Resultados</h2>
+    {% include 'dashboard/tarjetas.html' with tarjetas=kpis only %}
+</section>
+{% endif %}
+{% if operacion %}
+<section class="dash-section" aria-labelledby="dashboard-operacion">
+    <h2 id="dashboard-operacion">Operación en vivo</h2>
+    {% include 'dashboard/tarjetas.html' with tarjetas=operacion only %}
+</section>
+{% endif %}
+{% if grafico %}
+<div class="dash-panels dash-panels-chart">
+    <section class="dash-card">
+        <header class="dash-panel-heading">
+            <div><h2>Ventas{% if grafico.utilidad %} y utilidad{% endif %}</h2><p>{{ dias_grafico }} días de actividad</p></div>
+            <nav class="dash-selector" aria-label="Periodo del gráfico">
+                <a href="?periodo={{ periodo }}&amp;grafico=7&amp;vista=completa"{% if dias_grafico == '7' %} aria-current="true"{% endif %}>7 días</a>
+                <a href="?periodo={{ periodo }}&amp;grafico=30&amp;vista=completa"{% if dias_grafico == '30' %} aria-current="true"{% endif %}>30 días</a>
+            </nav>
+        </header>
+        <div class="dash-canvas" hidden><canvas id="dash-chart" role="img" aria-label="Evolución de las ventas{% if grafico.utilidad %} y la utilidad{% endif %}. Los valores están en la tabla siguiente."></canvas></div>
+        {{ grafico|json_script:"dash-chart-data" }}
+        <details class="dash-data" open>
+            <summary>Datos del gráfico</summary>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead><tr><th scope="col">Fecha</th><th scope="col">Ventas</th>{% if grafico.utilidad %}<th scope="col">Utilidad</th>{% endif %}</tr></thead>
+                    <tbody>{% for fila in filas_grafico %}<tr><th scope="row">{{ fila.0 }}</th><td>{{ fila.1 }}</td>{% if grafico.utilidad %}<td>{{ fila.2 }}</td>{% endif %}</tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+    <section class="dash-card">
+        <header class="dash-panel-heading"><div><h2>{{ titulo_top }}</h2><p>{{ periodo_nombre }}</p></div></header>
+        {% if top %}<ul class="dash-list">
+            {% for producto in top %}
+                <li><div><span>{{ producto.producto__nombre }}</span><strong>{{ producto.cantidad }}</strong></div>
+                <meter min="0" max="{{ top.0.cantidad|unlocalize }}" value="{{ producto.cantidad|unlocalize }}" aria-label="Unidades vendidas de {{ producto.producto__nombre }}"></meter></li>
+            {% endfor %}
+        </ul>{% else %}<p class="dash-detail">Todavía no hay productos vendidos en este periodo.</p>{% endif %}
+    </section>
+</div>
+{% endif %}
+{% if canales or mostrar_alertas %}
+<div class="dash-panels">
+    {% if canales %}
+    <section class="dash-card">
+        <header class="dash-panel-heading"><div><h2>Ventas por canal</h2><p>{{ periodo_nombre }}</p></div></header>
+        <ul class="dash-list">{% for canal in canales %}<li>
+            <div><span>{{ canal.label }}</span><strong>{{ canal.valor }} · {{ canal.porcentaje }} %</strong></div>
+            <meter min="0" max="100" value="{{ canal.porcentaje|unlocalize }}" aria-label="Proporción de ventas de {{ canal.label }}"></meter>
+        </li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% if mostrar_alertas %}
+    <section class="dash-card">
+        <header class="dash-panel-heading"><div><h2>Alertas</h2><p>Lo que necesita tu atención</p></div></header>
+        {% if inventario_bajo %}<ul class="dash-list">
+            {% for producto in inventario_bajo %}<li><div><span>{{ producto }}</span><strong class="dash-alert-tag">Stock bajo</strong></div></li>{% endfor %}
+        </ul>{% else %}<p class="dash-detail">El inventario está por encima del mínimo registrado.</p>{% endif %}
+    </section>
+    {% endif %}
+</div>
+{% endif %}
+{% if not kpis and not operacion and not grafico and not mostrar_alertas %}
+<p class="dash-card dash-detail">Tu perfil no tiene indicadores habilitados para esta empresa.</p>
+{% endif %}
