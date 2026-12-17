@@ -26,6 +26,14 @@ class PlatoForm(forms.Form):
     categoria = forms.CharField(label='Categoría', max_length=100)
     precio = forms.DecimalField(label='Precio', min_value=0, max_digits=12, decimal_places=2)
     estacion = forms.ChoiceField(choices=EstacionPreparacion.choices, initial=EstacionPreparacion.COCINA, required=False)
+    descripcion = forms.CharField(label='Descripción para la carta', max_length=1000, required=False,
+                                  widget=forms.Textarea(attrs={'rows': 3, 'placeholder': 'Describe el plato de forma breve y atractiva.'}))
+    imagen = forms.ImageField(label='Foto del plato o bebida', required=False)
+    opciones = forms.CharField(
+        label='Adicionales u opciones', max_length=500, required=False,
+        widget=forms.TextInput(attrs={'placeholder': 'Ej.: aguacate, queso extra, sin cebolla'}),
+        help_text='Escribe las opciones que el cliente puede solicitar, separadas por comas.',
+    )
     visible = forms.BooleanField(label='Mostrar en el menú del mesero', initial=True, required=False)
 
     def __init__(self, *args, **kwargs):
@@ -37,6 +45,12 @@ class PlatoForm(forms.Form):
                 campo.widget.attrs['class'] = 'form-select'
             else:
                 campo.widget.attrs['class'] = 'form-control'
+
+    def clean_imagen(self):
+        imagen = self.cleaned_data.get('imagen')
+        if imagen and imagen.size > 5 * 1024 * 1024:
+            raise forms.ValidationError('La imagen no puede superar 5 MB.')
+        return imagen
 
 
 class LineaPedidoForm(forms.Form):
@@ -84,8 +98,10 @@ def menu(request, pk=None):
         inicial = {
             'nombre': disponible.producto.nombre, 'categoria': disponible.producto.categoria.nombre,
             'precio': disponible.precio_venta, 'visible': plato.visible, 'estacion': plato.estacion,
+            'descripcion': plato.descripcion, 'opciones': plato.opciones,
         }
-    form = PlatoForm(request.POST if request.method == 'POST' else None, initial=inicial)
+    form = PlatoForm(request.POST if request.method == 'POST' else None,
+                     request.FILES if request.method == 'POST' else None, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         with transaction.atomic():
             datos = form.cleaned_data
@@ -108,6 +124,10 @@ def menu(request, pk=None):
             disponible.save(update_fields=['precio_venta'])
             plato.visible = datos['visible']
             plato.estacion = datos['estacion'] or plato.estacion
+            plato.descripcion = datos['descripcion']
+            plato.opciones = datos['opciones']
+            if datos.get('imagen'):
+                plato.imagen = datos['imagen']
             plato.save()
         return redirect('gastronomia:menu')
     busqueda = request.GET.get('q', '').strip()[:100] if not plato else ''

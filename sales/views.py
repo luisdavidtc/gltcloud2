@@ -238,6 +238,16 @@ def product_search(request):
     # Productos habilitados en esta empresa (propios o del catálogo maestro
     # compartido vía ProductoEmpresa, p. ej. tras un traslado).
     disponibles = ProductoEmpresa.objects.filter(empresa=empresa, activo=True)
+    platos_menu = {}
+    if getattr(empresa, 'programa', '') == 'gastronomia' and empresa_tiene_modulo(empresa, 'gastronomia'):
+        from gastronomia.models import PlatoMenu
+        platos_menu = {
+            fila.producto_empresa_id: fila
+            for fila in PlatoMenu.objects.filter(
+                producto_empresa__empresa=empresa, producto_empresa__activo=True, visible=True,
+            ).select_related('producto_empresa__producto')
+        }
+        disponibles = disponibles.filter(pk__in=platos_menu.keys())
     if request.GET.get('solo_disponibles') == '1':
         disponibles = disponibles.filter(Q(stock__gt=0) | Q(producto__inventariable=False))
     productos = Product.objects.filter(
@@ -303,7 +313,13 @@ def product_search(request):
             'stock': cantidad_json(pe.stock),
             'inventariable': p.inventariable,
             'unidad_medida': p.unidad_medida,
-            'imagen': p.imagen.url if p.imagen else None,
+            'imagen': (
+                platos_menu[pe.pk].imagen.url if pe.pk in platos_menu and platos_menu[pe.pk].imagen
+                else (p.imagen.url if p.imagen else None)
+            ),
+            'gastronomia': pe.pk in platos_menu,
+            'descripcion_carta': platos_menu[pe.pk].descripcion if pe.pk in platos_menu else '',
+            'opciones_carta': platos_menu[pe.pk].opciones if pe.pk in platos_menu else '',
             'categoria_id': p.categoria_id,
             'categoria_nombre': p.categoria.nombre if p.categoria_id else None,
             # IVA incluido en el precio: el precio_venta ya es el precio

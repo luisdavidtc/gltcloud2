@@ -1618,6 +1618,17 @@
                 ? 'Servicio' : p.stock + ' ' + (p.unidad_medida || 'UND') + ' en stock';
             card.querySelector('.erp-product-card-nombre').textContent = p.nombre;
             card.querySelector('.erp-product-card-codigo').textContent = 'Código: ' + p.codigo;
+            if (p.gastronomia) {
+                card.classList.add('erp-product-card-gastronomia');
+                card.querySelector('.erp-product-card-stock').hidden = true;
+                card.querySelector('.erp-product-card-codigo').textContent = p.descripcion_carta || '';
+                if (p.opciones_carta) {
+                    const opciones = document.createElement('small');
+                    opciones.className = 'erp-product-card-opciones text-body-secondary';
+                    opciones.textContent = 'Opciones: ' + p.opciones_carta;
+                    card.querySelector('.erp-product-card-codigo').after(opciones);
+                }
+            }
             card.querySelector('.erp-product-card-precio').textContent = '$ ' + formatearMoneda(p.precio_venta);
 
             const anadir = card.querySelector('button');

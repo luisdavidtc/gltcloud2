@@ -1,6 +1,13 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from secrets import token_urlsafe
+from pathlib import Path
+from uuid import uuid4
+
+
+def ruta_imagen_carta(instance, filename):
+    extension = Path(filename).suffix.lower().lstrip('.')[:10] or 'jpg'
+    return f'gastronomia/carta/r2-{uuid4().hex}.{extension}'
 
 
 class Modalidad(models.TextChoices):
@@ -129,6 +136,12 @@ class PlatoMenu(models.Model):
         'inventory.ProductoEmpresa', on_delete=models.CASCADE, related_name='plato_menu',
     )
     visible = models.BooleanField(default=True)
+    descripcion = models.TextField(blank=True, max_length=1000)
+    imagen = models.ImageField(upload_to=ruta_imagen_carta, blank=True, null=True)
+    opciones = models.TextField(
+        blank=True, max_length=500,
+        help_text='Opciones o adicionales que el cliente puede solicitar, separados por comas.',
+    )
 
 
 class PoliticaStockReceta(models.TextChoices):

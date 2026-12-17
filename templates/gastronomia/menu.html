@@ -9,9 +9,10 @@
     <header><h1 class="h3 mb-1">Platos y bebidas</h1><p class="text-body-secondary mb-0">Gestiona la carta, los precios y las estaciones. Las existencias de ingredientes se consultan en Inventario.</p></header>
     <div class="row g-3 align-items-start">
         <div class="col-lg-5">
-            <form method="post" class="card gastro-box" action="{% if editando %}{% url 'gastronomia:menu_editar' editando.pk %}{% else %}{% url 'gastronomia:menu' %}{% endif %}">
+            <form method="post" enctype="multipart/form-data" class="card gastro-box" action="{% if editando %}{% url 'gastronomia:menu_editar' editando.pk %}{% else %}{% url 'gastronomia:menu' %}{% endif %}">
                 {% csrf_token %}
                 <h2 class="h5">{% if editando %}Editar plato o bebida{% else %}Agregar a la carta{% endif %}</h2>
+                {% if editando.imagen %}<div class="mb-3"><span class="form-label d-block">Foto actual</span><img src="{{ editando.imagen.url }}" alt="Foto actual de {{ editando.producto_empresa.producto.nombre }}" class="gastro-carta-miniatura gastro-carta-preview"></div>{% endif %}
                 {{ form.as_p }}
                 <div class="gastro-actions">
                     <button type="submit" class="btn btn-primary">{% if editando %}Guardar cambios{% else %}Agregar plato o bebida{% endif %}</button>
@@ -34,9 +35,12 @@
                     {% for plato in platos %}
                     {% with disponible=plato.producto_empresa %}
                     <li class="list-group-item px-0 gastro-row">
+                        {% if plato.imagen %}<img src="{{ plato.imagen.url }}" alt="Foto de {{ disponible.producto.nombre }}" class="gastro-carta-miniatura">{% else %}<span class="gastro-carta-miniatura gastro-carta-placeholder" aria-hidden="true"><i class="bi bi-egg-fried"></i></span>{% endif %}
                         <div>
                             <strong>{{ disponible.producto.nombre }}</strong>
                             <div class="text-body-secondary small">{{ disponible.producto.categoria }} · {{ plato.get_estacion_display }} · {{ request.empresa.moneda }} {{ disponible.precio_venta }}</div>
+                            {% if plato.descripcion %}<div class="text-body-secondary small mt-1">{{ plato.descripcion }}</div>{% endif %}
+                            {% if plato.opciones %}<div class="small mt-1"><span class="text-body-secondary">Opciones:</span> {{ plato.opciones }}</div>{% endif %}
                             {% if not plato.visible %}<small class="text-body-secondary">Oculto en el menú del mesero</small>{% endif %}
                         </div>
                         <div class="gastro-actions">
