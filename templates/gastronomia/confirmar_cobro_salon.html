@@ -1,0 +1,12 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<section class="salon-tarjeta col-lg-7 mx-auto">
+    <h1 class="h4">Hay platos sin enviar a cocina</h1>
+    <p>¿Quieres enviar las comandas antes de cobrar o cobrar ahora sin enviarlas?</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'gastronomia:cobrar_salon' pedido.pk %}?enviar=1">Enviar y cobrar</a>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:cobrar_salon' pedido.pk %}?sin_enviar=1">Cobrar sin enviar</a>
+        <a class="btn btn-link" href="{% url 'gastronomia:cuenta_salon' pedido.pk %}">Cancelar</a>
+    </div>
+</section>
+{% endblock %}

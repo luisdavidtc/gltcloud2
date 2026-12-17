@@ -3,8 +3,10 @@
 {% block salon_content %}
 <header class="salon-cabecera"><h1>Cuenta #{{ pedido.pk }}</h1><a href="{% url 'gastronomia:zona_salon' pedido.mesa.zona_id %}?cuenta={{ pedido.pk }}">Volver al salón</a></header>
 {% if error %}<p class="alert alert-warning">{{ error }}</p>{% endif %}
+{% if bloqueado_cobro %}<p class="alert alert-info">Esta cuenta está en proceso de cobro en otra caja. Puedes consultarla, pero no modificarla.</p>{% endif %}
 <div class="salon-layout">
     <div class="d-grid gap-3">
+        {% if not bloqueado_cobro %}
         <form method="post" class="salon-tarjeta salon-form" data-salon-carta>
             {% csrf_token %}
             <h2 class="h5">Agregar plato</h2>
@@ -16,7 +18,8 @@
             {{ form.as_p }}
             <button class="btn btn-primary" name="accion" value="agregar">Agregar plato</button>
         </form>
-        {% if request|puede:'gastronomia.configurar' %}
+        {% endif %}
+        {% if request|puede:'gastronomia.configurar' and not bloqueado_cobro %}
         <form method="post" class="salon-tarjeta salon-form">
             {% csrf_token %}
             <h2 class="h5">Mover, unir o separar</h2>
@@ -30,13 +33,13 @@
         {% include 'gastronomia/cuenta_resumen_salon.html' %}
         <form method="post" class="d-flex flex-wrap gap-2 mt-3">
             {% csrf_token %}
-            {% if pendientes %}<button class="btn btn-primary" name="accion" value="enviar">Enviar comanda</button>{% endif %}
-            {% if lineas %}<button class="btn btn-outline-secondary" name="accion" value="precuenta">Precuenta</button>{% endif %}
+            {% if pendientes and not bloqueado_cobro %}<button class="btn btn-primary" name="accion" value="enviar">Enviar comanda</button>{% endif %}
+            {% if lineas and not bloqueado_cobro %}<button class="btn btn-outline-secondary" name="accion" value="precuenta">Precuenta</button>{% endif %}
             {% if not subtotal and request|puede:'gastronomia.configurar' %}<button class="btn btn-outline-secondary" name="accion" value="cerrar_vacia">Cerrar cuenta vacía</button>{% endif %}
         </form>
         {% for linea in lineas %}
             {% if not linea.anulada and not linea.venta_id %}
-                {% if not linea.comanda_id or request|puede:'gastronomia.configurar' %}
+                {% if not bloqueado_cobro %}{% if not linea.comanda_id or request|puede:'gastronomia.configurar' %}
                     <details class="mt-2">
                         <summary>Anular {{ linea.nombre }}</summary>
                         <form method="post" class="salon-form mt-2">
@@ -46,10 +49,11 @@
                         </form>
                     </details>
                 {% endif %}
+                {% endif %}
             {% endif %}
         {% endfor %}
-        {% if request|puede:'ventas.crear' and subtotal %}
-            <a class="btn btn-primary mt-3" href="{% url 'gastronomia:cobrar_salon' pedido.pk %}">Cobrar o dividir por platos</a>
+        {% if puede_cobrar_cuenta and subtotal and not bloqueado_cobro %}
+            <a class="btn btn-primary mt-3" href="{% url 'gastronomia:cobrar_salon' pedido.pk %}">Cobrar</a>
         {% endif %}
         <div class="d-flex flex-wrap gap-2 mt-3">
             {% for comanda in pedido.comandas.all %}

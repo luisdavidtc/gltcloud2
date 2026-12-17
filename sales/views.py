@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, FilteredRelation, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce, Concat, Lower
@@ -461,7 +462,7 @@ def validar_cupon_pos(request):
 
 
 @login_required
-@role_required(*ROLES_VENTAS)
+@role_required(*ROLES_VENTAS, 'cajero', 'mesero')
 def sale_create(request):
     """Crear una nueva venta con ítems dinámicos (queda asignada a la
     empresa actual; los productos agregados también deben pertenecer a
@@ -473,9 +474,47 @@ def sale_create(request):
     (`Sale.sesion_caja`)."""
     # Los documentos no se envían al flujo de cobro, ni afectan caja o stock.
     if request.method == 'POST' and request.POST.get('tipo_documento'):
+        if request.POST.get('cuenta_salon_id'):
+            raise PermissionDenied('El cobro de una cuenta solo puede completar una venta del POS.')
         from .pos_documentos import guardar_documento_pos
         return guardar_documento_pos(request)
     empresa = obtener_empresa_actual(request)
+
+    # En modo cuenta, meseros con permiso individual y cajeros pueden entrar
+    # al POS únicamente desde una cuenta reservada. No se amplía su acceso al
+    # POS libre ni a las demás acciones de ventas.
+    cuenta_id = request.GET.get('cuenta_salon') if request.method == 'GET' else request.POST.get('cuenta_salon_id')
+    cuenta_token = request.GET.get('token', '') if request.method == 'GET' else request.POST.get('cuenta_salon_token', '')
+    cuenta_checkout = None
+    lineas_cuenta = []
+    if cuenta_id:
+        if not str(cuenta_id).isascii() or not str(cuenta_id).isdecimal() or len(str(cuenta_id)) > 18:
+            raise PermissionDenied
+        from gastronomia.cobro_salon import puede_cobrar_cuenta
+        from gastronomia.models import LineaSalon, PedidoSalon
+        if not puede_cobrar_cuenta(request, empresa):
+            raise PermissionDenied
+        cuenta_checkout = get_object_or_404(
+            PedidoSalon.objects.select_related('mesa__zona', 'mesero'), pk=cuenta_id, empresa=empresa,
+        )
+        if cuenta_checkout.estado == PedidoSalon.Estado.CERRADO:
+            venta_id = cuenta_checkout.lineas.filter(venta__isnull=False).values_list('venta_id', flat=True).first()
+            if venta_id:
+                return redirect('gastronomia:comprobante_cobro', pk=cuenta_checkout.pk)
+            raise PermissionDenied('La cuenta ya se cerró.')
+        if (cuenta_checkout.cobro_usuario_id != request.user.pk or not cuenta_checkout.cobro_hasta
+                or cuenta_checkout.cobro_hasta <= timezone.now() or not cuenta_token
+                or cuenta_token != cuenta_checkout.cobro_token):
+            raise PermissionDenied('La reserva de cobro venció. Vuelve a la cuenta para abrir el POS de nuevo.')
+        lineas_cuenta = list(cuenta_checkout.lineas.filter(
+            anulada__isnull=True, venta__isnull=True,
+        ).select_related('plato__producto_empresa__producto').order_by('pk'))
+        if not lineas_cuenta:
+            raise PermissionDenied('La cuenta no tiene platos pendientes de cobro.')
+    else:
+        rol_actual = getattr(request, 'rol_en_empresa', None) or request.user.role
+        if rol_actual in ('cajero', 'mesero') or not tiene_permiso(request, 'ventas.crear'):
+            raise PermissionDenied('Este acceso solo permite cobrar desde una cuenta de salón.')
 
     from gastronomia.consumo_venta import ConfirmarFaltantes, consumir_receta
     from gastronomia.models import DescuentoPorReceta, SolicitudVentaReceta
@@ -487,8 +526,17 @@ def sale_create(request):
     if conteo_abierto(empresa) is not None:
         messages.error(request, MENSAJE_CONTEO_ABIERTO)
         return redirect('sales:sale_list')
-    sesion_caja = cashregister_services.caja_abierta_de(request.user, empresa)
+    sesion_caja = (
+        cashregister_services.caja_abierta_para_operador(request.user, empresa)
+        if cuenta_checkout else cashregister_services.caja_abierta_de(request.user, empresa)
+    )
     if sesion_caja is None:
+        if cuenta_checkout:
+            cuenta_checkout.cobro_usuario = None
+            cuenta_checkout.cobro_hasta = None
+            cuenta_checkout.save(update_fields=('cobro_usuario', 'cobro_hasta'))
+            messages.error(request, 'Abre una caja para cobrar esta cuenta.')
+            return redirect('gastronomia:cuenta_salon', pk=cuenta_checkout.pk)
         return _render_pos(request, 'sales/sale_form.html', {
             'sin_caja_abierta': True,
             'titulo': 'Nueva venta',
@@ -503,6 +551,41 @@ def sale_create(request):
         precios = request.POST.getlist('precio_unitario')
         tipos_precio = request.POST.getlist('tipo_precio')
         descuentos = request.POST.getlist('descuento_item')
+
+        if cuenta_checkout:
+            if len(producto_ids) != len(lineas_cuenta):
+                form.add_error(None, 'El detalle de la cuenta cambió. Vuelve a la cuenta y abre el POS de nuevo.')
+            else:
+                for idx, linea in enumerate(lineas_cuenta):
+                    try:
+                        cantidad_post = Decimal(cantidades[idx])
+                        precio_post = Decimal(precios[idx])
+                        descuento_post = Decimal(descuentos[idx] or '0')
+                    except (IndexError, InvalidOperation, TypeError):
+                        form.add_error(None, 'No se pudo validar el detalle de la cuenta.')
+                        break
+                    if (producto_ids[idx] != str(linea.plato.producto_empresa.producto_id)
+                            or cantidad_post != Decimal(linea.cantidad)
+                            or precio_post != linea.precio or descuento_post != 0):
+                        form.add_error(None, 'El detalle o el precio de la cuenta fue alterado. Vuelve a la cuenta para corregirlo.')
+                        break
+            if not form.errors:
+                form.cleaned_data['descuento_porcentaje'] = Decimal('0')
+                observaciones = 'Cuenta de salón #{} · Mesa {} · Mesero: {}{}'.format(
+                    cuenta_checkout.pk, cuenta_checkout.mesa.nombre if cuenta_checkout.mesa else 'Sin mesa',
+                    cuenta_checkout.mesero.get_full_name() or cuenta_checkout.mesero.username,
+                    '\n' + '\n'.join(f'{linea.nombre}: {linea.indicaciones}' for linea in lineas_cuenta if linea.indicaciones)
+                    if any(linea.indicaciones for linea in lineas_cuenta) else '',
+                )
+                if 'observaciones' in request.POST:
+                    post_cuenta = request.POST.copy()
+                    post_cuenta['observaciones'] = observaciones
+                    post_cuenta['descuento_porcentaje'] = '0'
+                    post_cuenta['cupon_codigo'] = ''
+                    post_cuenta['venta_credito'] = '0'
+                    request.POST = post_cuenta
+                    form = SaleForm(request.POST, empresa=empresa)
+                    form.is_valid()
 
         if not producto_ids:
             messages.error(request, 'Debes agregar al menos un producto a la venta.')
@@ -520,13 +603,34 @@ def sale_create(request):
                     # Se vuelve a verificar aquí (no solo arriba) por si la
                     # caja se cerró desde otra pestaña/dispositivo entre el
                     # GET que mostró el formulario y este POST.
-                    sesion_caja = cashregister_services.caja_abierta_de(request.user, empresa)
+                    sesion_caja = (
+                        cashregister_services.caja_abierta_para_operador(request.user, empresa)
+                        if cuenta_checkout else cashregister_services.caja_abierta_de(request.user, empresa)
+                    )
                     if sesion_caja is None:
                         raise ValueError('Debe abrir una caja antes de realizar ventas.')
                     sesion_mostrada = request.POST.get('sesion_caja_pos')
                     if sesion_mostrada is not None and sesion_mostrada != str(sesion_caja.pk):
                         messages.error(request, 'La caja del POS cambió. Revisa la caja activa antes de registrar la venta.')
                         return redirect('sales:sale_create')
+
+                    pedido_checkout_locked = None
+                    if cuenta_checkout:
+                        from gastronomia.models import PedidoSalon
+                        pedido_checkout_locked = PedidoSalon.objects.select_for_update().select_related('mesa').get(
+                            pk=cuenta_checkout.pk, empresa=empresa,
+                        )
+                        if (pedido_checkout_locked.cobro_usuario_id != request.user.pk
+                                or not cuenta_token or cuenta_token != pedido_checkout_locked.cobro_token
+                                or not pedido_checkout_locked.cobro_hasta
+                                or pedido_checkout_locked.cobro_hasta <= timezone.now()
+                                or pedido_checkout_locked.estado not in ('abierto', 'cuenta')):
+                            raise ValueError('La reserva de cobro venció o la cuenta ya fue procesada. Vuelve al salón.')
+                        lineas_actuales = list(pedido_checkout_locked.lineas.filter(
+                            anulada__isnull=True, venta__isnull=True,
+                        ).order_by('pk').values_list('pk', flat=True))
+                        if lineas_actuales != [linea.pk for linea in lineas_cuenta]:
+                            raise ValueError('La cuenta cambió mientras se cobraba. Vuelve a revisarla.')
 
                     from .cupones import aplicar_cupon
 
@@ -544,6 +648,7 @@ def sale_create(request):
                     venta.vendedor = request.user
                     venta.sesion_caja = sesion_caja
                     venta.estado = Sale.Estado.COMPLETADA
+                    venta._cobro_cuenta = bool(cuenta_checkout)
                     venta.save()
                     if token_receta:
                         SolicitudVentaReceta.objects.create(
@@ -684,6 +789,11 @@ def sale_create(request):
                     if cupon is not None and venta.total <= 0:
                         raise ValueError('Agrega productos con valor antes de redimir el cupón.')
 
+                    if pedido_checkout_locked:
+                        pedido_checkout_locked.lineas.filter(
+                            anulada__isnull=True, venta__isnull=True,
+                        ).update(venta=venta)
+
                     # Venta a crédito (interruptor del modal "Confirmar Venta"):
                     # los métodos de pago pasan a ser el ABONO INICIAL
                     # (opcional) y el saldo queda como cuenta por cobrar
@@ -705,6 +815,13 @@ def sale_create(request):
                         # (`venta.monto_pagado_con`).
                         metodos_pago_ids = request.POST.getlist('pago_metodo')
                         valores_pago = request.POST.getlist('pago_valor')
+                        if cuenta_checkout:
+                            try:
+                                total_pago_cuenta = sum((Decimal(valor) for valor in valores_pago), Decimal('0'))
+                            except (InvalidOperation, TypeError):
+                                raise ValueError('Verifica los valores de pago de la cuenta.')
+                            if total_pago_cuenta != venta.total:
+                                raise ValueError('El pago debe coincidir exactamente con el total de la cuenta.')
                         pagos_creados = _crear_pagos_de_venta(
                             venta, empresa, metodos_pago_ids, valores_pago, post=request.POST,
                         )
@@ -754,7 +871,27 @@ def sale_create(request):
                     # aparecerán en el cierre vía
                     # CashSession.ventas_del_periodo.
                     _registrar_efectivo_recibido(venta, request.POST.get('efectivo_recibido'))
-                    cashregister_services.registrar_venta_en_caja(venta)
+                    if pedido_checkout_locked:
+                        pedido_checkout_locked.estado = PedidoSalon.Estado.CERRADO
+                        pedido_checkout_locked.cerrado = timezone.now()
+                        pedido_checkout_locked.cobro_usuario = None
+                        pedido_checkout_locked.cobro_hasta = None
+                        pedido_checkout_locked.cobro_token = ''
+                        pedido_checkout_locked.save(update_fields=(
+                            'estado', 'cerrado', 'cobro_usuario', 'cobro_hasta', 'cobro_token',
+                        ))
+                        from gastronomia.operacion_salon import auditar
+                        auditar(
+                            request, pedido_checkout_locked, 'Cobró cuenta de salón desde POS',
+                            venta=venta.pk, mesero=pedido_checkout_locked.mesero_id,
+                            cajero=request.user.pk, sesion_caja=sesion_caja.pk,
+                        )
+                        if pedido_checkout_locked.mesa_id:
+                            pedido_checkout_locked.mesa.por_limpiar = True
+                            pedido_checkout_locked.mesa.save(update_fields=('por_limpiar',))
+                    cashregister_services.registrar_venta_en_caja(
+                        venta, usuario_caja=request.user if cuenta_checkout else None,
+                    )
 
                 for aviso in dict.fromkeys(avisos_receta):
                     messages.warning(request, aviso)
@@ -766,6 +903,8 @@ def sale_create(request):
                     )
                 else:
                     messages.success(request, f'Venta {venta.numero} registrada correctamente.')
+                if cuenta_checkout:
+                    return redirect('gastronomia:comprobante_cobro', pk=cuenta_checkout.pk)
                 if request.POST.get('origen') == 'pos':
                     if request.POST.get('enviar_factura_correo') == '1':
                         from .views_acciones import enviar_factura_pos_al_cliente
@@ -782,7 +921,14 @@ def sale_create(request):
         else:
             messages.error(request, 'Corrige los errores del formulario.')
     else:
-        form = SaleForm(empresa=empresa)
+        initial = {}
+        if cuenta_checkout:
+            initial['observaciones'] = 'Cuenta de salón #{} · Mesa {} · Mesero: {}'.format(
+                cuenta_checkout.pk, cuenta_checkout.mesa.nombre if cuenta_checkout.mesa else 'Sin mesa',
+                cuenta_checkout.mesero.get_full_name() or cuenta_checkout.mesero.username,
+            )
+            initial['descuento_porcentaje'] = 0
+        form = SaleForm(empresa=empresa, initial=initial)
 
     # Cliente predeterminado ("Cliente Mostrador"): se ofrece ya
     # preseleccionado en un formulario nuevo (GET) para agilizar ventas
@@ -844,6 +990,20 @@ def sale_create(request):
         'cliente_mostrador': cliente_mostrador,
         'metodos_pago': metodos,
         'codigo_saldo_favor': CODIGO_SALDO_FAVOR,
+        'cuenta_checkout': cuenta_checkout,
+        'pos_cuenta_lineas': ([{
+            'id': linea.plato.producto_empresa.producto_id,
+            'nombre': linea.nombre,
+            'codigo': linea.plato.producto_empresa.producto.codigo or '',
+            'unidad_medida': linea.plato.producto_empresa.producto.unidad_medida or 'UND',
+            'precio_venta': str(linea.precio),
+            'precio_compra': str(linea.plato.producto_empresa.precio_compra),
+            'stock': str(linea.plato.producto_empresa.stock),
+            'inventariable': linea.plato.producto_empresa.producto.inventariable,
+            'imagen': linea.plato.producto_empresa.producto.imagen.url if linea.plato.producto_empresa.producto.imagen else None,
+            'cantidad': linea.cantidad,
+            'indicaciones': linea.indicaciones,
+        } for linea in lineas_cuenta] if cuenta_checkout else []),
     }
     return _render_pos(request, 'sales/sale_form.html', contexto)
 

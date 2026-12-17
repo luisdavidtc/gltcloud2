@@ -20,7 +20,7 @@ esta función sin el filtro por accidente.
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from .models import CashMovement, CashSession
@@ -46,6 +46,24 @@ def caja_abierta_de(usuario, empresa):
     if transaction.get_connection().in_atomic_block:
         qs = qs.select_for_update()
     return qs.first()
+
+
+def caja_abierta_para_operador(usuario, empresa):
+    """Caja abierta del mismo local que el usuario está autorizado a operar.
+
+    Se usa solo para cobros de cuentas de salón: un mesero autorizado no
+    necesita ser el titular de la sesión, pero sí debe figurar como operador
+    de la caja configurada. El POS normal conserva caja_abierta_de().
+    """
+    if empresa is None or not getattr(usuario, 'is_authenticated', False):
+        return None
+    qs = CashSession.objects.filter(
+        empresa=empresa, estado=CashSession.Estado.ABIERTA,
+        business_date=fecha_operacion(empresa), caja__activa=True,
+    ).filter(Q(caja__responsable=usuario) | Q(caja__operadores=usuario)).distinct()
+    if transaction.get_connection().in_atomic_block:
+        qs = qs.select_for_update()
+    return qs.order_by('-fecha_apertura', '-pk').first()
 
 
 # ===================== Resumen de movimientos =====================
@@ -88,7 +106,7 @@ def calcular_resumen_movimientos(sesion):
 # el proyecto en operaciones sensibles (ej. `Sale.asignar_numero_factura`
 # se invoca a mano, no automáticamente).
 
-def registrar_venta_en_caja(venta):
+def registrar_venta_en_caja(venta, *, usuario_caja=None):
     """Si la venta tuvo una porción pagada en efectivo, registra un
     CashMovement de ingreso por esa porción (no necesariamente el total
     de la venta: ver pagos mixtos) en `venta.sesion_caja`, para que se
@@ -118,7 +136,13 @@ def registrar_venta_en_caja(venta):
         return None
 
     with transaction.atomic():
-        validar_sesion_actual(venta.sesion_caja, venta.vendedor, venta.empresa)
+        if usuario_caja is None:
+            validar_sesion_actual(venta.sesion_caja, venta.vendedor, venta.empresa)
+        else:
+            sesion = venta.sesion_caja
+            if sesion is None or sesion.caja_id is None or not sesion.caja.permite(usuario_caja):
+                raise ValueError('No tienes autorización para operar esta caja.')
+            validar_sesion_actual(sesion, sesion.usuario, venta.empresa)
     monto_efectivo = venta.monto_pagado_con('efectivo')
     if monto_efectivo <= 0:
         return None
@@ -142,7 +166,7 @@ def registrar_venta_en_caja(venta):
 
     return CashMovement.objects.create(
         sesion=sesion,
-        usuario=venta.vendedor,
+        usuario=usuario_caja or venta.vendedor,
         tipo=CashMovement.Tipo.INGRESO,
         concepto=f'Venta {venta.numero}',
         descripcion=descripcion,

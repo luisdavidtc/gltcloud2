@@ -4,7 +4,7 @@ from django.urls import reverse
 from accounts.models import CustomUser
 from inventory.models import Category, Product
 
-from .models import ConfiguracionSalon, MesaSalon, ZonaSalon
+from .models import AccesoCobroSalon, ConfiguracionSalon, MesaSalon, ZonaSalon
 from core.modulos import DEPENDENCIAS_GASTRONOMIA
 from platform_admin.models import EmpresaModulo, Modulo
 from tenants.models import Empresa
@@ -50,6 +50,12 @@ class PersonalYCartaTests(TestCase):
         pedido = mesa.pedidos.get()
         self.assertEqual(pedido.mesero, mesero)
         self.assertNotEqual(navegador.get(reverse('gastronomia:cobrar_salon', args=[pedido.pk])).status_code, 200)
+        permiso = self.client.post(url, {'permiso_cobro': mesero.pk, 'puede_cobrar': 'on'})
+        self.assertEqual(permiso.status_code, 302)
+        self.assertTrue(AccesoCobroSalon.objects.get(empresa=self.empresa, usuario=mesero).puede_cobrar)
+        aviso_caja = navegador.get(reverse('gastronomia:cobrar_salon', args=[pedido.pk]))
+        self.assertEqual(aviso_caja.status_code, 200)
+        self.assertContains(aviso_caja, 'Abre una caja para cobrar')
         self.assertNotEqual(navegador.get(url).status_code, 200)
 
         restablecido = self.client.post(url, {'reiniciar': mesero.pk}).context['acceso']['clave']

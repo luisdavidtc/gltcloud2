@@ -45,10 +45,10 @@
 {% else %}
 {% url 'cotizaciones:pos_guardar' as pos_guardar_url %}
 {% url 'cotizaciones:pos_cliente' 0 as pos_cliente_url %}
-<form method="post" id="ventaForm"
+<form method="post" id="ventaForm"{% if cuenta_checkout %} class="pos-cuenta-cobro" data-cuenta-checkout="1"{% endif %}
       data-validar-pin-url="{% url 'validar_pin_eliminacion' %}"
       data-caja-pin="{{ sesion_caja_activa.caja_id|default_if_none:'' }}"
-      data-carrito-memoria="glt:pos:carrito:{{ request.empresa.pk }}:{{ user.pk }}:{{ sesion_caja_activa.pk }}"
+      data-carrito-memoria="{% if not cuenta_checkout %}glt:pos:carrito:{{ request.empresa.pk }}:{{ user.pk }}:{{ sesion_caja_activa.pk }}{% endif %}"
       {% if venta_exitosa %}data-carrito-vendido{% endif %}
       {% if request.empresa.pk %}data-responsable-memoria="glt:pos:responsable:{{ request.empresa.pk }}:{{ user.pk }}"{% endif %}
       {% if not form.is_bound %}data-restaurar-responsable{% endif %}
@@ -68,6 +68,10 @@
       data-cliente-mostrador-limite="{{ cliente_mostrador.limite_credito }}"
       {% endif %}>
     {% csrf_token %}
+    {% if cuenta_checkout %}<input type="hidden" name="cuenta_salon_id" value="{{ cuenta_checkout.pk }}">
+    <input type="hidden" name="cuenta_salon_token" value="{{ request.GET.token }}">
+    {% endif %}
+    {{ pos_cuenta_lineas|json_script:'posCuentaLineas' }}
     {% if token_receta_pos %}<input type="hidden" name="token_receta_pos" value="{{ token_receta_pos }}">{% endif %}
     {% if confirmar_faltantes_receta %}
     <div class="alert alert-warning">
@@ -82,8 +86,9 @@
     <div class="erp-pos-topbar erp-animate-in">
         <div class="erp-pos-topbar-titulo">
             <i class="bi bi-receipt"></i>
-            <span>Venta actual</span>
+            <span>{% if cuenta_checkout %}{{ cuenta_checkout.mesa.nombre|default:'Cuenta' }} · Cuenta #{{ cuenta_checkout.pk }} · {{ cuenta_checkout.mesero.get_full_name|default:cuenta_checkout.mesero.username }}{% else %}Venta actual{% endif %}</span>
         </div>
+        {% if cuenta_checkout %}<a class="btn btn-outline-secondary" href="{% url 'gastronomia:cobrar_salon' cuenta_checkout.pk %}?liberar=1&amp;token={{ request.GET.token|urlencode }}">Volver a la cuenta</a>{% endif %}
         <div class="pos-topbar-selectores">
         <div class="pos-cliente-barra">
                 <div class="d-flex gap-2 align-items-center">
@@ -781,6 +786,14 @@
 
 {% block extra_css %}
 <style>
+{% if cuenta_checkout %}
+.pos-cuenta-cobro .pos-catalogo { display: none !important; }
+.pos-cuenta-cobro .pos-venta-paneles { grid-template-columns: minmax(0, 1fr) !important; }
+.pos-cuenta-cobro #itemsBody { pointer-events: none; }
+.pos-cuenta-cobro #itemsBody .quitar { display: none !important; }
+.pos-cuenta-cobro #itemsBody input, .pos-cuenta-cobro #itemsBody select { background: var(--bs-tertiary-bg); }
+.pos-cuenta-cobro .pos-cupon, .pos-cuenta-cobro #id_descuento_porcentaje { display: none !important; }
+{% endif %}
 #modalConfirmarVenta { --bs-modal-width: 820px; }
 #modalConfirmarVenta[data-venta-exitosa] [data-pago-formulario] { display: none; }
 .pos-venta-exito-fondo {

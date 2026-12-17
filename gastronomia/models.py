@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from secrets import token_urlsafe
 
 
 class Modalidad(models.TextChoices):
@@ -186,6 +187,13 @@ class MesaSalon(models.Model):
     capacidad = models.PositiveSmallIntegerField(default=4)
     activa = models.BooleanField(default=True)
     por_limpiar = models.BooleanField(default=False)
+    mesero_asignado = models.ForeignKey(
+        'accounts.CustomUser', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='mesas_gastronomicas_asignadas',
+    )
+    qr_token = models.CharField(max_length=64, blank=True, default='', unique=True)
+    qr_pausada_hasta = models.DateTimeField(null=True, blank=True)
+    qr_rechazos = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ('nombre', 'pk')
@@ -193,6 +201,11 @@ class MesaSalon(models.Model):
             models.UniqueConstraint(fields=('zona', 'nombre'), name='gastro_mesa_nombre_zona'),
             models.CheckConstraint(condition=models.Q(capacidad__gte=1), name='gastro_mesa_capacidad_valida'),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.qr_token:
+            self.qr_token = token_urlsafe(32)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nombre
@@ -213,13 +226,35 @@ class PedidoSalon(models.Model):
     comensales = models.PositiveSmallIntegerField(default=1)
     creado = models.DateTimeField(auto_now_add=True)
     cerrado = models.DateTimeField(null=True, blank=True)
+    cobro_usuario = models.ForeignKey(
+        'accounts.CustomUser', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='cuentas_salon_en_cobro',
+    )
+    cobro_hasta = models.DateTimeField(null=True, blank=True)
+    cobro_token = models.CharField(max_length=32, blank=True, default='')
+    origen_qr = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=('mesa',), condition=models.Q(mesa__isnull=False, estado__in=('abierto', 'cuenta')),
+                fields=('mesa',), condition=models.Q(
+                    mesa__isnull=False, estado__in=('abierto', 'cuenta'), origen_qr=False,
+                ),
                 name='gastro_un_pedido_activo_por_mesa',
             ),
+        ]
+
+
+class AccesoCobroSalon(models.Model):
+    """Permiso individual para que un mesero use el POS solo para cobrar cuentas."""
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
+    usuario = models.ForeignKey('accounts.CustomUser', on_delete=models.CASCADE, related_name='accesos_cobro_salon')
+    puede_cobrar = models.BooleanField(default=False)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('empresa', 'usuario'), name='gastro_permiso_cobro_usuario_empresa'),
         ]
 
 
@@ -237,6 +272,11 @@ class ComandaSalon(models.Model):
 
 
 class LineaSalon(models.Model):
+    class EstadoQR(models.TextChoices):
+        CONFIRMADA = 'confirmada', 'Confirmada'
+        PENDIENTE = 'pendiente', 'Por confirmar'
+        RECHAZADA = 'rechazada', 'Rechazada'
+
     venta = models.ForeignKey('sales.Sale', on_delete=models.PROTECT, null=True, blank=True, related_name='lineas_salon')
 
     comanda = models.ForeignKey(ComandaSalon, on_delete=models.PROTECT, null=True, blank=True, related_name='lineas')
@@ -250,6 +290,14 @@ class LineaSalon(models.Model):
     anulada = models.DateTimeField(null=True, blank=True)
     motivo_anulacion = models.CharField(max_length=200, blank=True)
     anulada_por = models.ForeignKey('accounts.CustomUser', on_delete=models.PROTECT, null=True, blank=True)
+    cliente_qr = models.ForeignKey('gastronomia.ClienteSalonQR', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='lineas')
+    estado_qr = models.CharField(max_length=12, choices=EstadoQR.choices, default=EstadoQR.CONFIRMADA)
+    motivo_rechazo_qr = models.CharField(max_length=150, blank=True)
+    qr_confirmada_por = models.ForeignKey('accounts.CustomUser', on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='lineas_qr_confirmadas')
+    qr_confirmada_en = models.DateTimeField(null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
 
     @property
     def subtotal(self):
@@ -259,3 +307,85 @@ class LineaSalon(models.Model):
 class ConfiguracionSalon(models.Model):
     empresa = models.OneToOneField('tenants.Empresa', on_delete=models.CASCADE)
     activo = models.BooleanField(default=False)
+
+
+class ConfiguracionMenuDigital(models.Model):
+    """Configuración de la carta pública de una empresa gastronómica."""
+    empresa = models.OneToOneField('tenants.Empresa', on_delete=models.CASCADE,
+                                   related_name='menu_digital')
+    activo = models.BooleanField(default=False)
+    max_unidades_por_persona = models.PositiveSmallIntegerField(default=4)
+    max_pedidos_sin_confirmar = models.PositiveSmallIntegerField(default=2)
+    alerta_confirmacion_segundos = models.PositiveSmallIntegerField(default=300)
+    mensaje_bienvenida = models.CharField(max_length=250, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(max_unidades_por_persona__gte=1),
+                                   name='gastro_qr_limite_unidades_positivo'),
+            models.CheckConstraint(condition=models.Q(max_pedidos_sin_confirmar__gte=1),
+                                   name='gastro_qr_limite_pendientes_positivo'),
+        ]
+
+
+class ClienteSalonQR(models.Model):
+    """Identidad seudónima que solo vive en la sesión del navegador del cliente."""
+    empresa = models.ForeignKey('tenants.Empresa', on_delete=models.CASCADE)
+    mesa = models.ForeignKey('gastronomia.MesaSalon', on_delete=models.CASCADE, related_name='clientes_qr')
+    pedido = models.ForeignKey('gastronomia.PedidoSalon', on_delete=models.CASCADE, related_name='clientes_qr')
+    sesion_digest = models.CharField(max_length=64)
+    nombre = models.CharField(max_length=60)
+    comensales = models.PositiveSmallIntegerField(default=1)
+    creado = models.DateTimeField(auto_now_add=True)
+    actividad = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('mesa', 'sesion_digest'), name='gastro_qr_sesion_mesa_unica')]
+
+
+class SolicitudUnionQR(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Por responder'
+        ACEPTADA = 'aceptada', 'Aceptada'
+        RECHAZADA = 'rechazada', 'Rechazada'
+
+    desde = models.ForeignKey(ClienteSalonQR, on_delete=models.CASCADE, related_name='solicitudes_enviadas')
+    hacia = models.ForeignKey(ClienteSalonQR, on_delete=models.CASCADE, related_name='solicitudes_recibidas')
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
+    creada = models.DateTimeField(auto_now_add=True)
+    respondida = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('desde', 'hacia'), condition=models.Q(estado='pendiente'),
+                                               name='gastro_qr_union_pendiente_unica')]
+
+
+class AvisoMesaQR(models.Model):
+    class Tipo(models.TextChoices):
+        MESERO = 'mesero', 'Llamar al mesero'
+        CUENTA = 'cuenta', 'Pedir la cuenta'
+
+    mesa = models.ForeignKey(MesaSalon, on_delete=models.CASCADE, related_name='avisos_qr')
+    pedido = models.ForeignKey(PedidoSalon, on_delete=models.CASCADE, null=True, blank=True,
+                               related_name='avisos_qr')
+    cliente = models.ForeignKey(ClienteSalonQR, on_delete=models.SET_NULL, null=True, blank=True)
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    creada = models.DateTimeField(auto_now_add=True)
+    atendida = models.DateTimeField(null=True, blank=True)
+    atendida_por = models.ForeignKey('accounts.CustomUser', on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=('mesa', 'tipo', 'creada'), name='gastro_qr_aviso_mesa_idx')]
+
+
+class AccionMenuQR(models.Model):
+    """Contador durable para limitar acciones públicas por mesa y cliente."""
+    mesa = models.ForeignKey(MesaSalon, on_delete=models.CASCADE, related_name='acciones_qr')
+    cliente_digest = models.CharField(max_length=64)
+    ip_digest = models.CharField(max_length=64)
+    accion = models.CharField(max_length=16)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=('mesa', 'creada'), name='gastro_qr_accion_mesa_idx'),
+                   models.Index(fields=('cliente_digest', 'creada'), name='gastro_qr_accion_cliente_idx')]

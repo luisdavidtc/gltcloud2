@@ -22,10 +22,13 @@
             <article class="salon-mesa salon-mesa-{{ tarjeta.estado }} {% if seleccionado.pk == tarjeta.pedido.pk and tarjeta.pedido %}salon-mesa-elegida{% endif %}">
                 <strong>{{ tarjeta.mesa.nombre }}</strong>
                 {% if tarjeta.pedido %}
-                    <span class="small text-body-secondary">{{ tarjeta.minutos }} min · {{ tarjeta.pedido.get_estado_display }}</span>
                     {% if tarjeta.visible %}
-                        <a class="stretched-link" href="?cuenta={{ tarjeta.pedido.pk }}">{{ request.empresa.moneda }} {{ tarjeta.total|floatformat:2 }}</a>
-                        <small>{{ tarjeta.pedido.mesero.get_full_name|default:tarjeta.pedido.mesero.username }} · {{ tarjeta.pedido.comensales }} comensales</small>
+                        <div class="vstack gap-1 mt-2">
+                        {% for cuenta in tarjeta.pedidos %}
+                            <a class="btn btn-sm btn-outline-secondary text-start" href="?cuenta={{ cuenta.pedido.pk }}">Cuenta #{{ cuenta.pedido.pk }} · {{ request.empresa.moneda }} {{ cuenta.total|floatformat:2 }}</a>
+                            <small class="text-body-secondary ms-1">{{ cuenta.pedido.get_estado_display }} · {{ cuenta.minutos }} min{% if cuenta.pedido.origen_qr %} · Menú QR{% endif %}{% if cuenta.pendientes_qr %} · {{ cuenta.pendientes_qr }} por confirmar{% endif %}</small>
+                        {% endfor %}
+                        </div>
                     {% endif %}
                 {% elif tarjeta.mesa.por_limpiar %}
                     <small class="text-body-secondary">Por limpiar</small>

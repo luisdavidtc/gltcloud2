@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -15,6 +15,8 @@ from core.modulos import requiere_modulo
 from platform_admin.models import RegistroAuditoria
 from security.privilegios import es_dueno
 from tenants.saas_services import guardar_usuario_local
+
+from .models import AccesoCobroSalon
 
 
 class AltaMeseroForm(forms.Form):
@@ -45,6 +47,21 @@ def personal(request):
     form = AltaMeseroForm()
     acceso = None
     if request.method == 'POST':
+        permiso_pk = request.POST.get('permiso_cobro')
+        if permiso_pk:
+            if not permiso_pk.isascii() or not permiso_pk.isdecimal() or len(permiso_pk) > 18:
+                raise PermissionDenied
+            usuario_permiso = get_object_or_404(meseros.filter(is_active=True), pk=permiso_pk)
+            AccesoCobroSalon.objects.update_or_create(
+                empresa=empresa, usuario=usuario_permiso,
+                defaults={'puede_cobrar': request.POST.get('puede_cobrar') == 'on'},
+            )
+            RegistroAuditoria.objects.create(
+                empresa=empresa, usuario=request.user, modelo='gastronomia.AccesoCobroSalon',
+                accion='Actualizó permiso individual para cobrar cuentas', objeto_id=str(usuario_permiso.pk),
+            )
+            messages.success(request, 'Permiso de cobro actualizado.')
+            return redirect('gastronomia:personal')
         reiniciar = request.POST.get('reiniciar')
         if reiniciar:
             if not reiniciar.isascii() or not reiniciar.isdecimal() or len(reiniciar) > 18:
@@ -82,5 +99,6 @@ def personal(request):
                 form = AltaMeseroForm()
     return render(request, 'gastronomia/personal.html', {
         'form': form, 'meseros': meseros.order_by('first_name', 'pk'),
+        'permisos_cobro': list(AccesoCobroSalon.objects.filter(empresa=empresa, puede_cobrar=True).values_list('usuario_id', flat=True)),
         'acceso': acceso, 'seccion_activa': 'gastronomia',
     })

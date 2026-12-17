@@ -137,45 +137,101 @@ class OperacionSalonTests(TestCase):
         self.assertFalse(ComandaSalon.objects.filter(pedido=pedido).exists())
 
     def test_cobro_por_platos_pasando_por_pos_y_caja_sin_duplicados(self):
-        from datetime import datetime, timezone
-        from unittest.mock import patch
-
         from cashregister.denominations import DENOMINACIONES
-        from cashregister.models import CashMovement, CashSession
+        from cashregister.models import CajaConfigurada, CashMovement, CashSession
         from company.models import Company
         from sales.models import Sale
+        from clients.models import Client
+        from urllib.parse import parse_qs, urlparse
+        from .models import AccesoCobroSalon
 
-        with patch('django.utils.timezone.now', return_value=datetime(2026, 7, 14, 15, tzinfo=timezone.utc)):
-            pedido, url = self.abrir()
-            self.agregar(url, EstacionPreparacion.COCINA)
-            self.agregar(url, EstacionPreparacion.BAR)
-            self.client.post(url, {'accion': 'enviar'})
-            caja = CashSession.objects.create(
-                empresa=self.local, usuario=self.mesero, saldo_inicial=0,
-                apertura_denominaciones={str(denominacion): 0 for denominacion in DENOMINACIONES},
-            )
-            empresa_config = Company.para_empresa(self.local)
-            efectivo = empresa_config.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
-            tarjeta = empresa_config.metodos_pago.create(nombre='Tarjeta', codigo='tarjeta', afecta_caja=False)
-            cobro = reverse('gastronomia:cobrar_salon', args=[pedido.pk])
-            primera, segunda = list(pedido.lineas.order_by('pk'))
-            datos = {
-                'lineas': [primera.pk], 'metodo_1': efectivo.pk, 'valor_1': 8000,
-                'metodo_2': tarjeta.pk, 'valor_2': 10000,
-            }
-            respuesta = self.client.post(cobro, datos)
-            self.assertEqual(respuesta.status_code, 302)
-            self.client.post(cobro, datos)
-            self.assertEqual(Sale.objects.filter(empresa=self.local).count(), 1)
-            self.assertEqual(CashMovement.objects.get(sesion=caja).valor, 8000)
-            pedido.refresh_from_db()
-            self.assertEqual(pedido.estado, PedidoSalon.Estado.ABIERTO)
-            self.client.post(cobro, {'lineas': [segunda.pk], 'metodo_1': efectivo.pk, 'valor_1': 18000})
-            pedido.refresh_from_db()
-            self.mesa.refresh_from_db()
-            self.assertEqual(pedido.estado, PedidoSalon.Estado.CERRADO)
-            self.assertTrue(self.mesa.por_limpiar)
-            self.assertEqual(Sale.objects.filter(empresa=self.local).count(), 2)
+        pedido, cuenta_url = self.abrir()
+        self.agregar(cuenta_url, EstacionPreparacion.COCINA)
+        self.agregar(cuenta_url, EstacionPreparacion.BAR)
+        pedido.refresh_from_db()
+        self.mesero.role = 'mesero'
+        self.mesero.save(update_fields=['role'])
+        AccesoCobroSalon.objects.create(empresa=self.local, usuario=self.mesero, puede_cobrar=True)
+        empresa_config = Company.para_empresa(self.local)
+        efectivo = empresa_config.metodos_pago.create(nombre='Efectivo', codigo='efectivo', afecta_caja=True)
+        tarjeta = empresa_config.metodos_pago.create(nombre='Tarjeta', codigo='tarjeta', afecta_caja=False)
+        caja_configurada = CajaConfigurada.objects.create(
+            empresa=self.local, nombre='Caja salón', responsable=self.admin,
+        )
+        caja_configurada.metodos.add(efectivo, tarjeta)
+        caja_configurada.operadores.add(self.mesero)
+        caja = CashSession.objects.create(
+            empresa=self.local, usuario=self.admin, caja=caja_configurada, saldo_inicial=0,
+            apertura_denominaciones={str(denominacion): 0 for denominacion in DENOMINACIONES},
+        )
+        cobro = reverse('gastronomia:cobrar_salon', args=[pedido.pk])
+        self.assertContains(self.client.get(cobro), 'Hay platos sin enviar a cocina')
+        inicio = self.client.get(cobro + '?sin_enviar=1')
+        self.assertEqual(inicio.status_code, 302)
+        pos_url = inicio.url
+        pos = self.client.get(pos_url)
+        self.assertEqual(pos.status_code, 200)
+        self.assertContains(pos, 'Mesa 3 · Cuenta #')
+        self.assertContains(pos, 'id="posCuentaLineas"')
+        self.assertEqual(PedidoSalon.objects.get(pk=pedido.pk).cobro_usuario_id, self.mesero.pk)
+        repetida = self.client.get(cobro + '?sin_enviar=1')
+        self.assertEqual(repetida.status_code, 302)
+        self.assertTrue(RegistroAuditoria.objects.filter(accion='Abrió cobro de cuenta en POS').exists())
+        self.assertEqual(self.client.post(cuenta_url, {
+            'accion': 'agregar', 'plato': self.platos[EstacionPreparacion.COCINA].pk,
+            'cantidad': 1, 'indicaciones': '',
+        }).status_code, 403)
+        token = parse_qs(urlparse(pos_url).query)['token'][0]
+        self.client.get(cobro + f'?liberar=1&token={token}')
+        pedido.refresh_from_db()
+        self.assertIsNone(pedido.cobro_usuario_id)
+        inicio = self.client.get(cobro + '?sin_enviar=1')
+        pos_url = inicio.url
+        self.assertEqual(self.client.get(pos_url).status_code, 200)
+
+        lineas = list(pedido.lineas.order_by('pk'))
+        cliente, _ = Client.objects.get_or_create(
+            empresa=self.local, documento='CF-000000', defaults={'nombre': 'Cliente', 'apellido': 'Mostrador'},
+        )
+        datos = {
+            'origen': 'pos', 'cuenta_salon_id': pedido.pk, 'cuenta_salon_token': parse_qs(urlparse(pos_url).query)['token'][0],
+            'cliente': cliente.pk,
+            'descuento_porcentaje': '0', 'observaciones': 'Cuenta salón',
+            'sesion_caja_pos': caja.pk,
+            'producto_id': [str(linea.plato.producto_empresa.producto_id) for linea in lineas],
+            'cantidad': [str(linea.cantidad) for linea in lineas],
+            'precio_unitario': [str(linea.precio) for linea in lineas],
+            'tipo_precio': ['personalizado'] * len(lineas),
+            'descuento_item': ['0'] * len(lineas),
+            'pago_metodo': [efectivo.pk, tarjeta.pk], 'pago_valor': ['18000', '18000'],
+        }
+        respuesta = self.client.post(pos_url, datos)
+        if respuesta.status_code == 200:
+            self.fail(f"Errores POS: {respuesta.context[-1]['form'].errors}; mensajes={list(respuesta.context['messages'])}")
+        self.assertEqual(respuesta.status_code, 302)
+        venta = Sale.objects.get(empresa=self.local)
+        self.assertEqual(venta.items.count(), 2)
+        self.assertEqual(venta.pagos.count(), 2)
+        self.assertEqual(CashMovement.objects.get(sesion=caja).valor, 18000)
+        self.assertEqual(pedido.lineas.filter(venta=venta).count(), 2)
+        pedido.refresh_from_db()
+        self.mesa.refresh_from_db()
+        self.assertEqual(pedido.estado, PedidoSalon.Estado.CERRADO)
+        self.assertIsNone(pedido.cobro_usuario_id)
+        self.assertTrue(self.mesa.por_limpiar)
+        self.assertEqual(self.client.post(pos_url, datos).status_code, 302)
+        self.assertEqual(Sale.objects.filter(empresa=self.local).count(), 1)
+        self.assertEqual(self.client.get(reverse('gastronomia:comprobante_cobro', args=[pedido.pk])).status_code, 200)
+
+    def test_mesero_sin_permiso_no_ve_cobrar_ni_accede_al_pos_de_cuenta(self):
+        pedido, cuenta_url = self.abrir()
+        self.agregar(cuenta_url, EstacionPreparacion.COCINA)
+        self.mesero.role = 'mesero'
+        self.mesero.save(update_fields=['role'])
+        self.client.force_login(self.mesero)
+        self.assertNotContains(self.client.get(cuenta_url), 'Cobrar')
+        self.assertEqual(self.client.get(reverse('gastronomia:cobrar_salon', args=[pedido.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('sales:sale_create') + f'?cuenta_salon={pedido.pk}').status_code, 403)
 
 
 @skipUnless(connection.vendor == 'postgresql', 'El caso concurrente requiere bloqueos PostgreSQL.')

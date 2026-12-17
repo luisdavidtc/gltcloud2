@@ -43,6 +43,19 @@
         </div>
         {% else %}<p class="mb-0 text-body-secondary">No hay pedidos abiertos para tu usuario.</p>{% endif %}
     </section>
+    {% if pedidos_qr_pendientes or avisos_qr %}
+    <section class="card gastro-card">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3"><h3 class="h6 mb-0">Avisos y pedidos del menú QR</h3><a class="btn btn-sm btn-outline-primary" href="{% url 'gastronomia:pedidos_qr_pendientes' %}">Revisar pedidos</a></div>
+        <ul class="gastro-alertas">
+            {% for linea in pedidos_qr_pendientes %}
+            <li><span>{{ linea.pedido.mesa.nombre }} · {{ linea.cliente_qr.nombre }} · {{ linea.cantidad }} × {{ linea.nombre }}{% if linea.pk in avisos_qr_vencidos %} · Espera más de lo previsto{% endif %}</span><span class="badge text-bg-warning">Por confirmar</span></li>
+            {% endfor %}
+            {% for aviso in avisos_qr %}
+            <li><span>{{ aviso.mesa.nombre }} · {% if aviso.tipo == 'cuenta' %}Pidió la cuenta{% else %}Llamó al mesero{% endif %}{% if aviso.cliente %} · {{ aviso.cliente.nombre }}{% endif %}</span><form method="post" action="{% url 'gastronomia:atender_aviso_qr' aviso.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">{% if aviso.tipo == 'cuenta' %}Cobrar{% else %}Atender{% endif %}</button></form></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
     {% endif %}
     {% if tiene_alertas %}
     <section class="card gastro-card">

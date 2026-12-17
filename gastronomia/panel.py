@@ -8,8 +8,9 @@ from inventory.models import ProductoEmpresa
 from security.privilegios import es_dueno, tiene_permiso
 
 from .models import (
-    ComandaSalon, ConfiguracionGastronomica, ConfiguracionSalon, EstacionPreparacion,
-    LoteGastronomico, MesaSalon, Modalidad, PedidoSalon,
+    AvisoMesaQR, ComandaSalon, ConfiguracionGastronomica, ConfiguracionMenuDigital,
+    ConfiguracionSalon, EstacionPreparacion, LineaSalon, LoteGastronomico, MesaSalon,
+    Modalidad, PedidoSalon,
 )
 
 
@@ -61,6 +62,35 @@ def resumen(request, empresa, nav):
         ).order_by('creado', 'pk')[:20]
         comandas = ComandaSalon.objects.filter(pedido__in=pedidos, estacion=EstacionPreparacion.COCINA)
         datos['comandas'] = comandas.aggregate(cantidad=Count('pk'), tiempo=Avg(ahora - F('creada')))
+        usuario = request.user
+        rol = getattr(request, 'rol_en_empresa', None) or usuario.role
+        config_gastro = ConfiguracionMenuDigital.objects.filter(empresa=empresa, activo=True).first()
+        qr_pendientes = LineaSalon.objects.filter(
+            pedido__empresa=empresa, pedido__estado__in=activos,
+            estado_qr=LineaSalon.EstadoQR.PENDIENTE, anulada__isnull=True,
+        ).select_related('pedido__mesa', 'cliente_qr')
+        if not nav['configurar'] and rol != usuario.Roles.CAJERO:
+            qr_pendientes = qr_pendientes.filter(
+                Q(pedido__mesa__mesero_asignado=usuario)
+                | Q(pedido__mesa__mesero_asignado__isnull=True, pedido__mesero=usuario),
+            )
+        datos['pedidos_qr_pendientes'] = list(qr_pendientes.order_by('pedido__creado', 'pk')[:8])
+        avisos = AvisoMesaQR.objects.filter(mesa__zona__empresa=empresa, atendida__isnull=True).select_related(
+            'mesa', 'mesa__mesero_asignado', 'cliente', 'pedido',
+        )
+        if not nav['configurar']:
+            consulta = Q(tipo=AvisoMesaQR.Tipo.MESERO) & (
+                Q(mesa__mesero_asignado=usuario) | Q(mesa__mesero_asignado__isnull=True)
+            )
+            from .cobro_salon import puede_cobrar_cuenta
+            if puede_cobrar_cuenta(request, empresa):
+                consulta |= Q(tipo=AvisoMesaQR.Tipo.CUENTA)
+            avisos = avisos.filter(consulta)
+        datos['avisos_qr'] = avisos.order_by('creada')[:8]
+        datos['avisos_qr_vencidos'] = {
+            linea.pk for linea in datos['pedidos_qr_pendientes']
+            if config_gastro and (ahora - linea.pedido.creado).total_seconds() >= config_gastro.alerta_confirmacion_segundos
+        }
     if nav['stock']:
         datos['stock_bajo'] = ProductoEmpresa.objects.filter(
             empresa=empresa, producto__empresa=empresa, activo=True, stock__lte=F('stock_minimo'),

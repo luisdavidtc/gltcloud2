@@ -1,0 +1,8 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<section class="salon-tarjeta col-lg-7 mx-auto">
+    <h1 class="h4">Abre una caja para cobrar</h1>
+    <p>Esta sede no tiene una caja abierta disponible para ti. Pide al responsable que abra una caja y te habilite como operador.</p>
+    <a class="btn btn-outline-secondary" href="{% url 'gastronomia:cuenta_salon' pedido.pk %}">Volver a la cuenta</a>
+</section>
+{% endblock %}

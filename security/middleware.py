@@ -46,6 +46,13 @@ class PrivilegiosMiddleware:
         if usuario is None or not usuario.is_authenticated:
             return None
         match = getattr(request, 'resolver_match', None)
+        # El POS permite entrar con una cuenta de salón solo a través de su
+        # flujo validado por la vista. La vista comprueba el permiso individual,
+        # la empresa, la caja y el bloqueo de la cuenta antes de mostrar o cobrar.
+        if match and match.view_name == 'sales:sale_create' and (
+            request.GET.get('cuenta_salon') or request.POST.get('cuenta_salon_id')
+        ):
+            return None
         codigo = URL_A_PERMISO.get(match.view_name) if match else None
         if codigo is None:
             return None

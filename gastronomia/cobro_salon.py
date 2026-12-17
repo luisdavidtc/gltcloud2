@@ -1,143 +1,115 @@
-from decimal import Decimal
-from uuid import NAMESPACE_URL, uuid5
+from datetime import timedelta
+from uuid import uuid4
 
-from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from urllib.parse import urlencode
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET
 
-from cashregister.services import caja_abierta_de
-from clients.models import Client
-from company.models import PaymentMethod
+from cashregister.services import caja_abierta_para_operador
 from core.modulos import requiere_modulo
-from sales.views import sale_create
+from security.privilegios import es_dueno, tiene_permiso
+from sales.models import Sale
 
-from .models import PedidoSalon, SolicitudVentaReceta
-from .operacion_salon import ABIERTOS, auditar, bloquear_empresa, empresa_salon
+from .models import AccesoCobroSalon, PedidoSalon
+from .operacion_salon import ABIERTOS, auditar, bloquear_empresa, empresa_salon, enviar_comandas
 from .views import empresa_autorizada
 
 
-class CobrarSalonForm(forms.Form):
-    cliente = forms.ModelChoiceField(queryset=Client.objects.none(), empty_label='Consumidor final', required=False)
-    lineas = forms.ModelMultipleChoiceField(
-        queryset=None, label='Platos a cobrar', widget=forms.CheckboxSelectMultiple,
-    )
-    confirmar_faltantes = forms.BooleanField(
-        label='Confirmo faltantes de ingredientes si la política de inventario lo permite', required=False,
-    )
-
-    def __init__(self, *args, pedido, disponibles, metodos, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['cliente'].queryset = Client.objects.filter(empresa=pedido.empresa)
-        self.fields['lineas'].queryset = disponibles
-        self.fields['lineas'].label_from_instance = lambda linea: f'{linea.cantidad} × {linea.nombre} · {linea.subtotal}'
-        for numero in range(1, 4):
-            self.fields[f'metodo_{numero}'] = forms.ModelChoiceField(
-                queryset=metodos, required=False, label=f'Medio de pago {numero}',
-            )
-            self.fields[f'valor_{numero}'] = forms.DecimalField(
-                min_value=Decimal('.01'), max_digits=14, decimal_places=2, required=False, label=f'Valor {numero}',
-            )
-
-    def clean(self):
-        datos = super().clean()
-        pagos = []
-        for numero in range(1, 4):
-            metodo, valor = datos.get(f'metodo_{numero}'), datos.get(f'valor_{numero}')
-            if (metodo is None) != (valor is None):
-                self.add_error(f'valor_{numero}', 'Selecciona el medio e indica su valor.')
-            if metodo and valor:
-                pagos.append((metodo, valor))
-        if datos.get('lineas') and sum(valor for _, valor in pagos) != sum(linea.subtotal for linea in datos['lineas']):
-            self.add_error(None, 'El pago debe coincidir con el total de los platos seleccionados.')
-        datos['pagos'] = pagos
-        return datos
-
-
-def registrar_cobro(request, pedido, datos, sesion):
-    lineas = sorted(datos['lineas'], key=lambda linea: linea.pk)
-    cliente = datos['cliente']
-    if cliente is None:
-        cliente, _ = Client.objects.get_or_create(
-            empresa=pedido.empresa, documento='CF-000000',
-            defaults={'nombre': 'Cliente', 'apellido': 'Mostrador'},
-        )
-    token = uuid5(NAMESPACE_URL, f"salon:{pedido.pk}:{','.join(str(linea.pk) for linea in lineas)}").hex
-    cobro = QueryDict(mutable=True)
-    cobro.update({
-        'origen': 'salon', 'cliente': str(cliente.pk), 'descuento_porcentaje': '0',
-        'observaciones': f'Cuenta de salón #{pedido.pk} · Mesero: {pedido.mesero.username}',
-        'token_receta_pos': token, 'sesion_caja_pos': str(sesion.pk),
-        'confirmar_stock_receta': 'on' if datos['confirmar_faltantes'] else '',
-    })
-    cobro.setlist('producto_id', [str(linea.plato.producto_empresa.producto_id) for linea in lineas])
-    cobro.setlist('cantidad', [str(linea.cantidad) for linea in lineas])
-    cobro.setlist('precio_unitario', [str(linea.precio) for linea in lineas])
-    cobro.setlist('descuento_item', ['0'] * len(lineas))
-    cobro.setlist('pago_metodo', [str(metodo.pk) for metodo, _ in datos['pagos']])
-    cobro.setlist('pago_valor', [str(valor) for _, valor in datos['pagos']])
-    # Reutiliza la validación, inventario, consecutivos, cobro y Caja del POS.
-    # El formulario original nunca puede enviar las líneas o precios de la venta.
-    original = request.POST
-    try:
-        request.POST = cobro
-        sale_create(request)
-    finally:
-        request.POST = original
-    enlace = SolicitudVentaReceta.objects.filter(
-        empresa=pedido.empresa, usuario=request.user, token=token,
-    ).select_related('venta').first()
-    if enlace is None:
-        return None
-    ids = [linea.pk for linea in lineas]
-    pedido.lineas.filter(pk__in=ids, venta__isnull=True).update(venta=enlace.venta)
-    auditar(request, pedido, 'Cobró líneas de la cuenta de salón', venta=enlace.venta_id, lineas=ids)
-    if not pedido.lineas.filter(anulada__isnull=True, venta__isnull=True).exists():
-        pedido.estado = PedidoSalon.Estado.CERRADO
-        pedido.cerrado = timezone.now()
-        pedido.save(update_fields=['estado', 'cerrado'])
-        pedido.mesa.por_limpiar = True
-        pedido.mesa.save(update_fields=['por_limpiar'])
-    return enlace.venta
+def puede_cobrar_cuenta(request, empresa):
+    usuario = request.user
+    if usuario.is_superuser or es_dueno(request):
+        return True
+    rol = getattr(request, 'rol_en_empresa', None) or usuario.role
+    if rol == usuario.Roles.CAJERO or tiene_permiso(request, 'ventas.crear'):
+        return True
+    return rol == usuario.Roles.MESERO and AccesoCobroSalon.objects.filter(
+        empresa=empresa, usuario=usuario, puede_cobrar=True,
+    ).exists()
 
 
 @login_required
 @requiere_modulo('gastronomia')
-@require_http_methods(['GET', 'POST'])
+@require_GET
 def cobrar_salon(request, pk):
+    """Reserva brevemente una cuenta y abre el POS estándar en modo cuenta."""
     empresa = empresa_salon(request)
-    empresa_autorizada(request, 'ventas.crear')
-    sesion = caja_abierta_de(request.user, empresa)
-    metodos = (sesion.filtrar_metodos(PaymentMethod.activos_de(empresa)).exclude(
-        codigo__in=('credito', 'saldo_favor'),
-    ) if sesion else PaymentMethod.objects.none())
-    with transaction.atomic():
-        if request.method == 'POST':
+    if not puede_cobrar_cuenta(request, empresa):
+        raise PermissionDenied
+    pedido = get_object_or_404(PedidoSalon.objects.select_related('mesa__zona', 'mesero'), pk=pk, empresa=empresa)
+
+    if request.GET.get('liberar') == '1':
+        with transaction.atomic():
             bloquear_empresa(empresa)
-        pedido = get_object_or_404(PedidoSalon, pk=pk, empresa=empresa)
+            pedido = get_object_or_404(PedidoSalon.objects.select_for_update(), pk=pk, empresa=empresa)
+            if (pedido.cobro_usuario_id == request.user.pk
+                    and request.GET.get('token') == pedido.cobro_token):
+                pedido.cobro_usuario = None
+                pedido.cobro_hasta = None
+                pedido.cobro_token = ''
+                pedido.save(update_fields=('cobro_usuario', 'cobro_hasta', 'cobro_token'))
+        return redirect('gastronomia:cuenta_salon', pk=pk)
+
+    if pedido.estado == PedidoSalon.Estado.CERRADO:
+        venta = pedido.lineas.filter(venta__isnull=False).values_list('venta_id', flat=True).first()
+        return redirect('sales:sale_detail', pk=venta) if venta else redirect('gastronomia:tablero_salon')
+    if pedido.estado not in ABIERTOS:
+        return redirect('gastronomia:tablero_salon')
+
+    sesion = caja_abierta_para_operador(request.user, empresa)
+    if sesion is None:
+        return render(request, 'gastronomia/sin_caja_salon.html', {'pedido': pedido})
+    sin_enviar = pedido.lineas.filter(anulada__isnull=True, venta__isnull=True, comanda__isnull=True).exists()
+    if sin_enviar and request.GET.get('enviar') == '1':
+        with transaction.atomic():
+            bloquear_empresa(empresa)
+            pedido = get_object_or_404(PedidoSalon.objects.select_for_update(), pk=pk, empresa=empresa)
+            enviar_comandas(request, pedido)
+        sin_enviar = False
+    if sin_enviar and request.GET.get('sin_enviar') != '1':
+        return render(request, 'gastronomia/confirmar_cobro_salon.html', {
+            'pedido': pedido, 'sin_enviar': True,
+        })
+
+    with transaction.atomic():
+        bloquear_empresa(empresa)
+        pedido = get_object_or_404(PedidoSalon.objects.select_for_update(), pk=pk, empresa=empresa)
+        ahora = timezone.now()
         if pedido.estado not in ABIERTOS:
-            if pedido.estado == PedidoSalon.Estado.CERRADO:
-                linea = pedido.lineas.filter(venta__isnull=False).order_by('-venta_id').first()
-                if linea:
-                    return redirect('sales:sale_detail', pk=linea.venta_id)
             return redirect('gastronomia:tablero_salon')
-        disponibles = pedido.lineas.filter(
-            anulada__isnull=True, venta__isnull=True, comanda__isnull=False,
-        ).select_related('plato__producto_empresa').order_by('pk')
-        form = CobrarSalonForm(
-            request.POST if request.method == 'POST' else None, pedido=pedido, disponibles=disponibles,
-            metodos=metodos, initial={'lineas': list(disponibles.values_list('pk', flat=True))},
-        )
-        if request.method == 'POST' and sesion and form.is_valid():
-            venta = registrar_cobro(request, pedido, form.cleaned_data, sesion)
-            if venta:
-                return redirect('sales:sale_detail', pk=venta.pk)
-            messages.error(request, 'No se registró el cobro. Revisa los avisos del POS.')
-    return render(request, 'gastronomia/cobrar_salon.html', {
-        'pedido': pedido, 'form': form, 'sesion': sesion, 'habilitado': disponibles.exists(),
-        'pendiente': sum(linea.subtotal for linea in pedido.lineas.filter(anulada__isnull=True, venta__isnull=True)),
-    })
+        token = request.GET.get('token', '')
+        vigente = bool(pedido.cobro_hasta and pedido.cobro_hasta > ahora)
+        if vigente and (
+            pedido.cobro_usuario_id != request.user.pk or not token or token != pedido.cobro_token
+        ):
+            messages.error(request, 'Esta cuenta ya se está cobrando en otra caja. Intenta de nuevo en unos minutos.')
+            return redirect('gastronomia:cuenta_salon', pk=pk)
+        if not vigente:
+            token = uuid4().hex
+        pedido.cobro_usuario = request.user
+        pedido.cobro_hasta = ahora + timedelta(minutes=10)
+        pedido.cobro_token = token
+        pedido.save(update_fields=('cobro_usuario', 'cobro_hasta', 'cobro_token'))
+        auditar(request, pedido, 'Abrió cobro de cuenta en POS', caja=sesion.pk)
+    return redirect(f"{reverse('sales:sale_create')}?{urlencode({'cuenta_salon': pedido.pk, 'token': token})}")
+
+
+@login_required
+@requiere_modulo('gastronomia')
+@require_GET
+def comprobante_cobro(request, pk):
+    empresa = empresa_salon(request)
+    if not puede_cobrar_cuenta(request, empresa):
+        raise PermissionDenied
+    pedido = get_object_or_404(PedidoSalon, pk=pk, empresa=empresa, estado=PedidoSalon.Estado.CERRADO)
+    venta = Sale.objects.filter(empresa=empresa, lineas_salon__pedido=pedido).select_related(
+        'cliente', 'vendedor', 'sesion_caja__caja',
+    ).prefetch_related('items__producto', 'pagos__metodo_pago').distinct().order_by('-pk').first()
+    if venta is None:
+        raise PermissionDenied('El comprobante ya no está disponible para esta cuenta.')
+    return render(request, 'gastronomia/comprobante_cobro.html', {'pedido': pedido, 'venta': venta})

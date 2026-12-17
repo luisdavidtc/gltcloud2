@@ -1,10 +1,20 @@
 from django.urls import path
 
-from . import cobro_salon, menu, operacion_salon, personal, views, views_consumo
+from . import cobro_salon, menu, menu_publico, operacion_salon, personal, views, views_consumo
 
 app_name = 'gastronomia'
 
 urlpatterns = [
+    path('qr/<str:token>/', menu_publico.menu_qr, name='menu_qr'),
+    path('qr/<str:token>/estado/', menu_publico.estado_menu_qr, name='menu_qr_estado'),
+    path('qr/<str:token>/aviso/', menu_publico.aviso_menu_qr, name='menu_qr_aviso'),
+    path('qr/<str:token>/union/', menu_publico.responder_union_qr, name='menu_qr_union'),
+    path('salon/qr/imprimir/', menu_publico.imprimir_qr, name='imprimir_qr_lote'),
+    path('salon/qr/<int:mesa_id>/imprimir/', menu_publico.imprimir_qr, name='imprimir_qr_mesa'),
+    path('salon/qr/<int:mesa_id>/regenerar/', menu_publico.regenerar_qr, name='regenerar_qr'),
+    path('salon/qr/pedidos/', menu_publico.confirmar_pedidos_qr, name='pedidos_qr_pendientes'),
+    path('salon/qr/lineas/<int:linea_id>/', menu_publico.resolver_linea_qr, name='resolver_linea_qr'),
+    path('salon/qr/avisos/<int:aviso_id>/atender/', menu_publico.atender_aviso_qr, name='atender_aviso_qr'),
     path('', views.panel, name='panel'),
     path('personal/', personal.personal, name='personal'),
     path('salon/', operacion_salon.tablero_salon, name='tablero_salon'),
@@ -15,6 +25,7 @@ urlpatterns = [
     path('salon/cuentas/<int:pk>/', operacion_salon.cuenta_salon, name='cuenta_salon'),
     path('salon/cuentas/<int:pk>/precuenta/', operacion_salon.precuenta_salon, name='precuenta_salon'),
     path('salon/cuentas/<int:pk>/cobrar/', cobro_salon.cobrar_salon, name='cobrar_salon'),
+    path('salon/cuentas/<int:pk>/comprobante/', cobro_salon.comprobante_cobro, name='comprobante_cobro'),
     path('salon/comandas/<slug:estacion>/', operacion_salon.comandas_salon, name='comandas_salon'),
     path('salon/ticket/<int:pk>/', operacion_salon.ticket_salon, name='ticket_salon'),
     path('inicio/', menu.inicio, name='inicio'),

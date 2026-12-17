@@ -10,6 +10,7 @@
 
     const form = document.getElementById('ventaForm');
     if (!form) return;
+    const cuentaCheckout = form.dataset.cuentaCheckout === '1';
 
     const clientesUrl = form.dataset.clientesUrl;
     const productosUrl = form.dataset.productosUrl;
@@ -361,7 +362,7 @@
     function agregarProducto(p, borrador) {
         if (!borrador && (!puedeQuitarProductos() || productoAgotado(p))) return;
         // Si ya existe la fila, solo incrementa cantidad
-        const existente = itemsBody.querySelector('.item-fila .prod-id[value="' + p.id + '"]');
+        const existente = cuentaCheckout ? null : itemsBody.querySelector('.item-fila .prod-id[value="' + p.id + '"]');
         if (existente) {
             const fila = existente.closest('tr');
             const cant = fila.querySelector('.cantidad');
@@ -1995,7 +1996,21 @@
         void enCampoTexto;
     });
 
-    restaurarCarrito();
+    if (cuentaCheckout) {
+        let cuentaLineas = [];
+        try { cuentaLineas = JSON.parse(document.getElementById('posCuentaLineas')?.textContent || '[]'); } catch { cuentaLineas = []; }
+        cuentaLineas.forEach(linea => agregarProducto(linea, {
+            cantidad: linea.cantidad, modo: 'personalizado', precio: linea.precio_venta, descuento: '0',
+        }));
+        cobroEnCurso = true;
+        itemsBody.querySelectorAll('.cantidad, .precio, .descuento').forEach(campo => { campo.readOnly = true; });
+        itemsBody.querySelectorAll('.precio-tipo').forEach(campo => { campo.style.pointerEvents = 'none'; campo.tabIndex = -1; });
+        document.getElementById('id_descuento_porcentaje')?.setAttribute('readonly', 'readonly');
+        const observaciones = form.querySelector('[name="observaciones"]');
+        if (observaciones) observaciones.readOnly = true;
+    } else {
+        restaurarCarrito();
+    }
     restaurandoCarrito = false;
     recalcularTotales();
 })();

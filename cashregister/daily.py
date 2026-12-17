@@ -204,3 +204,16 @@ def validar_sesion_actual(sesion, usuario, empresa, *, roles=None, permitir_admi
         expirar_sesiones(empresa, actual.usuario)
         raise ValueError(MENSAJE_CAJA_CERRADA)
     return actual
+
+
+def validar_sesion_venta(sesion, usuario, empresa, venta):
+    """Valida la sesión de una venta estándar o de una cuenta de salón."""
+    cobro_salon = bool(
+        getattr(venta, '_cobro_cuenta', False)
+        or (getattr(venta, 'pk', None) and hasattr(venta, 'lineas_salon') and venta.lineas_salon.exists())
+    )
+    if cobro_salon:
+        if sesion is None or not sesion.caja_id or not sesion.caja.permite(usuario):
+            raise ValueError('El usuario no está autorizado para operar esta caja.')
+        return validar_sesion_actual(sesion, sesion.usuario, empresa)
+    return validar_sesion_actual(sesion, usuario, empresa, roles=('admin', 'vendedor', 'cajero', 'tecnico'))

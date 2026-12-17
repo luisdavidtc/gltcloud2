@@ -14,6 +14,43 @@
         <button class="btn btn-primary" name="activo" value="1">Habilitar salón</button>
     {% endif %}
 </form>
+<section class="salon-tarjeta mb-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <h2 class="h5 mb-1">Menú digital por QR</h2>
+            <p class="text-secondary mb-3">Cada mesa tendrá un código propio. El cliente verá la carta y su pedido, sin iniciar sesión.</p>
+        </div>
+        <a class="btn btn-outline-primary" href="{% url 'gastronomia:pedidos_qr_pendientes' %}">Pedidos por confirmar</a>
+    </div>
+    <form method="post" class="row g-3 align-items-end">
+        {% csrf_token %}<input type="hidden" name="accion" value="menu_digital">
+        <div class="col-12"><div class="form-check">{{ menu_form.activo }} <label class="form-check-label" for="{{ menu_form.activo.id_for_label }}">Activar menú digital para mesas</label>{{ menu_form.activo.errors }}</div></div>
+        <div class="col-md-3"><label class="form-label" for="{{ menu_form.max_unidades_por_persona.id_for_label }}">Unidades por persona</label>{{ menu_form.max_unidades_por_persona }}{{ menu_form.max_unidades_por_persona.errors }}</div>
+        <div class="col-md-3"><label class="form-label" for="{{ menu_form.max_pedidos_sin_confirmar.id_for_label }}">Pedidos sin confirmar por mesa</label>{{ menu_form.max_pedidos_sin_confirmar }}{{ menu_form.max_pedidos_sin_confirmar.errors }}</div>
+        <div class="col-md-3"><label class="form-label" for="{{ menu_form.alerta_confirmacion_segundos.id_for_label }}">Avisar después de (segundos)</label>{{ menu_form.alerta_confirmacion_segundos }}{{ menu_form.alerta_confirmacion_segundos.errors }}</div>
+        <div class="col-md-3"><label class="form-label" for="{{ menu_form.mensaje_bienvenida.id_for_label }}">Mensaje de bienvenida</label>{{ menu_form.mensaje_bienvenida }}{{ menu_form.mensaje_bienvenida.errors }}</div>
+        <div class="col-12">{{ menu_form.non_field_errors }}<button class="btn btn-primary" type="submit">Guardar menú digital</button></div>
+    </form>
+    {% if menu_config.activo %}
+    <hr>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="h6 mb-0">Códigos de mesa</h3>
+        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:imprimir_qr_lote' %}">Imprimir todas las mesas</a>
+    </div>
+    <ul class="list-group list-group-flush mt-2">
+        {% for mesa in mesas %}
+        <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span><strong>{{ mesa.nombre }}</strong> · {{ mesa.zona.nombre }} · {{ mesa.capacidad }} personas</span>
+            <span class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:imprimir_qr_mesa' mesa.pk %}">Ver e imprimir QR</a>
+                <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="accion" value="qr_regenerar"><input type="hidden" name="mesa" value="{{ mesa.pk }}"><button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Regenerar QR de {{ mesa.nombre }}">Regenerar</button></form>
+            </span>
+        </li>
+        {% empty %}<li class="list-group-item text-secondary">Crea primero una zona y sus mesas.</li>{% endfor %}
+    </ul>
+    <p class="small text-secondary mt-2 mb-0">Al regenerar un QR, el impreso anterior queda invalidado.</p>
+    {% endif %}
+</section>
 <div class="row g-3">
     <div class="col-md-6">
         <section class="salon-tarjeta">

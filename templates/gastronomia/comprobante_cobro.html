@@ -1,0 +1,18 @@
+{% extends 'gastronomia/salon_base.html' %}
+{% block salon_content %}
+<section class="salon-tarjeta col-lg-7 mx-auto">
+    <div class="d-flex justify-content-between align-items-start gap-3">
+        <div><h1 class="h4 mb-1">Comprobante de venta</h1><p class="text-body-secondary">Cuenta #{{ pedido.pk }} · {{ pedido.mesa.nombre|default:'Sin mesa' }}</p></div>
+        <span class="badge text-bg-success">{{ venta.numero|default:venta.invoice_number }}</span>
+    </div>
+    <p>Atendió {{ pedido.mesero.get_full_name|default:pedido.mesero.username }} · Cobró {{ venta.vendedor.get_full_name|default:venta.vendedor.username }}</p>
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Producto</th><th>Cantidad</th><th class="text-end">Total</th></tr></thead>
+        <tbody>{% for linea in pedido.lineas.all %}{% if linea.venta_id == venta.pk and not linea.anulada %}<tr><td>{{ linea.nombre }}{% if linea.indicaciones %}<div class="small text-body-secondary">{{ linea.indicaciones }}</div>{% endif %}</td><td>{{ linea.cantidad }}</td><td class="text-end">${{ linea.subtotal|floatformat:'0g' }}</td></tr>{% endif %}{% endfor %}</tbody>
+        <tfoot><tr><th colspan="2">Total pagado</th><th class="text-end">${{ venta.total|floatformat:'0g' }}</th></tr></tfoot>
+    </table></div>
+    <p class="small text-body-secondary">Comprobante de venta · {{ venta.numero }}{% if venta.invoice_number %} · Consecutivo {{ venta.invoice_number }}{% endif %}</p>
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-secondary" type="button" onclick="window.print()">Imprimir comprobante</button>
+        <a class="btn btn-primary" href="{% url 'gastronomia:tablero_salon' %}">Volver al mapa de mesas</a></div>
+</section>
+{% endblock %}

@@ -333,7 +333,18 @@ class CashMovement(models.Model):
             }.get(self.origen, ())
             if not roles:
                 raise ValueError('Origen de movimiento no permitido.')
-            sesion = validar_sesion_actual(self.sesion, self.usuario, self.sesion.empresa, roles=roles)
+            es_cobro_salon = bool(
+                self.origen == self.Origen.VENTA and self.venta_relacionada_id
+                and self.venta_relacionada.lineas_salon.exists()
+            )
+            if es_cobro_salon:
+                if not self.sesion.caja_id or not self.sesion.caja.permite(self.usuario):
+                    raise ValueError('El usuario no está autorizado para cobrar en esta caja.')
+                sesion = validar_sesion_actual(
+                    self.sesion, self.sesion.usuario, self.sesion.empresa,
+                )
+            else:
+                sesion = validar_sesion_actual(self.sesion, self.usuario, self.sesion.empresa, roles=roles)
             if self.venta_relacionada_id and self.venta_relacionada.empresa_id != sesion.empresa_id:
                 raise ValueError('La venta pertenece a otra empresa.')
             if self.compra_relacionada_id and self.compra_relacionada.empresa_id != sesion.empresa_id:

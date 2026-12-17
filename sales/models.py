@@ -196,9 +196,9 @@ class Sale(models.Model):
             self._state.adding or type(self).objects.filter(pk=self.pk, estado=self.Estado.PENDIENTE).exists()
         )
         if finalizar:
-            from cashregister.daily import validar_sesion_actual
+            from cashregister.daily import validar_sesion_venta
             with transaction.atomic():
-                validar_sesion_actual(self.sesion_caja, self.vendedor, self.empresa, roles=('admin', 'vendedor', 'cajero', 'tecnico'))
+                validar_sesion_venta(self.sesion_caja, self.vendedor, self.empresa, self)
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 
@@ -248,8 +248,8 @@ class Sale(models.Model):
             return
 
         from company.models import Company, InvoiceSettings
-        from cashregister.daily import validar_sesion_actual
-        validar_sesion_actual(self.sesion_caja, self.vendedor, self.empresa, roles=('admin', 'vendedor', 'cajero', 'tecnico'))
+        from cashregister.daily import validar_sesion_venta
+        validar_sesion_venta(self.sesion_caja, self.vendedor, self.empresa, self)
 
         empresa = Company.para_empresa(self.empresa)
         # Garantiza que exista la fila antes de bloquearla; select_for_update
@@ -522,10 +522,9 @@ class SalePayment(models.Model):
         ordering = ['id']
 
     def save(self, *args, **kwargs):
-        from cashregister.daily import validar_sesion_actual
+        from cashregister.daily import validar_sesion_venta
         with transaction.atomic():
-            sesion = validar_sesion_actual(self.venta.sesion_caja, self.venta.vendedor, self.venta.empresa,
-                                           roles=('admin', 'vendedor', 'cajero', 'tecnico'))
+            sesion = validar_sesion_venta(self.venta.sesion_caja, self.venta.vendedor, self.venta.empresa, self.venta)
             sesion.validar_metodo(self.metodo_pago)
             if not self.pk and self.metodo_pago.es_convenio and not (
                 self.cuenta_convenio_id == self.metodo_pago.cuenta_convenio_id
