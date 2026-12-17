@@ -258,7 +258,7 @@
 
             {# ===================== GASTRONOMIA ===================== #}
             {% if 'gastronomia' in modulos_activos_codigos and request|puede:'gastronomia.panel' %}
-            <a href="{% url 'gastronomia:panel' %}" class="nav-link {% if seccion_activa == 'gastronomia' %}active{% endif %}" {% if seccion_activa == 'gastronomia' %}aria-current="page"{% endif %}>
+            <a href="{% url 'gastronomia:pedido' %}" class="nav-link {% if seccion_activa == 'gastronomia' %}active{% endif %}" {% if seccion_activa == 'gastronomia' %}aria-current="page"{% endif %}>
                 <i class="bi bi-cup-hot" aria-hidden="true"></i><span class="erp-nav-text">Restaurantes y Gastronomía</span>
             </a>
             {% endif %}

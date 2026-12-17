@@ -123,8 +123,12 @@ def menu(request, pk=None):
 @requiere_modulo('gastronomia')
 @require_http_methods(['GET', 'POST'])
 def pedido(request):
+    from .panel import navegacion
+
     empresa = empresa_autorizada(request, 'gastronomia.panel')
-    platos = platos_de(empresa).filter(visible=True, producto_empresa__activo=True)
+    platos = platos_de(empresa).filter(visible=True, producto_empresa__activo=True).select_related(
+        'producto_empresa__producto', 'producto_empresa__producto__categoria',
+    )
     clave = f'pedido_gastronomia_{request.user.pk}_{empresa.pk}'
     lineas = request.session.get(clave, {})
     errores = None
@@ -135,11 +139,23 @@ def pedido(request):
             plato_id = request.POST.get('plato', '')
             plato = get_object_or_404(platos, pk=int(plato_id) if plato_id.isascii() and plato_id.isdecimal()
                                       and len(plato_id) <= 18 else None)
-            if len(lineas) < 50:
+            existente = next((linea for linea in lineas.values()
+                              if linea['plato'] == plato.pk and not linea.get('indicaciones')), None)
+            if existente and existente['cantidad'] < 99:
+                existente['cantidad'] += 1
+            elif len(lineas) < 50:
                 lineas[uuid4().hex] = {'plato': plato.pk, 'cantidad': 1, 'indicaciones': ''}
             else:
                 errores = ['Alcanzaste el máximo de 50 líneas en este borrador.']
+        elif accion == 'restar':
+            linea = lineas.get(identificador)
+            if linea and linea['cantidad'] > 1:
+                linea['cantidad'] -= 1
+            else:
+                lineas.pop(identificador, None)
         elif accion == 'quitar':
+            lineas.pop(identificador, None)
+        elif accion == 'eliminar':
             lineas.pop(identificador, None)
         elif accion == 'guardar' and identificador in lineas:
             form = LineaPedidoForm(request.POST)
@@ -153,14 +169,26 @@ def pedido(request):
 
     por_id = {plato.pk: plato for plato in platos}
     detalle = []
+    cantidades = {}
     for identificador, linea in lineas.items():
         plato = por_id.get(linea['plato'])
         if plato is not None:
+            cantidades[plato.pk] = cantidades.get(plato.pk, 0) + linea['cantidad']
             detalle.append({
                 **linea, 'id': identificador, 'producto': plato.producto_empresa,
                 'subtotal': plato.producto_empresa.precio_venta * linea['cantidad'],
             })
+    for plato in por_id.values():
+        plato.cantidad_borrador = cantidades.get(plato.pk, 0)
+    categorias = sorted({
+        (plato.producto_empresa.producto.categoria_id, plato.producto_empresa.producto.categoria.nombre)
+        for plato in por_id.values() if plato.producto_empresa.producto.categoria_id
+    }, key=lambda fila: fila[1].casefold())
+    nav = navegacion(request, empresa)
     return render(request, 'gastronomia/pedido.html', {
         'platos': por_id.values(), 'detalle': detalle, 'errores': errores,
+        'categorias': categorias, 'cantidades': cantidades, 'nav': nav,
         'total': sum(linea['subtotal'] for linea in detalle),
+        'total_unidades': sum(linea['cantidad'] for linea in detalle),
+        'seccion_activa': 'gastronomia',
     })
