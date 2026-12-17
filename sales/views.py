@@ -423,6 +423,12 @@ def _render_pos(request, template_name, contexto):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied("No hay una empresa activa.")
     contexto = dict(contexto)
+    # En cobros de salón la caja puede pertenecer a otro cajero y estar
+    # asignada al operador actual. El contexto global solo conoce la sesión
+    # propia del usuario, así que el POS debe usar la sesión ya autorizada
+    # por sale_create para mostrarla y enviar su identificador al confirmar.
+    if contexto.get('sesion_caja') is not None:
+        contexto['sesion_caja_activa'] = contexto['sesion_caja']
     contexto['titulo'] = 'POS'
     from uuid import uuid4
 
@@ -607,6 +613,7 @@ def sale_create(request):
             messages.error(request, 'Debes agregar al menos un producto a la venta.')
             return _render_pos(request, 'sales/sale_form.html', {
                 'form': form, 'titulo': 'Nueva venta', 'seccion_activa': 'ventas',
+                'sesion_caja': sesion_caja,
                 'categorias': Category.objects.filter(
                     pk__in=CategoriaEmpresa.objects.filter(empresa=empresa, activo=True).values('categoria_id'),
                 ).order_by('nombre'),
@@ -1005,6 +1012,7 @@ def sale_create(request):
                 ).order_by('nombre'),
         'cliente_mostrador': cliente_mostrador,
         'metodos_pago': metodos,
+        'sesion_caja': sesion_caja,
         'codigo_saldo_favor': CODIGO_SALDO_FAVOR,
         'cuenta_checkout': cuenta_checkout,
         'pos_cuenta_lineas': ([{
