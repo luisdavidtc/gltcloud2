@@ -213,7 +213,13 @@ def validar_sesion_venta(sesion, usuario, empresa, venta):
         or (getattr(venta, 'pk', None) and hasattr(venta, 'lineas_salon') and venta.lineas_salon.exists())
     )
     if cobro_salon:
-        if sesion is None or not sesion.caja_id or not sesion.caja.permite(usuario):
+        if sesion is None:
             raise ValueError('El usuario no está autorizado para operar esta caja.')
-        return validar_sesion_actual(sesion, sesion.usuario, empresa)
+        if sesion.caja_id:
+            if not sesion.caja.permite(usuario):
+                raise ValueError('El usuario no está autorizado para operar esta caja.')
+            return validar_sesion_actual(sesion, sesion.usuario, empresa)
+        if sesion.usuario_id != usuario.pk:
+            raise ValueError('Solo quien abrió la caja puede cobrar desde esta sesión.')
+        return validar_sesion_actual(sesion, usuario, empresa)
     return validar_sesion_actual(sesion, usuario, empresa, roles=('admin', 'vendedor', 'cajero', 'tecnico'))

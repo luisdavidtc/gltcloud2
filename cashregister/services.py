@@ -57,10 +57,16 @@ def caja_abierta_para_operador(usuario, empresa):
     """
     if empresa is None or not getattr(usuario, 'is_authenticated', False):
         return None
+    expirar_sesiones(empresa, usuario)
     qs = CashSession.objects.filter(
         empresa=empresa, estado=CashSession.Estado.ABIERTA,
-        business_date=fecha_operacion(empresa), caja__activa=True,
-    ).filter(Q(caja__responsable=usuario) | Q(caja__operadores=usuario)).distinct()
+        business_date=fecha_operacion(empresa),
+    ).filter(
+        Q(caja__activa=True) & (
+            Q(usuario=usuario) | Q(caja__responsable=usuario) | Q(caja__operadores=usuario)
+        )
+        | Q(caja__isnull=True, usuario=usuario)
+    ).distinct()
     if transaction.get_connection().in_atomic_block:
         qs = qs.select_for_update()
     return qs.order_by('-fecha_apertura', '-pk').first()
