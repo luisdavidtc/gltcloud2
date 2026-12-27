@@ -1,0 +1,122 @@
+<aside class="demo" aria-label="Demostración de GLT Cloud">
+    <div class="brand"><b>GLT</b> GLT Cloud</div>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <defs>
+            <linearGradient id="sea" x2="1" y2="1">
+                <stop stop-color="#70fff2"/><stop offset="1" stop-color="#00858b"/>
+            </linearGradient>
+            <symbol id="headset" viewBox="0 0 64 64">
+                <path d="M10 41V29a22 22 0 0 1 44 0v12" fill="none" stroke="#153b49" stroke-width="7"/>
+                <path d="M14 16Q32 -5 50 16" fill="none" stroke="#517482" stroke-width="3"/>
+                <g fill="url(#sea)" stroke="#123746" stroke-width="3">
+                    <rect x="6" y="30" width="17" height="26" rx="7" transform="rotate(-12 14 43)"/>
+                    <rect x="41" y="30" width="17" height="26" rx="7" transform="rotate(12 50 43)"/>
+                </g>
+            </symbol>
+            <symbol id="watch" viewBox="0 0 64 64">
+                <rect x="20" y="1" width="24" height="62" rx="6" fill="#83a6bc"/>
+                <rect x="12" y="12" width="40" height="40" rx="12" fill="#102d3b" stroke="#587589" stroke-width="3"/>
+                <circle cx="32" cy="32" r="13" fill="none" stroke="#42dfcb" stroke-width="3" stroke-dasharray="64 20"/>
+                <path d="M25 28l7 5 5-7" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            </symbol>
+            <symbol id="phone" viewBox="0 0 64 64">
+                <rect x="14" y="2" width="36" height="60" rx="7" fill="url(#sea)" stroke="#123747" stroke-width="3"/>
+                <path d="M16 45Q23 21 48 22V54Q48 60 42 60H22Q16 60 16 54" fill="#065769"/>
+                <path d="M16 35Q38 41 48 28Q32 58 16 51" fill="#34dfcf"/>
+                <rect x="26" y="6" width="12" height="4" rx="2" fill="#123747"/>
+            </symbol>
+            <symbol id="box" viewBox="0 0 64 64">
+                <path fill="#76e8d8" d="M2 17 32 2 62 17 32 33Z"/>
+                <path fill="#0caea6" d="M2 17 32 33V63L2 47Z"/>
+                <path fill="#08767d" d="M62 17 32 33V63L62 47Z"/>
+                <path fill="#dbfff6" d="M15 10.5 22 7 52 22V35L45 39V26Z"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <div class="demo-stage">
+        <article id="demo-sales">
+            <h2>Vende <span>más rápido</span></h2>
+            <p>Agrega productos al carrito y registra el cobro en segundos.</p>
+            <div class="demo-window" aria-hidden="true">
+                <header>Punto de venta <small>Vista de ejemplo</small></header>
+                <div class="demo-sale">
+                    <div class="demo-products">
+                        <div><svg><use href="#headset"/></svg>Audífonos</div>
+                        <div><svg><use href="#watch"/></svg>Reloj</div>
+                        <div><svg><use href="#phone"/></svg>Celular</div>
+                    </div>
+                    <div class="demo-cart">
+                        <strong>Carrito</strong>
+                        <div>Audífonos <b>$80.000</b></div>
+                        <div>Reloj <b>$120.000</b></div>
+                        <div class="demo-total">Total <b>$200.000</b></div>
+                        <b class="demo-pay">Cobrar</b>
+                    </div>
+                </div>
+                <svg class="demo-pointer" viewBox="0 0 32 32">
+                    <path d="M3 2 28 15 17 18 12 29Z" fill="#102d3b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="demo-notice">Venta registrada</div>
+            </div>
+        </article>
+
+        <article id="demo-stock" hidden>
+            <h2>Tu inventario, <span>al día</span></h2>
+            <p>Consulta las existencias y envía productos entre sucursales.</p>
+            <div class="demo-window" aria-hidden="true">
+                <header>Inventario <small>Vista de ejemplo</small></header>
+                <div class="demo-levels">
+                    <div>Audífonos <i style="--level:78%"></i><b>39 uds.</b></div>
+                    <div>Relojes <i style="--level:46%"></i><b>23 uds.</b></div>
+                    <div>Celulares <i style="--level:64%"></i><b>32 uds.</b></div>
+                </div>
+                <div class="demo-route">
+                    Principal <div><svg><use href="#box"/></svg></div> Sucursal
+                </div>
+                <div class="demo-notice">Traslado enviado</div>
+            </div>
+        </article>
+
+        <article id="demo-buy" hidden>
+            <h2>Compra <span>con control</span></h2>
+            <p>Confirma la compra y actualiza las existencias de cada producto.</p>
+            <div class="demo-window" aria-hidden="true">
+                <header>Compras <small>Vista de ejemplo</small></header>
+                <div class="demo-order">
+                    <div>Producto <span>Entrada</span><span>Existencias</span></div>
+                    <div><i>✓</i> Audífonos <span>+10</span><b>29<em>39</em></b></div>
+                    <div><i>✓</i> Relojes <span>+8</span><b>15<em>23</em></b></div>
+                    <div><i>✓</i> Celulares <span>+12</span><b>20<em>32</em></b></div>
+                </div>
+                <strong class="demo-stamp">Confirmada</strong>
+            </div>
+        </article>
+
+        <article id="demo-service" hidden>
+            <h2>Cada reparación, <span>visible</span></h2>
+            <p>Sigue el estado de cada equipo desde que llega hasta que está listo.</p>
+            <div class="demo-window" aria-hidden="true">
+                <header>Servicio técnico <small>Vista de ejemplo</small></header>
+                <div class="demo-board">
+                    <div>Recibido</div><div>En reparación</div><div>Listo</div>
+                    <div class="demo-ticket">
+                        <svg><use href="#phone"/></svg>
+                        <b>Cambio de pantalla</b>
+                        <span>En diagnóstico</span><span>Reparado ✓</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <div class="demo-controls" hidden>
+        <div role="group" aria-label="Elegir escena">
+            <button type="button" aria-controls="demo-sales" aria-pressed="true">Ventas<i></i></button>
+            <button type="button" aria-controls="demo-stock" aria-pressed="false">Inventario<i></i></button>
+            <button type="button" aria-controls="demo-buy" aria-pressed="false">Compras<i></i></button>
+            <button type="button" aria-controls="demo-service" aria-pressed="false">Servicio<i></i></button>
+        </div>
+        <button type="button" class="demo-toggle" aria-label="Pausar"></button>
+    </div>
+</aside>
