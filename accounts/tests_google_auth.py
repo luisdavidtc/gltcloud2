@@ -89,3 +89,34 @@ class GoogleTests(TestCase):
             activar.assert_called_once()
         self.assertFalse(CustomUser.objects.filter(email='eva@gmail.com').exists())
         self.assertFalse(Empresa.objects.filter(nit='9002').exists())
+
+    def test_selector_excluye_suspendida(self):
+        from tenants.models import EmpresaAcceso
+        for nit, estado in [('9003', 'activa'), ('9004', 'suspendida')]:
+            empresa = Empresa.objects.create(nombre_comercial=nit, nit=nit, estado=estado)
+            EmpresaAcceso.objects.create(usuario=self.user, empresa=empresa)
+        url = reverse('accounts:login_seleccionar_empresa')
+        self.assertEqual(self.callback().url, url)
+        respuesta = self.client.post(url, {'empresa_id': empresa.pk}, secure=True)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn(empresa, respuesta.context['empresas'])
+        self.assertNotEqual(self.client.session.get('empresa_activa_id'), empresa.pk)
+
+    def test_correo_ambiguo(self):
+        CustomUser.objects.create_user(username='otra', email='ana@gmail.com', empresa=self.empresa)
+        self.assertEqual(self.callback().url, reverse('accounts:login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_registro_caducado(self):
+        self.callback('eva@gmail.com')
+        with patch('accounts.views_google.time', return_value=10**10):
+            respuesta = self.client.post(self.url, self.datos, secure=True)
+        self.assertEqual(respuesta.url, reverse('accounts:login'))
+        self.assertFalse(Empresa.objects.filter(nit='9002').exists())
+
+    @override_settings(GOOGLE_CLIENT_SECRET='')
+    def test_sin_configuracion(self):
+        pagina = self.client.get(reverse('accounts:login'), secure=True)
+        self.assertNotContains(pagina, 'Continuar con Google')
+        self.assertContains(pagina, 'name="password"')
+        self.assertEqual(self.callback().url, reverse('accounts:login'))
