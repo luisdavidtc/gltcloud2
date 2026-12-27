@@ -14,10 +14,9 @@ class GoogleTests(TestCase):
     def setUp(self):
         self.empresa = Empresa.objects.create(nombre_comercial='Taller', nit='9001', estado='activa')
         self.user = CustomUser.objects.create_user(username='ana', email='Ana@gmail.com', empresa=self.empresa)
-        self.url = reverse('accounts:google_registro')
+        self.url = reverse('tenants_registro:inicio')
         self.datos = dict(nombre_comercial='Taller', nit='9002', ciudad='Cali', telefono='5551234',
                           nombres='Eva', apellidos='Díaz', usuario='eva', correo='ana@gmail.com',
-                          password='Una frase segura! 891', confirmacion='Una frase segura! 891',
                           motivos=['ventas'], terminos='on', tratamiento='on')
 
     def callback(self, email='ana@gmail.com', **extra):
@@ -67,13 +66,18 @@ class GoogleTests(TestCase):
         pagina = self.client.get(self.url, secure=True)
         self.assertContains(pagina, 'Termina de registrar tu empresa')
         self.assertContains(pagina, 'eva@gmail.com')
+        self.assertNotContains(pagina, 'type="password"')
+        self.assertContains(pagina, 'value="Eva"')
+        self.assertContains(pagina, 'value="Díaz"')
         self.assertTrue(pagina.context['form'].fields['correo'].disabled)
         self.assertEqual(antes, (Empresa.objects.count(), CustomUser.objects.count(), Suscripcion.objects.count()))
 
     def test_alta_ignora_correo_alterado(self):
         self.callback('eva@gmail.com')
+        self.datos['alta_google'] = self.client.session['google_alta']['flujo']
         self.client.post(self.url, self.datos, secure=True)
         user = CustomUser.objects.get(email='eva@gmail.com')
+        self.assertFalse(user.has_usable_password())
         self.assertTrue(user.is_active and user.empresa.esta_activa)
         self.assertNotEqual(user.empresa_id, self.empresa.pk)
         self.assertEqual(self.client.session['empresa_activa_id'], user.empresa_id)
@@ -82,9 +86,11 @@ class GoogleTests(TestCase):
 
     def test_nit_ocupado_y_rollback(self):
         self.callback('eva@gmail.com')
+        self.datos['alta_google'] = self.client.session['google_alta']['flujo']
         self.client.post(self.url, dict(self.datos, nit=self.empresa.nit), secure=True)
         self.assertNotIn('_auth_user_id', self.client.session)
-        with patch('tenants.registro_views._verificar_solicitud', return_value=False) as activar:
+        from tenants.services import IdentidadDuplicada
+        with patch('tenants.registro_views._activar', side_effect=IdentidadDuplicada) as activar:
             self.client.post(self.url, self.datos, secure=True)
             activar.assert_called_once()
         self.assertFalse(CustomUser.objects.filter(email='eva@gmail.com').exists())
@@ -109,6 +115,7 @@ class GoogleTests(TestCase):
 
     def test_registro_caducado(self):
         self.callback('eva@gmail.com')
+        self.datos['alta_google'] = self.client.session['google_alta']['flujo']
         with patch('accounts.views_google.time', return_value=10**10):
             respuesta = self.client.post(self.url, self.datos, secure=True)
         self.assertEqual(respuesta.url, reverse('accounts:login'))
@@ -120,3 +127,73 @@ class GoogleTests(TestCase):
         self.assertNotContains(pagina, 'Continuar con Google')
         self.assertContains(pagina, 'name="password"')
         self.assertEqual(self.callback().url, reverse('accounts:login'))
+
+    def test_mensaje_suspendida_arriba_y_sin_alta(self):
+        self.empresa.estado = 'suspendida'
+        self.empresa.save()
+        response = self.client.get(self.callback().url, secure=True)
+        self.assertContains(response, 'Contacta a soporte')
+        self.assertLess(response.content.index(b'Contacta a soporte'), response.content.index(b'id="login-id"'))
+        self.assertNotIn('google_alta', self.client.session)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_login_y_registro_muestran_google(self):
+        login = self.client.get(reverse('accounts:login'), secure=True).content
+        self.assertLess(login.index(b'Ingresar <'), login.index(b'Continuar con Google'))
+        self.assertContains(self.client.get(self.url, secure=True), 'Continuar con Google')
+
+    def test_no_intercambia_formularios_entre_cuentas(self):
+        self.callback('eva@gmail.com')
+        self.datos['alta_google'] = self.client.session['google_alta']['flujo']
+        self.callback('libre@gmail.com')
+        self.assertEqual(self.client.post(self.url, self.datos, secure=True).url, reverse('accounts:login'))
+        self.assertFalse(Empresa.objects.filter(nit='9002').exists())
+
+    def test_intercambio_oidc_firmado(self):
+        """Solo se simulan los endpoints HTTP, Authlib valida el token y la sesión."""
+        import json
+        from time import time
+        from joserfc import jwt
+        from joserfc.jwk import RSAKey
+        from requests import Response
+
+        key = RSAKey.generate_key(2048, parameters={'kid': 'local'})
+        issuer = 'https://accounts.google.com'
+        metadata = {
+            'issuer': issuer, 'authorization_endpoint': issuer + '/o/oauth2/v2/auth',
+            'token_endpoint': 'https://oauth2.googleapis.com/token',
+            'jwks_uri': 'https://www.googleapis.com/oauth2/v3/certs',
+            'id_token_signing_alg_values_supported': ['RS256'],
+        }
+
+        def responder(method, url, **kwargs):
+            if url == issuer + '/.well-known/openid-configuration':
+                data = metadata
+            elif url == metadata['jwks_uri']:
+                data = {'keys': [key.as_dict(private=False)]}
+            elif url == metadata['token_endpoint']:
+                now = int(time())
+                claims = dict(iss=issuer, aud='test', sub='123', email='ana@gmail.com',
+                              email_verified=True, nonce=params['nonce'][0], exp=now + 600, iat=now)
+                data = {'access_token': 'local', 'token_type': 'Bearer',
+                        'id_token': jwt.encode({'alg': 'RS256', 'kid': 'local'}, claims, key)}
+            else:
+                self.fail('Solicitud HTTP inesperada')
+            response = Response()
+            response.status_code = 200
+            response._content = json.dumps(data).encode()
+            response.headers['Content-Type'] = 'application/json'
+            return response
+
+        with patch('requests.sessions.Session.request', side_effect=responder):
+            inicio = self.client.post(reverse('accounts:google_inicio'), secure=True)
+            params = parse_qs(urlsplit(inicio.url).query)
+            self.client.get(reverse('accounts:google_callback'),
+                            {'state': params['state'][0], 'code': 'test'}, secure=True)
+            self.assertEqual(self.client.session['empresa_activa_id'], self.empresa.pk)
+
+    def test_log_de_dominio_no_expone_codigo(self):
+        with self.assertLogs('accounts.google_auth', level='WARNING') as log:
+            self.client.get(reverse('accounts:google_callback'), {'code': 'no-publicar'})
+        self.assertIn('uri_distinta', log.output[0])
+        self.assertNotIn('no-publicar', log.output[0])

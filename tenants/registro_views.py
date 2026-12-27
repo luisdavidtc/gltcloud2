@@ -126,7 +126,7 @@ def _documentos():
 def crear_desde_formulario(form, propietario, ip):
     datos = form.cleaned_data
     return crear_empresa_con_prueba(
-        form.save(commit=False), propietario, datos['password'], motivos=datos['motivos'],
+        form.save(commit=False), propietario, datos.get('password'), motivos=datos['motivos'],
         detalles=datos['detalles'], recibir_actualizaciones=datos['recibir_actualizaciones'],
         ip=ip, versiones_consentimiento={
             'terminos': os.environ.get('REGISTRO_TERMINOS_VERSION', '')[:20],
@@ -142,8 +142,17 @@ def registro(request):
     if request.user.is_authenticated:
         return _panel(request.user)
 
+    from accounts import google_auth, views_google
+
+    if request.GET.get('normal') == '1' and request.method == 'GET':
+        request.session.pop('google_alta', None)
+        return redirect('tenants_registro:inicio')
+    if 'google_alta' in request.session or 'alta_google' in request.POST:
+        return views_google.registro(request)
+
     form = RegistroEmpresaForm(request.POST if request.method == 'POST' else None)
-    contexto = {'form': form, 'documentos': _documentos(), 'titulo': 'Registra tu empresa'}
+    contexto = {'form': form, 'documentos': _documentos(), 'titulo': 'Registra tu empresa',
+                'mostrar_google': google_auth.disponible(request)}
     if request.method == 'GET':
         return render(request, 'accounts/registro_empresa.html', contexto)
 
@@ -200,13 +209,18 @@ def _verificar_solicitud(pk, password):
     ):
         return False
 
+    _activar(solicitud, empresa, usuario)
+    return True
+
+
+def _activar(solicitud, empresa, usuario):
+    """Para uso dentro de la transacción que comprobó la identidad."""
     solicitud.verificado_en = timezone.now()
     solicitud.save(update_fields=['verificado_en'])
     empresa.estado = Empresa.Estado.PRUEBA
     empresa.save(update_fields=['estado'])
     usuario.is_active = True
     usuario.save(update_fields=['is_active'])
-    return True
 
 
 @never_cache
@@ -250,6 +264,6 @@ def verificar(request, token):
                                    if requiere_codigo else MENSAJE_ENLACE)
                     status = 400
 
-    response = render(request, 'accounts/registro_empresa.html', contexto, status=status)
+    response = render(request, 'accounts/registro_verificar.html', contexto, status=status)
     response['Referrer-Policy'] = 'same-origin'
     return response

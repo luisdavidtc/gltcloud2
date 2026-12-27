@@ -1,59 +1,39 @@
 {% load static %}
 <!doctype html>
-<html lang="es" data-bs-theme="dark">
+<html lang="es" data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="only light">
     <meta name="referrer" content="same-origin">
-    <title>{{ titulo }} | GLT Cloud ERP</title>
-    <link rel="icon" href="{% static 'img/favicon.ico' %}">
+    <title>{{ titulo }} · GLT Cloud</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{% static 'vendor/ui/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/ui/bootstrap-icons.css' %}">
-    <link rel="stylesheet" href="{% static 'css/registro-empresa.css' %}">
+    <link rel="stylesheet" href="{% static 'css/registro-pasos.css' %}">
     <script src="{% static 'js/registro-empresa.js' %}" defer></script>
+    <script src="{% static 'js/registro-pasos.js' %}" defer></script>
 </head>
-<body class="registro-body">
-<main class="registro-shell">
-    <aside class="registro-visual" aria-labelledby="registro-hero">
-        <div class="registro-brand"><img src="{% static 'img/glt-logo.png' %}" alt=""> GLT Cloud</div>
-        <div>
-            <h1 id="registro-hero">Crea tu empresa en minutos</h1>
-            <p class="registro-intro">Empieza a facturar, controlar inventario y gestionar tu negocio hoy mismo.</p>
-            <ul class="registro-beneficios">
-                <li><i class="bi bi-lightning-charge" aria-hidden="true"></i> Registro en 2 minutos</li>
-                <li><i class="bi bi-credit-card" aria-hidden="true"></i> Sin tarjeta de crédito</li>
-                <li><i class="bi bi-chat-dots" aria-hidden="true"></i> Soporte en español</li>
-            </ul>
-        </div>
-        <figure class="registro-dashboard">
-            <figcaption><span><i class="bi bi-grid" aria-hidden="true"></i> Resumen del negocio</span><small>Vista de ejemplo</small></figcaption>
-            <div class="registro-dashboard-grid">
-                <div class="registro-chart"><span>Ventas</span>
-                    <div class="registro-bars" aria-hidden="true">
-                        <i style="--nivel:36%"></i><i style="--nivel:52%"></i><i style="--nivel:44%"></i>
-                        <i style="--nivel:66%"></i><i style="--nivel:57%"></i><i style="--nivel:81%"></i>
-                        <i style="--nivel:72%"></i><i style="--nivel:96%"></i>
-                    </div>
-                </div>
-                <div class="registro-chart"><span>Inventario</span><div class="registro-ring" aria-hidden="true"></div></div>
-            </div>
-        </figure>
-    </aside>
-    <section class="registro-form-col" aria-labelledby="registro-titulo">
-      <div class="registro-form-inner">
-        <h2 id="registro-titulo">{{ titulo }}</h2>
-        {% if aviso %}<p class="registro-aviso" role="status">{{ aviso }}</p>{% endif %}
-        {% if form %}
-        {% if not verificacion %}<p class="registro-subtitulo">Completa los datos para crear tu cuenta</p>{% endif %}
-        <form method="post">
+<body>
+<main>
+    <div class="brand"><b>GLT</b> GLT Cloud</div>
+    <h1>{{ titulo }}</h1>
+    {% if aviso %}<p role="status">{{ aviso }}</p>{% endif %}
+    {% if form %}
+        {% if mostrar_google %}
+            {% include 'accounts/_google_button.html' %}
+            <div class="divider">o con tu correo</div>
+        {% elif google %}
+            <p>{{ form.correo.value }} · <a href="?normal=1">Usar otra cuenta</a></p>
+        {% endif %}
+        <ol aria-label="Progreso del registro" hidden>
+            <li>Empresa</li><li>Administrador</li><li>Necesidades</li>
+        </ol>
+        <form id="registro" method="post" action="{% url 'tenants_registro:inicio' %}">
             {% csrf_token %}
+            {% if google %}<input type="hidden" name="alta_google" value="{{ flujo }}">{% endif %}
             {{ form.non_field_errors }}
-            {% if verificacion %}
-                {% if form.codigo %}{% include 'accounts/_registro_campo.html' with campo=form.codigo %}{% endif %}
-                {% include 'accounts/_registro_campo.html' with campo=form.password clave=True %}
-                <button class="registro-submit" type="submit">Verificar correo</button>
-            {% else %}
-                <fieldset>
+                <fieldset data-step>
                     <legend><i class="bi bi-buildings" aria-hidden="true"></i> Datos de la empresa</legend>
                     <div class="registro-fields">
                         {% include 'accounts/_registro_campo.html' with campo=form.nombre_comercial %}
@@ -62,18 +42,20 @@
                         {% include 'accounts/_registro_campo.html' with campo=form.telefono %}
                     </div>
                 </fieldset>
-                <fieldset>
-                    <legend><i class="bi bi-person" aria-hidden="true"></i> Datos del dueño</legend>
+                <fieldset data-step>
+                    <legend><i class="bi bi-person" aria-hidden="true"></i> Administrador</legend>
                     <div class="registro-fields">
                         {% include 'accounts/_registro_campo.html' with campo=form.nombres %}
                         {% include 'accounts/_registro_campo.html' with campo=form.apellidos %}
                         {% include 'accounts/_registro_campo.html' with campo=form.correo %}
                         {% include 'accounts/_registro_campo.html' with campo=form.usuario %}
+                        {% if not google %}
                         {% include 'accounts/_registro_campo.html' with campo=form.password clave=True %}
                         {% include 'accounts/_registro_campo.html' with campo=form.confirmacion clave=True %}
+                        {% endif %}
                     </div>
                 </fieldset>
-                <fieldset class="registro-motivos">
+                <fieldset data-step class="registro-motivos">
                     <legend><i class="bi bi-list-check" aria-hidden="true"></i> {{ form.motivos.label }}</legend>
                     <div class="registro-chips">
                         {% for opcion in form.motivos %}
@@ -81,8 +63,7 @@
                         {% endfor %}
                     </div>
                     {{ form.motivos.errors }}
-                    {% if not google %}{% include 'accounts/_registro_campo.html' with campo=form.detalles %}{% endif %}
-                </fieldset>
+                    {% include 'accounts/_registro_campo.html' with campo=form.detalles %}
                 <div class="registro-checks">
                     <div class="registro-check">
                         {{ form.terminos }}
@@ -98,18 +79,20 @@
                             {{ form.tratamiento.errors }}
                         </div>
                     </div>
-                    {% if not google %}<div class="registro-check">
+                    <div class="registro-check">
                         {{ form.recibir_actualizaciones }} {{ form.recibir_actualizaciones.label_tag }}
-                    </div>{% endif %}
+                    </div>
                 </div>
+                </fieldset>
                 <div hidden aria-hidden="true">{{ form.sitio_web }}</div>
-                <button class="registro-submit" type="submit">Crear mi empresa <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
-            {% endif %}
+            <div class="actions">
+                <button type="button" id="back" hidden>Volver</button>
+                <button type="button" id="next" hidden>Continuar →</button>
+                <button type="submit" id="create">Crear mi empresa</button>
+            </div>
         </form>
-        {% endif %}
-        <p class="registro-login">¿Ya tienes cuenta? <a href="{% url 'accounts:login' %}">Inicia sesión</a></p>
-      </div>
-    </section>
+    {% endif %}
+    <footer>¿Ya tienes cuenta? <a href="{% url 'accounts:login' %}">Inicia sesión</a></footer>
 </main>
 </body>
 </html>
