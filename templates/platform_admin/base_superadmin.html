@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Superadministrador - GLT ERP Cloud{% endblock %}</title>
 
-    <!-- Tipografía Inter -->
+    {% block platform_styles %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,9 +34,11 @@
         .badge-estado-suspendida { background-color: #dc2626; }
         .badge-estado-cancelada { background-color: #6b7280; }
     </style>
+    {% endblock %}
     {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body{% block body_attributes %}{% endblock %}>
+    {% block navigation %}
     <!-- ============ SIDEBAR ============ -->
     <div class="erp-sidebar-hover-zone"></div>
     <aside class="erp-sidebar" id="erpSidebar">
@@ -72,6 +74,7 @@
                 </button>
                 <h5 class="mb-0 fw-semibold">{% block page_title %}{% endblock %}</h5>
             </div>
+            {% endblock %}
             <div class="dropdown">
                 <button class="btn btn-light d-flex align-items-center gap-2 dropdown-toggle"
                         type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -95,7 +98,7 @@
             </div>
         </nav>
 
-        <main class="erp-main">
+        <main class="{% block main_class %}erp-main{% endblock %}">
             {% if messages %}
                 {% for message in messages %}
                 <div class="alert alert-{{ message.tags }} alert-dismissible fade show erp-toast-source"
