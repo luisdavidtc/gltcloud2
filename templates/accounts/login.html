@@ -8,20 +8,12 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{% static 'css/auth-login.css' %}">
     <script defer src="{% static 'js/auth-login.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'css/login-demo.css' %}">
+    <script defer src="{% static 'js/login-demo.js' %}"></script>
 </head>
 <body>
 <main>
-    <aside>
-        <div class="brand"><b>GLT</b> GLT Cloud</div>
-        <div>
-            <h2>Tu empresa completa,<br><span>en un solo lugar.</span></h2>
-            <p>Ventas, inventario, compras y clientes conectados en tiempo real.</p>
-        </div>
-        <div class="chart" aria-hidden="true">
-            <div><span>Ventas</span> Inventario　 Reportes</div>
-            <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-    </aside>
+    {% include 'accounts/_login_demo.html' %}
     <section aria-labelledby="title">
         <div class="brand"><b>GLT</b> GLT Cloud</div>
         <h1 id="title">Bienvenido de nuevo</h1>
