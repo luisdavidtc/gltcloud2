@@ -1,0 +1,100 @@
+:root {
+    color-scheme: only light;
+    --ink: #0f2f3a;
+    --secondary: #52646d;
+    --line: #d5dfe4;
+    --accent: #0fb9b1;
+}
+body {
+    background: #f6f8fa;
+    color: var(--ink);
+    font: 400 14px/1.5 Inter, system-ui, sans-serif;
+    padding: 40px 16px;
+    overflow-wrap: anywhere;
+}
+main {
+    width: min(680px, 100%);
+    margin: auto;
+    padding: clamp(20px, 5vw, 48px);
+    background: white;
+    border: 1px solid #e6eaee;
+    border-radius: 24px;
+}
+.brand, .google, .divider, .actions, .registro-check, .registro-chips label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.brand { font-size: 18px; font-weight: 600; }
+.brand b, li::before { display: grid; place-items: center; }
+.brand b { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); font-size: 13px; }
+h1 { font-size: clamp(24px, 4vw, 30px); font-weight: 600; letter-spacing: -.035em; margin: 26px 0 20px; }
+p, footer, .divider { color: var(--secondary); }
+footer { text-align: center; margin-top: 24px; }
+a { color: #00756e; font-weight: 600; text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, .form-control {
+    min-height: 50px;
+    color: var(--ink);
+    background: #f8fafb;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font: inherit;
+    padding: 12px 16px;
+}
+button { font-weight: 600; }
+.google { background: white; width: 100%; justify-content: center; }
+.google:hover, #back:hover { background: #edf4f4; }
+.divider { margin: 18px 0; font-size: 12px; }
+.divider::before, .divider::after { content: ""; height: 1px; background: #e6eaee; flex: 1; }
+ol {
+    list-style: none;
+    display: flex;
+    padding: 0;
+    margin: 24px 0 28px;
+    counter-reset: step;
+    color: var(--secondary);
+}
+ol li { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+ol li:not(:last-child) { flex: 1; }
+ol li:not(:last-child)::after { content: ""; height: 1px; background: var(--line); flex: 1; margin-right: 8px; }
+ol li::before {
+    counter-increment: step;
+    content: counter(step);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #edf2f4;
+}
+ol [aria-current] { color: var(--ink); font-weight: 700; }
+ol [aria-current]::before { color: white; background: var(--ink); }
+ol .done::before { content: "✓"; color: var(--ink); background: var(--accent); }
+legend { float: none; font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+legend i { display: none; }
+.registro-fields, .registro-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.registro-field > label { font-weight: 500; margin-bottom: 6px; }
+.registro-password { position: relative; }
+.registro-password input { padding-right: 48px; }
+.registro-eye { position: absolute; right: 0; top: 0; background: transparent; border: none; }
+.form-control:disabled { background: #edf2f4; color: var(--secondary); }
+.form-control:focus, :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+.registro-chips { gap: 8px; margin-bottom: 18px; }
+.registro-chips label { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.registro-chips label:has(:checked) { border-color: var(--accent); background: #edfaf9; }
+input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #00756e; }
+label, input[type=checkbox] { cursor: pointer; }
+.registro-checks { margin-top: 18px; }
+.registro-check { min-height: 40px; padding: 6px 0; }
+.errorlist { color: #a12627; font-size: 13px; margin: 6px 0; padding: 0; list-style: none; }
+.actions { margin-top: 28px; justify-content: space-between; }
+#next, #create { background: var(--ink); color: white; margin-left: auto; padding-inline: 24px; }
+#next:hover, #create:hover { background: #194554; }
+@media (max-width: 580px) {
+    body { padding: 12px; }
+    .registro-fields, .registro-chips { grid-template-columns: minmax(0, 1fr); }
+    .form-control { font-size: 16px; }
+    ol { font-size: 12px; justify-content: space-between; }
+    ol li, ol li:not(:last-child) { flex: none; flex-direction: column; }
+    ol li:not(:last-child)::after { display: none; }
+    #next, #create { padding-inline: 12px; }
+}

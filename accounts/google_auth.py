@@ -1,4 +1,5 @@
 """OpenID Connect sin persistir tokens ni crear cuentas sociales."""
+import logging
 from urllib.parse import urlsplit
 
 from authlib.integrations.django_client import OAuth
@@ -6,15 +7,23 @@ from django.conf import settings
 from django.urls import reverse
 
 
-def disponible(request):
+logger = logging.getLogger(__name__)
+
+
+def disponible(request, *, diagnosticar=False):
     uri = settings.GOOGLE_REDIRECT_URI
-    if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET and uri):
-        return False
     # La cookie que guarda state debe volver al mismo dominio.
-    local = settings.DEBUG and urlsplit(uri).hostname in ('localhost', '127.0.0.1')
-    return (uri.startswith('https://') or local) and uri == request.build_absolute_uri(
-        reverse('accounts:google_callback')
-    )
+    if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET and uri):
+        motivo = 'variables_incompletas'
+    elif uri != request.build_absolute_uri(reverse('accounts:google_callback')):
+        motivo = 'uri_distinta'
+    elif request.is_secure() or (settings.DEBUG and urlsplit(uri).hostname in ('localhost', '127.0.0.1')):
+        return True
+    else:
+        motivo = 'requiere_https'
+    if diagnosticar:
+        logger.warning('google_login motivo=%s https=%s', motivo, request.is_secure())
+    return False
 
 
 def cliente():

@@ -58,6 +58,8 @@ class RegistroEmpresaForm(forms.ModelForm):
             'detalles': ('Cuéntanos más sobre tu negocio...', 'off'),
         }
         for nombre, (placeholder, autocomplete) in ayudas.items():
+            if nombre not in self.fields:
+                continue
             self.fields[nombre].widget.attrs.update(placeholder=placeholder, autocomplete=autocomplete)
         self.fields['telefono'].widget.attrs["inputmode"] = "tel"
 
@@ -84,6 +86,16 @@ class RegistroEmpresaForm(forms.ModelForm):
                 except forms.ValidationError as error:
                     self.add_error('password', error)
         return datos
+
+
+class RegistroGoogleForm(RegistroEmpresaForm):
+    # Solo se construye con el perfil verificado guardado en la sesión.
+    password = None
+    confirmacion = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['correo'].disabled = True
 
 
 class VerificarRegistroForm(forms.Form):
