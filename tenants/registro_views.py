@@ -123,6 +123,18 @@ def _documentos():
     }
 
 
+def crear_desde_formulario(form, propietario, ip):
+    datos = form.cleaned_data
+    return crear_empresa_con_prueba(
+        form.save(commit=False), propietario, datos['password'], motivos=datos['motivos'],
+        detalles=datos['detalles'], recibir_actualizaciones=datos['recibir_actualizaciones'],
+        ip=ip, versiones_consentimiento={
+            'terminos': os.environ.get('REGISTRO_TERMINOS_VERSION', '')[:20],
+            'tratamiento_datos': os.environ.get('REGISTRO_TRATAMIENTO_VERSION', '')[:20],
+        },
+    )
+
+
 @never_cache
 @sensitive_post_parameters('password', 'confirmacion')
 @require_http_methods(['GET', 'POST'])
@@ -150,14 +162,7 @@ def registro(request):
     datos = form.cleaned_data
     propietario = form.propietario()
     try:
-        solicitud = crear_empresa_con_prueba(
-            form.save(commit=False), propietario, datos['password'], motivos=datos['motivos'],
-            detalles=datos['detalles'], recibir_actualizaciones=datos['recibir_actualizaciones'],
-            ip=ip, versiones_consentimiento={
-                'terminos': os.environ.get('REGISTRO_TERMINOS_VERSION', '')[:20],
-                'tratamiento_datos': os.environ.get('REGISTRO_TRATAMIENTO_VERSION', '')[:20],
-            },
-        )
+        solicitud = crear_desde_formulario(form, propietario, ip)
     except IdentidadDuplicada:
         # Permite reenviar si quien repite el formulario conoce la contraseña
         # original y coincide la identidad completa del alta aún pendiente.

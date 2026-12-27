@@ -81,7 +81,7 @@
                         {% endfor %}
                     </div>
                     {{ form.motivos.errors }}
-                    {% include 'accounts/_registro_campo.html' with campo=form.detalles %}
+                    {% if not google %}{% include 'accounts/_registro_campo.html' with campo=form.detalles %}{% endif %}
                 </fieldset>
                 <div class="registro-checks">
                     <div class="registro-check">
@@ -98,9 +98,9 @@
                             {{ form.tratamiento.errors }}
                         </div>
                     </div>
-                    <div class="registro-check">
+                    {% if not google %}<div class="registro-check">
                         {{ form.recibir_actualizaciones }} {{ form.recibir_actualizaciones.label_tag }}
-                    </div>
+                    </div>{% endif %}
                 </div>
                 <div hidden aria-hidden="true">{{ form.sitio_web }}</div>
                 <button class="registro-submit" type="submit">Crear mi empresa <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>

@@ -4,12 +4,15 @@ URLs de la app accounts.
 
 from django.urls import path
 
-from . import accesos_rapidos, views
+from . import accesos_rapidos, views, views_google
 from .pin_pos import seguridad_pin
 
 app_name = 'accounts'
 
 urlpatterns = [
+    path('google/iniciar/', views_google.iniciar, name='google_inicio'),
+    path('google/callback/', views_google.callback, name='google_callback'),
+    path('google/registro/', views_google.registro, name='google_registro'),
     path('perfil/seguridad/pin-pos/', seguridad_pin, name='seguridad_pin_pos'),
     path('accesos-rapidos/', accesos_rapidos.personalizar, name='accesos_rapidos'),
     path('login/', views.login_view, name='login'),

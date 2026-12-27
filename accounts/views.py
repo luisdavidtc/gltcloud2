@@ -49,7 +49,7 @@ from django.core.cache import cache
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from . import otp_login
+from . import otp_login, google_auth
 from .decorators import admin_required
 from .forms import (
     CambioPasswordObligatorioForm,
@@ -113,19 +113,26 @@ def _destino_domiciliario(request, user):
     return None
 
 
-def _completar_login(request, user):
+def _empresas_login(user, google):
+    return [e for e in user.empresas_para_login if not google or e.esta_activa]
+
+
+def _completar_login(request, user, *, google=False):
     """Llama a `django.contrib.auth.login()` y decide a dónde ir
     después, según cuántas empresas tenga accesibles `user` (ver
     docstring del módulo, paso 3). El Superadministrador nunca pasa
     por la resolución de empresa — no tiene ninguna."""
+    request.session.pop('google_alta', None)
+    request.session.pop('google_otp', None)
     login(request, user)
+    request.session['acceso_google'] = google
     request.session.pop(SESION_OTP_USUARIO_ID, None)
     messages.success(request, f'Bienvenido, {user.get_full_name() or user.username}.')
 
     if user.es_superadmin_plataforma:
         return redirect(_destino_post_login(user))
 
-    empresas = list(user.empresas_para_login)
+    empresas = _empresas_login(user, google)
     if len(empresas) == 1:
         request.session['empresa_activa_id'] = empresas[0].pk
         destino = _destino_domiciliario(request, user) or _destino_post_login(user, request, empresas[0])
@@ -148,7 +155,13 @@ def _usuario_pendiente(request):
     usuario_id = request.session.get(SESION_OTP_USUARIO_ID)
     if not usuario_id:
         return None
-    return CustomUser.objects.filter(pk=usuario_id, is_active=True).first()
+    user = CustomUser.objects.filter(pk=usuario_id, is_active=True).first()
+    if 'google_otp' in request.session:
+        if not user or user.is_superuser or user.email != request.session['google_otp']:
+            return None
+        if not _empresas_login(user, True):
+            return None
+    return user
 
 
 # Límite de intentos fallidos de contraseña (sin código OTP, esta es la
@@ -237,7 +250,7 @@ def login_view(request):
                     request,
                     'Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.',
                 )
-                return render(request, 'accounts/login.html', {'form': form})
+                return render(request, 'accounts/login.html', {'form': form, 'google': google_auth.disponible(request)})
 
             autenticado = None
             if usuario is not None and password:
@@ -257,7 +270,7 @@ def login_view(request):
     else:
         form = LoginIdentificadorForm()
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', {'form': form, 'google': google_auth.disponible(request)})
 
 
 def login_verificar(request):
@@ -283,7 +296,7 @@ def login_verificar(request):
                 messages.error(request, mensaje)
                 return render(request, 'accounts/login_verificar.html', {'form': form})
 
-            respuesta = _completar_login(request, usuario)
+            respuesta = _completar_login(request, usuario, google='google_otp' in request.session)
             if form.cleaned_data['confiar_dispositivo']:
                 _, valor_cookie = otp_login.crear_dispositivo_confiable(request, usuario)
                 otp_login.establecer_cookie_dispositivo(respuesta, request, valor_cookie)
@@ -341,7 +354,11 @@ def login_seleccionar_empresa(request):
     if request.user.es_superadmin_plataforma:
         return redirect(_destino_post_login(request.user, request))
 
-    empresas = list(request.user.empresas_para_login)
+    google = request.session.get('acceso_google', False)
+    empresas = _empresas_login(request.user, google)
+    if google and not empresas:
+        logout(request)
+        return redirect('accounts:login')
     if len(empresas) <= 1:
         # Ya no aplica (por ejemplo, le quitaron el acceso extra
         # mientras decidía): no tiene sentido elegir entre 0 o 1 opción.
@@ -351,7 +368,10 @@ def login_seleccionar_empresa(request):
 
     if request.method == 'POST':
         empresa_id = request.POST.get('empresa_id')
-        empresa = request.user.empresas_accesibles.filter(pk=empresa_id).first()
+        if google:
+            empresa = next((e for e in empresas if str(e.pk) == empresa_id), None)
+        else:
+            empresa = request.user.empresas_accesibles.filter(pk=empresa_id).first()
         if empresa is None:
             otp_login.registrar_evento(request, 'empresa_no_autorizada', usuario=request.user)
             messages.error(request, 'No tienes acceso a esa empresa.')
