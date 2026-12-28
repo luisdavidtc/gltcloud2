@@ -6,103 +6,123 @@
 {% block extra_js %}<script defer src="{% static 'js/gastronomia-pedido.js' %}"></script>{% endblock %}
 {% block content %}
 <main class="gastro-pedido" data-gastro-pedido>
-  <header class="gastro-pedido__header">
+  <header class="d-flex justify-content-between align-items-center mb-3">
     <div>
-      <h1 class="h3 mb-1">Pedido</h1>
-      <p class="text-body-secondary mb-0">{{ request.empresa.nombre_comercial }}</p>
+      <h1 class="h4 mb-0">Pedido</h1>
+      <p class="text-muted small mb-0">{{ request.empresa.nombre_comercial }}</p>
     </div>
-    <nav class="gastro-pedido__nav" aria-label="Navegación de Gastronomía">
-      <a class="gastro-pedido__tab is-active" href="{% url 'gastronomia:pedido' %}" aria-current="page">Pedido</a>
-      {% if nav.salon %}<a class="gastro-pedido__tab" href="{% url 'gastronomia:tablero_salon' %}">Mesas</a>{% endif %}
-      {% if nav.salon %}<a class="gastro-pedido__tab" href="{% url 'gastronomia:comandas_salon' 'cocina' %}">Cocina</a>{% endif %}
+    <nav class="d-flex gap-1">
+      <a class="btn btn-sm btn-dark" href="{% url 'gastronomia:pedido' %}">Pedido</a>
+      {% if nav.salon %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:tablero_salon' %}">Mesas</a>{% endif %}
+      {% if nav.salon %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:comandas_salon' 'cocina' %}">Cocina</a>{% endif %}
     </nav>
-    {% if nav.configurar or nav.recetas or nav.lotes or nav.personal %}
-      <div class="dropdown gastro-pedido__settings">
-        <button class="btn btn-outline-secondary gastro-icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Abrir configuración gastronómica">
-          <i class="bi bi-gear" aria-hidden="true"></i>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end">
-          {% if nav.configurar %}<li><a class="dropdown-item" href="{% url 'gastronomia:menu' %}">Editar menú</a></li>{% endif %}
-          {% if nav.recetas %}<li><a class="dropdown-item" href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a></li>{% endif %}
-          {% if nav.lotes %}<li><a class="dropdown-item" href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a></li>{% endif %}
-          {% if nav.personal %}<li><a class="dropdown-item" href="{% url 'gastronomia:personal' %}">Personal y accesos</a></li>{% endif %}
-          {% if nav.configurar and not nav.ambulante %}<li><a class="dropdown-item" href="{% url 'gastronomia:configurar_salon' %}">Configurar salón</a></li>{% endif %}
-          {% if nav.configurar %}<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="{% url 'gastronomia:configuracion' %}">Modalidades</a></li>{% endif %}
-        </ul>
-      </div>
-    {% endif %}
   </header>
 
-  {% if errores %}<div class="alert alert-danger" role="alert">{{ errores }}</div>{% endif %}
-  <div class="gastro-pedido__layout">
-    <section class="gastro-pedido__catalog" aria-label="Menú">
-      <label class="visually-hidden" for="gastro-buscar">Buscar platos y bebidas</label>
-      <div class="gastro-pedido__search-wrap"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control gastro-pedido__search" id="gastro-buscar" type="search" placeholder="Buscar plato o bebida" autocomplete="off" data-menu-search></div>
-      <div class="gastro-pedido__categories" role="group" aria-label="Filtrar por categoría">
-        <button type="button" class="gastro-chip is-active" data-category-filter="all" aria-pressed="true">Todos</button>
-        {% for categoria_id, categoria_nombre in categorias %}
-          {% if categoria_id %}<button type="button" class="gastro-chip" data-category-filter="{{ categoria_id }}" aria-pressed="false">{{ categoria_nombre }}</button>{% endif %}
-        {% endfor %}
-      </div>
-      <div class="gastro-pedido__products" data-menu-products>
-        {% for plato in platos %}
-          {% with producto=plato.producto_empresa.producto %}
-          <form method="post" class="gastro-product-form" data-menu-product data-category="{{ producto.categoria_id|default:'' }}" data-name="{{ producto.nombre|lower }}">
-            {% csrf_token %}<input type="hidden" name="plato" value="{{ plato.pk }}">
-            <button class="gastro-product{% if plato.cantidad_borrador %} is-selected{% endif %}" name="accion" value="agregar" type="submit" aria-label="Agregar {{ producto.nombre }}, {{ plato.producto_empresa.precio_venta|cop }}">
-              <span class="gastro-product__image" aria-hidden="true">
-                {% if producto.imagen %}<img src="{{ producto.imagen.url }}" alt="" loading="lazy">{% else %}<i class="bi bi-cup-hot"></i>{% endif %}
-              </span>
-              {% if plato.cantidad_borrador %}<span class="gastro-product__count" aria-label="{{ plato.cantidad_borrador }} en el pedido">{{ plato.cantidad_borrador }}</span>{% endif %}
-              <span class="gastro-product__info"><strong>{{ producto.nombre }}</strong><span>{{ plato.producto_empresa.precio_venta|cop }}</span></span>
-            </button>
-          </form>
-          {% endwith %}
-        {% empty %}
-          <div class="gastro-pedido__empty"><i class="bi bi-journal-text" aria-hidden="true"></i><strong>El menú está vacío</strong><span>Cuando agregues platos, aparecerán aquí.</span></div>
-        {% endfor %}
-        <p class="gastro-pedido__empty gastro-pedido__no-results" hidden data-no-results>No hay platos que coincidan con la búsqueda.</p>
-      </div>
-    </section>
+  {% if errores %}<div class="alert alert-danger">{{ errores }}</div>{% endif %}
 
-    <aside class="gastro-pedido__order" aria-labelledby="gastro-order-title">
-      <div class="gastro-pedido__order-heading"><div><h2 id="gastro-order-title">Pedido en borrador</h2><p>Este borrador aún no es una cuenta de salón.</p></div><span class="gastro-pedido__line-count">{{ total_unidades }}</span></div>
-      <div class="gastro-pedido__lines">
-        {% for linea in detalle %}
-          <article class="gastro-order-line">
-            <div class="gastro-order-line__top"><strong>{{ linea.producto.producto.nombre }}</strong><span>{{ linea.subtotal|cop }}</span></div>
-            {% if linea.indicaciones %}<p class="gastro-order-line__note">{{ linea.indicaciones }}</p>{% endif %}
-            <div class="gastro-order-line__controls">
-              <form method="post" class="gastro-quantity">
-                {% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}">
-                <button type="submit" name="accion" value="restar" aria-label="Restar una unidad de {{ linea.producto.producto.nombre }}">−</button>
-                <span aria-label="Cantidad {{ linea.cantidad }}">{{ linea.cantidad }}</span>
-                <button type="submit" name="accion" value="agregar" aria-label="Agregar una unidad de {{ linea.producto.producto.nombre }}">+</button>
-                <input type="hidden" name="plato" value="{{ linea.producto.plato_menu.pk }}">
-              </form>
-              <form method="post" class="gastro-remove-line">{% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}"><input type="hidden" name="accion" value="eliminar"><button type="submit" name="accion" value="eliminar" class="btn btn-sm btn-outline-secondary" aria-label="Quitar {{ linea.producto.producto.nombre }}">Quitar</button></form>
+  <div class="row g-3">
+    <!-- Catálogo -->
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="position-relative mb-3">
+            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+            <input class="form-control ps-5" id="gastro-buscar" type="search" placeholder="Buscar plato o bebida" data-menu-search>
+          </div>
+
+          <div class="d-flex gap-2 mb-3 flex-wrap">
+            <button type="button" class="btn btn-sm btn-dark" data-category-filter="all">Todos</button>
+            {% for categoria_id, categoria_nombre in categorias %}
+              {% if categoria_id %}<button type="button" class="btn btn-sm btn-outline-secondary" data-category-filter="{{ categoria_id }}">{{ categoria_nombre }}</button>{% endif %}
+            {% endfor %}
+          </div>
+
+          <div class="row g-3" data-menu-products>
+            {% for plato in platos %}
+              {% with producto=plato.producto_empresa.producto %}
+              <div class="col-6 col-md-4 col-xl-3" data-menu-product data-category="{{ producto.categoria_id|default:'' }}" data-name="{{ producto.nombre|lower }}">
+                <form method="post">
+                  {% csrf_token %}<input type="hidden" name="plato" value="{{ plato.pk }}">
+                  <button class="card h-100 border-0 shadow-sm w-100 text-start p-0" name="accion" value="agregar" type="submit">
+                    <div class="bg-light d-flex align-items-center justify-content-center" style="height: 110px;">
+                      {% if producto.imagen %}<img src="{{ producto.imagen.url }}" alt="" class="w-100 h-100 object-fit-cover">{% else %}<i class="bi bi-cup-hot fs-2 text-muted"></i>{% endif %}
+                    </div>
+                    <div class="card-body p-2">
+                      <div class="fw-medium small">{{ producto.nombre }}</div>
+                      <div class="text-muted small">{{ plato.producto_empresa.precio_venta|cop }}</div>
+                      {% if plato.cantidad_borrador %}<span class="badge bg-primary mt-1">{{ plato.cantidad_borrador }}</span>{% endif %}
+                    </div>
+                  </button>
+                </form>
+              </div>
+              {% endwith %}
+            {% empty %}
+              <div class="col-12 text-center text-muted py-5">El menú está vacío</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pedido -->
+    <div class="col-lg-4">
+      <div class="card sticky-top" style="top: 1rem;">
+        <div class="card-body d-flex flex-column" style="min-height: 70vh;">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h2 class="h6 mb-0">Pedido en borrador</h2>
+              <p class="text-muted small mb-0">Aún no es una cuenta de salón</p>
             </div>
-            <form method="post" class="gastro-line-note">{% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}"><input type="hidden" name="accion" value="guardar"><label for="note-{{ forloop.counter }}">Nota para cocina</label><div><input class="form-control" id="note-{{ forloop.counter }}" name="indicaciones" maxlength="250" value="{{ linea.indicaciones }}" placeholder="Opcional"><input type="hidden" name="cantidad" value="{{ linea.cantidad }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Guardar</button></div></form>
-          </article>
-        {% empty %}<div class="gastro-pedido__order-empty"><i class="bi bi-basket" aria-hidden="true"></i><p>Tu pedido está vacío</p><span>Toca un plato para agregarlo.</span></div>{% endfor %}
-      </div>
-      <div class="gastro-pedido__totals"><div><span>Subtotal estimado</span><strong>{{ total|cop }}</strong></div><div class="gastro-pedido__total"><span>Total estimado</span><strong>{{ total|cop }}</strong></div></div>
-      <p class="gastro-pedido__hint">Para abrir una cuenta y enviar comandas, entra al mapa de mesas. El cobro se realiza desde los flujos de salón o POS.</p>
-      <div class="gastro-pedido__actions">
-        {% if nav.salon %}<a class="btn btn-primary btn-lg" href="{% url 'gastronomia:tablero_salon' %}"><i class="bi bi-grid" aria-hidden="true"></i> Abrir salón</a>{% endif %}
-        {% if nav.venta_rapida %}<a class="btn btn-outline-secondary" href="{% url 'sales:sale_create' %}">Abrir POS</a>{% endif %}
-      </div>
-    </aside>
-  </div>
+            <span class="badge bg-secondary">{{ total_unidades }}</span>
+          </div>
 
-  <button class="gastro-pedido__mobile-bar" type="button" data-bs-toggle="offcanvas" data-bs-target="#gastro-pedido-hoja" aria-controls="gastro-pedido-hoja">
-    <span>Ver pedido · {{ total_unidades }}</span><strong>{{ total|cop }}</strong>
-  </button>
-  <div class="offcanvas offcanvas-bottom gastro-pedido__offcanvas" tabindex="-1" id="gastro-pedido-hoja" aria-labelledby="gastro-pedido-hoja-title">
-    <div class="offcanvas-header"><h2 class="offcanvas-title" id="gastro-pedido-hoja-title">Pedido en borrador</h2><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar pedido"></button></div>
-    <div class="offcanvas-body"><p class="text-body-secondary">{{ total_unidades }} productos · {{ total|cop }}</p>
-      {% for linea in detalle %}<div class="gastro-mobile-line"><div><strong>{{ linea.producto.producto.nombre }}</strong><span>{{ linea.subtotal|cop }}</span></div>{% if linea.indicaciones %}<p class="gastro-order-line__note">{{ linea.indicaciones }}</p>{% endif %}<form method="post" class="gastro-line-note">{% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}"><input type="hidden" name="accion" value="guardar"><label for="mobile-note-{{ forloop.counter }}">Nota para cocina</label><div><input class="form-control" id="mobile-note-{{ forloop.counter }}" name="indicaciones" maxlength="250" value="{{ linea.indicaciones }}" placeholder="Opcional"><input type="hidden" name="cantidad" value="{{ linea.cantidad }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Guardar</button></div></form><div class="gastro-quantity-wrap"><form method="post" class="gastro-quantity">{% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}"><button name="accion" value="restar" aria-label="Restar una unidad">−</button><span>{{ linea.cantidad }}</span><button name="accion" value="agregar" aria-label="Agregar una unidad">+</button><input type="hidden" name="plato" value="{{ linea.producto.plato_menu.pk }}"></form><form method="post">{% csrf_token %}<input type="hidden" name="linea" value="{{ linea.id }}"><button class="btn btn-sm btn-outline-secondary" name="accion" value="eliminar">Quitar</button></form></div></div>{% empty %}<p>Agrega platos desde el menú para comenzar.</p>{% endfor %}
-      <div class="gastro-pedido__actions">{% if nav.salon %}<a class="btn btn-primary" href="{% url 'gastronomia:tablero_salon' %}">Abrir salón</a>{% endif %}{% if nav.venta_rapida %}<a class="btn btn-outline-secondary" href="{% url 'sales:sale_create' %}">Abrir POS</a>{% endif %}</div>
+          <div class="flex-grow-1 overflow-auto mb-3">
+            {% for linea in detalle %}
+            <div class="border-bottom py-2">
+              <div class="d-flex justify-content-between">
+                <span class="small fw-medium">{{ linea.producto.producto.nombre }}</span>
+                <span class="small">{{ linea.subtotal|cop }}</span>
+              </div>
+              {% if linea.indicaciones %}<div class="text-muted small">{{ linea.indicaciones }}</div>{% endif %}
+              <div class="d-flex align-items-center gap-2 mt-1">
+                <form method="post" class="d-flex align-items-center gap-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="linea" value="{{ linea.id }}">
+                  <input type="hidden" name="plato" value="{{ linea.producto.plato_menu.pk }}">
+                  <button type="submit" name="accion" value="restar" class="btn btn-sm btn-outline-secondary">−</button>
+                  <span class="small">{{ linea.cantidad }}</span>
+                  <button type="submit" name="accion" value="agregar" class="btn btn-sm btn-outline-secondary">+</button>
+                </form>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="linea" value="{{ linea.id }}">
+                  <button type="submit" name="accion" value="eliminar" class="btn btn-sm btn-link text-danger p-0">Quitar</button>
+                </form>
+              </div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5">
+              <i class="bi bi-basket fs-2 d-block mb-2"></i>
+              <div>Tu pedido está vacío</div>
+              <small>Toca un plato para agregarlo</small>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="border-top pt-3">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Subtotal</span><span>{{ total|cop }}</span>
+            </div>
+            <div class="d-flex justify-content-between fw-medium mb-3">
+              <span>Total</span><span>{{ total|cop }}</span>
+            </div>
+            <div class="d-grid gap-2">
+              {% if nav.salon %}<a class="btn btn-primary" href="{% url 'gastronomia:tablero_salon' %}">Abrir salón</a>{% endif %}
+              {% if nav.venta_rapida %}<a class="btn btn-outline-secondary" href="{% url 'sales:sale_create' %}">Abrir POS</a>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </main>
