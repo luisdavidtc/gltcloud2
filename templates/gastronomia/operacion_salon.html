@@ -1,56 +1,82 @@
 {% extends 'gastronomia/salon_base.html' %}
 {% block salon_content %}
-<header class="salon-cabecera">
-    <div><h1>Salón</h1><p class="mb-0 text-body-secondary">{{ request.empresa.nombre_comercial }}</p></div>
-    <nav class="d-flex flex-wrap gap-2" aria-label="Operación del salón">
-        {% if administrar %}<a class="btn btn-outline-secondary" href="{% url 'gastronomia:configurar_salon' %}">Configurar mesas</a>{% endif %}
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:comandas_salon' 'cocina' %}">Cocina</a>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:comandas_salon' 'bar' %}">Barra</a>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:comandas_salon' 'postres' %}">Postres</a>
-    </nav>
-</header>
-<div class="salon-layout">
-    <section class="salon-tarjeta">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h5 mb-0">Mesas</h2><span class="small text-body-secondary">{{ ocupadas }} ocupadas de {{ tarjetas|length }}</span>
-        </div>
-        <nav class="nav nav-pills gap-2 mb-3" aria-label="Zonas">
-            {% for item in zonas %}<a class="nav-link {% if item.pk == zona.pk %}active{% endif %}" href="{% url 'gastronomia:zona_salon' item.pk %}">{{ item.nombre }}</a>{% endfor %}
-        </nav>
-        <div class="salon-mesas">
-            {% for tarjeta in tarjetas %}
-            <article class="salon-mesa salon-mesa-{{ tarjeta.estado }} {% if seleccionado.pk == tarjeta.pedido.pk and tarjeta.pedido %}salon-mesa-elegida{% endif %}">
-                <strong>{{ tarjeta.mesa.nombre }}</strong>
-                {% if tarjeta.pedido %}
-                    {% if tarjeta.visible %}
-                        <div class="vstack gap-1 mt-2">
-                        {% for cuenta in tarjeta.pedidos %}
-                            <a class="btn btn-sm btn-outline-secondary text-start" href="?cuenta={{ cuenta.pedido.pk }}">Cuenta #{{ cuenta.pedido.pk }} · {{ request.empresa.moneda }} {{ cuenta.total|floatformat:2 }}</a>
-                            <small class="text-body-secondary ms-1">{{ cuenta.pedido.get_estado_display }} · {{ cuenta.minutos }} min{% if cuenta.pedido.origen_qr %} · Menú QR{% endif %}{% if cuenta.pendientes_qr %} · {{ cuenta.pendientes_qr }} por confirmar{% endif %}</small>
-                        {% endfor %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Salón</h1>
+        <p class="text-muted small mb-0">{{ request.empresa.nombre_comercial }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if administrar %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'gastronomia:configurar_salon' %}">Configurar</a>{% endif %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'gastronomia:comandas_salon' 'cocina' %}">Cocina</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'gastronomia:comandas_salon' 'bar' %}">Barra</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Mapa de mesas -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 mb-0">Mesas</h2>
+                    <span class="small text-muted">{{ ocupadas }} ocupadas de {{ tarjetas|length }}</span>
+                </div>
+
+                <!-- Zonas -->
+                <div class="d-flex gap-2 mb-3 flex-wrap">
+                    {% for item in zonas %}
+                    <a class="btn btn-sm {% if item.pk == zona.pk %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="{% url 'gastronomia:zona_salon' item.pk %}">{{ item.nombre }}</a>
+                    {% endfor %}
+                </div>
+
+                <!-- Grid de mesas -->
+                <div class="row g-3">
+                    {% for tarjeta in tarjetas %}
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <div class="card h-100 {% if tarjeta.pedido %}border-primary{% elif tarjeta.mesa.por_limpiar %}border-warning{% else %}border-success{% endif %}">
+                            <div class="card-body text-center p-3">
+                                <div class="fw-medium">{{ tarjeta.mesa.nombre }}</div>
+                                {% if tarjeta.pedido %}
+                                    <div class="small text-primary mt-1">Ocupada</div>
+                                    {% for cuenta in tarjeta.pedidos %}
+                                    <div class="small text-muted">{{ request.empresa.moneda }} {{ cuenta.total|floatformat:0 }}</div>
+                                    <a href="?cuenta={{ cuenta.pedido.pk }}" class="btn btn-sm btn-outline-primary mt-2 w-100">Ver cuenta</a>
+                                    {% endfor %}
+                                {% elif tarjeta.mesa.por_limpiar %}
+                                    <div class="small text-warning mt-1">Por limpiar</div>
+                                    {% if administrar %}
+                                    <form method="post" action="{% url 'gastronomia:mesa_limpia' tarjeta.mesa.pk %}" class="mt-2">{% csrf_token %}
+                                        <button class="btn btn-sm btn-outline-warning w-100">Marcar limpia</button>
+                                    </form>
+                                    {% endif %}
+                                {% else %}
+                                    <div class="small text-success mt-1">Libre · {{ tarjeta.mesa.capacidad }} pers.</div>
+                                    <a href="{% url 'gastronomia:abrir_mesa_salon' tarjeta.mesa.pk %}" class="btn btn-sm btn-outline-success mt-2 w-100">Abrir</a>
+                                {% endif %}
+                            </div>
                         </div>
-                    {% endif %}
-                {% elif tarjeta.mesa.por_limpiar %}
-                    <small class="text-body-secondary">Por limpiar</small>
-                    {% if administrar %}
-                    <form method="post" action="{% url 'gastronomia:mesa_limpia' tarjeta.mesa.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Marcar limpia</button></form>
-                    {% endif %}
-                {% else %}
-                    <small>Libre · {{ tarjeta.mesa.capacidad }} personas</small>
-                    <a class="stretched-link" href="{% url 'gastronomia:abrir_mesa_salon' tarjeta.mesa.pk %}">Abrir cuenta</a>
-                {% endif %}
-            </article>
-            {% empty %}<p class="text-body-secondary">Aún no hay mesas activas en esta zona.</p>{% endfor %}
+                    </div>
+                    {% empty %}
+                    <div class="col-12 text-center text-muted py-4">No hay mesas en esta zona</div>
+                    {% endfor %}
+                </div>
+            </div>
         </div>
-    </section>
-    <aside class="salon-tarjeta" aria-label="Cuenta de la mesa">
-        {% if detalle %}
-            {% include 'gastronomia/cuenta_resumen_salon.html' with pedido=detalle.pedido lineas=detalle.lineas subtotal=detalle.subtotal %}
-            <a class="btn btn-primary mt-3" href="{% url 'gastronomia:cuenta_salon' seleccionado.pk %}">Abrir cuenta</a>
-        {% else %}
-            <h2 class="h5">Cuenta de la mesa</h2>
-            <p class="text-body-secondary mb-0">Selecciona una mesa ocupada para consultar su pedido.</p>
-        {% endif %}
-    </aside>
+    </div>
+
+    <!-- Resumen de cuenta -->
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                {% if detalle %}
+                    {% include 'gastronomia/cuenta_resumen_salon.html' with pedido=detalle.pedido lineas=detalle.lineas subtotal=detalle.subtotal %}
+                    <a class="btn btn-primary w-100 mt-3" href="{% url 'gastronomia:cuenta_salon' seleccionado.pk %}">Abrir cuenta</a>
+                {% else %}
+                    <h2 class="h6">Cuenta de la mesa</h2>
+                    <p class="text-muted small mb-0">Selecciona una mesa ocupada para ver su pedido.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

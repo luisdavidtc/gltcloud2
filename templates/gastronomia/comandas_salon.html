@@ -1,19 +1,48 @@
 {% extends 'gastronomia/salon_base.html' %}
 {% block salon_content %}
-<header class="salon-cabecera"><h1>Comandas · {{ estacion }}</h1><a href="{% url 'gastronomia:tablero_salon' %}">Volver al salón</a></header>
-<div class="row g-3" data-salon-comandas>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Comandas · {{ estacion|title }}</h1>
+        <p class="text-muted small mb-0">Pedidos enviados a esta estación</p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'gastronomia:tablero_salon' %}">Volver al salón</a>
+</div>
+
+<div class="row g-3">
     {% for comanda in comandas %}
-    <div class="col-md-6 col-xl-4"><article class="salon-tarjeta">
-        <h2 class="h5">Comanda #{{ comanda.pk }} · Ronda {{ comanda.ronda }}</h2>
-        <p>{{ comanda.creada|date:"H:i" }} · {{ comanda.mesero.username }}</p>
-        <ul>
-            {% for linea in comanda.lineas.all %}
-                <li>{{ linea.cantidad }} × {{ linea.nombre }}{% if linea.indicaciones %} · {{ linea.indicaciones }}{% endif %}
-                {% if linea.anulada %}<strong class="text-danger d-block">Anulada · {{ linea.motivo_anulacion }}</strong>{% endif %}</li>
-            {% endfor %}
-        </ul>
-        <a class="btn btn-outline-secondary" href="{% url 'gastronomia:ticket_salon' comanda.pk %}">Ticket 80 mm</a>
-    </article></div>
-    {% empty %}<p class="text-body-secondary">No hay comandas de hoy para esta estación.</p>{% endfor %}
+    <div class="col-md-6 col-xl-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-medium">Comanda #{{ comanda.pk }}</div>
+                        <div class="small text-muted">Ronda {{ comanda.ronda }} · {{ comanda.creada|date:"H:i" }}</div>
+                    </div>
+                    <span class="badge bg-secondary">{{ comanda.mesero.username }}</span>
+                </div>
+                <ul class="list-unstyled mb-3">
+                    {% for linea in comanda.lineas.all %}
+                    <li class="py-1 border-bottom">
+                        <div class="d-flex justify-content-between">
+                            <span>{{ linea.cantidad }} × {{ linea.nombre }}</span>
+                        </div>
+                        {% if linea.indicaciones %}<div class="small text-muted">{{ linea.indicaciones }}</div>{% endif %}
+                        {% if linea.anulada %}<div class="small text-danger">Anulada · {{ linea.motivo_anulacion }}</div>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <a class="btn btn-sm btn-outline-secondary w-100" href="{% url 'gastronomia:ticket_salon' comanda.pk %}">Imprimir ticket</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center text-muted py-5">
+                No hay comandas pendientes en esta estación
+            </div>
+        </div>
+    </div>
+    {% endfor %}
 </div>
 {% endblock %}
