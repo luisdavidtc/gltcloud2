@@ -5,6 +5,9 @@
   gap: 1rem;
   color: var(--erp-text);
   font-family: var(--erp-font-family, Inter, system-ui, sans-serif);
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 .gastro-pedido__header {
   display: flex;
@@ -19,6 +22,7 @@
   background: var(--erp-surface-alt);
   padding: .25rem;
   border-radius: var(--erp-radius-lg);
+  flex-wrap: wrap;
 }
 .gastro-pedido__tab {
   display: inline-flex;
@@ -29,6 +33,7 @@
   color: var(--erp-text-muted);
   font-weight: 600;
   font-size: .875rem;
+  white-space: nowrap;
 }
 .gastro-pedido__tab.is-active {
   background: var(--erp-brand-900);
@@ -38,7 +43,8 @@
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr) 320px;
   gap: 1rem;
-  min-height: calc(100vh - 180px);
+  min-height: 60vh;
+  width: 100%;
 }
 .gastro-pedido__categories {
   display: flex;
@@ -57,6 +63,7 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  white-space: nowrap;
 }
 .gastro-cat.is-active {
   background: var(--erp-brand-900);
@@ -86,14 +93,14 @@
 }
 .gastro-pedido__products {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: .75rem;
 }
 .gastro-product {
   position: relative;
   display: flex;
   width: 100%;
-  min-height: 120px;
+  min-height: 110px;
   flex-direction: column;
   padding: 1rem;
   border: 1.5px solid var(--erp-border);
@@ -143,7 +150,6 @@
   background: var(--erp-surface);
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-lg);
-  min-height: 100%;
 }
 .gastro-pedido__order-head {
   display: flex;
@@ -159,7 +165,7 @@
 .gastro-pedido__lines {
   flex: 1;
   overflow-y: auto;
-  max-height: 50vh;
+  max-height: 40vh;
 }
 .gastro-order-line {
   padding: .75rem 0;
@@ -248,36 +254,50 @@
 .gastro-pedido__no-results {
   grid-column: 1 / -1;
 }
+
+/* Tablet */
 @media (max-width: 1199px) {
   .gastro-pedido__layout {
-    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-columns: 150px minmax(0, 1fr);
   }
   .gastro-pedido__order {
     grid-column: 1 / -1;
-    max-height: none;
   }
 }
+
+/* Móvil */
 @media (max-width: 767px) {
+  .gastro-pedido {
+    padding-bottom: 5.5rem;
+  }
   .gastro-pedido__layout {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    min-height: 0;
   }
   .gastro-pedido__categories {
     flex-direction: row;
     overflow-x: auto;
-    padding-bottom: .5rem;
+    gap: .5rem;
+    padding-bottom: .25rem;
+    -webkit-overflow-scrolling: touch;
   }
   .gastro-cat {
     flex: 0 0 auto;
   }
+  .gastro-pedido__products {
+    grid-template-columns: 1fr;
+  }
   .gastro-pedido__order {
-    display: none;
+    display: none !important;
   }
   .gastro-pedido__mobile-bar {
     position: fixed;
-    z-index: 1025;
-    left: 1rem;
-    right: 1rem;
-    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    z-index: 1040;
+    left: .75rem;
+    right: .75rem;
+    bottom: calc(.5rem + env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -290,10 +310,26 @@
     font-weight: 700;
     box-shadow: 0 4px 16px rgba(15, 185, 177, .35);
   }
-  .gastro-pedido {
-    padding-bottom: 5rem;
+  .gastro-pedido__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .5rem;
+  }
+  .gastro-pedido__nav {
+    width: 100%;
+    overflow-x: auto;
   }
 }
+
+/* Offcanvas móvil */
+#gastro-pedido-hoja {
+  height: min(70vh, 32rem);
+  border-radius: var(--erp-radius-xl) var(--erp-radius-xl) 0 0;
+}
+#gastro-pedido-hoja .offcanvas-body {
+  padding-bottom: 1.5rem;
+}
+
 [data-bs-theme="dark"] .gastro-pedido__tab.is-active,
 [data-bs-theme="dark"] .gastro-cat.is-active {
   background: var(--erp-brand-accent);
