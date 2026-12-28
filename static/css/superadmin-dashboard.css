@@ -113,6 +113,13 @@
 .summary-main summary::after { content: "+"; }
 .summary-main details[open] summary::after { content: "−"; }
 .summary-main details .summary-metrics { padding: 16px 0; grid-template-columns: repeat(3, 1fr); }
+
+/* Badges de estado de empresa */
+.badge-estado-activa { background-color: #16a34a !important; color: white !important; }
+.badge-estado-prueba { background-color: #2563eb !important; color: white !important; }
+.badge-estado-suspendida { background-color: #dc2626 !important; color: white !important; }
+.badge-estado-cancelada { background-color: #6b7280 !important; color: white !important; }
+
 @media (max-width: 800px) {
     .summary-nav { flex-wrap: wrap; gap: 6px; padding-inline: 16px; }
     .summary-nav .dropdown { max-width: 48%; }
