@@ -3,10 +3,9 @@
 {% block title %}Gastronomía · GLT Cloud{% endblock %}
 {% block page_title %}Restaurantes y Gastronomía{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/gastronomia-panel.css' %}">{% endblock %}
-{% block extra_js %}<script defer src="{% static 'js/gastronomia-panel.js' %}"></script>{% endblock %}
 {% block content %}
 <div class="gastro-panel">
-    <header class="gastro-header">
+    <header class="gastro-header mb-4">
         <div>
             <h1 class="h3 mb-1">Restaurantes y Gastronomía</h1>
             <p class="text-body-secondary mb-0">{{ request.empresa.nombre_comercial }}</p>
@@ -14,76 +13,124 @@
         <div class="gastro-modalidades">
             {% for nombre in nav.modalidades %}
                 <span class="gastro-modalidad">{{ nombre }}</span>
-            {% empty %}<span class="text-body-secondary">Este local aún no tiene modalidades configuradas</span>{% endfor %}
-            {% if nav.configurar %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gastronomia:configuracion' %}">Gestionar modalidades</a>{% endif %}
+            {% empty %}<span class="text-body-secondary small">Sin modalidades configuradas</span>{% endfor %}
         </div>
     </header>
 
-    {% if nav.salon or nav.stock or nav.lotes %}
-    <section aria-labelledby="gastro-ahora">
-        <header class="gastro-header mb-3">
-            <h2 class="gastro-section-title" id="gastro-ahora">Ahora mismo</h2>
-            <p class="small mb-0 text-body-secondary" id="gastro-conexion">Datos del local</p>
-        </header>
-        <div id="gastro-en-vivo" data-url="{% url 'gastronomia:panel' %}?en_vivo=1">
-            {% include 'gastronomia/panel_en_vivo.html' %}
+    <!-- Guía de configuración inicial (Fase 1) -->
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Configuración inicial</h2>
+            <p class="text-muted small mb-3">Completa estos pasos para dejar listo tu restaurante.</p>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <a href="{% url 'gastronomia:configuracion' %}" class="text-decoration-none">
+                        <div class="border rounded p-3 h-100">
+                            <div class="fw-medium">1. Modalidades de servicio</div>
+                            <div class="small text-muted mt-1">Define si atiendes a la mesa, mostrador, domicilio, etc.</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-4">
+                    <a href="{% url 'gastronomia:configurar_salon' %}" class="text-decoration-none">
+                        <div class="border rounded p-3 h-100">
+                            <div class="fw-medium">2. Zonas y mesas</div>
+                            <div class="small text-muted mt-1">Crea las zonas y mesas de tu salón.</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-4">
+                    <a href="{% url 'gastronomia:menu' %}" class="text-decoration-none">
+                        <div class="border rounded p-3 h-100">
+                            <div class="fw-medium">3. Carta / Platos</div>
+                            <div class="small text-muted mt-1">Agrega los platos y bebidas que vas a vender.</div>
+                        </div>
+                    </a>
+                </div>
+            </div>
         </div>
     </section>
-    {% endif %}
 
     {% if nav.salon or nav.venta_rapida %}
-    <section aria-labelledby="gastro-operar">
-        <h2 class="gastro-section-title mb-3" id="gastro-operar">Operar hoy</h2>
-        <div class="gastro-grid">
+    <section class="mb-4">
+        <h2 class="h6 text-muted mb-3">Operar hoy</h2>
+        <div class="row g-3">
             {% if nav.salon %}
-                <a class="card gastro-action" href="{% url 'gastronomia:tablero_salon' %}">
-                    <i class="bi bi-grid" aria-hidden="true"></i><span><strong>Salón y mesas</strong><small>Mapa y cuentas abiertas</small></span>
-                </a>
-                <article class="card gastro-action">
-                    <i class="bi bi-receipt" aria-hidden="true"></i>
-                    <div><strong>Comandas por estación</strong>
-                        <div class="gastro-estaciones">{% for codigo, nombre in nav.estaciones %}<a href="{% url 'gastronomia:comandas_salon' codigo %}">{{ nombre }}</a>{% endfor %}</div>
+            <div class="col-md-4">
+                <a href="{% url 'gastronomia:tablero_salon' %}" class="card text-decoration-none h-100">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="bi bi-grid fs-4 text-primary"></i>
+                        <div>
+                            <div class="fw-medium">Salón y mesas</div>
+                            <div class="small text-muted">Mapa y cuentas abiertas</div>
+                        </div>
                     </div>
-                </article>
+                </a>
+            </div>
             {% endif %}
             {% if nav.venta_rapida %}
-                <a class="btn btn-primary gastro-action gastro-action-primary" href="{% url 'sales:sale_create' %}">
-                    <i class="bi bi-lightning-charge" aria-hidden="true"></i><span><strong>Venta rápida</strong><small>Seleccionar productos y cobrar en el POS</small></span>
+            <div class="col-md-4">
+                <a href="{% url 'sales:sale_create' %}" class="card text-decoration-none h-100 border-primary">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="bi bi-lightning-charge fs-4 text-primary"></i>
+                        <div>
+                            <div class="fw-medium">Venta rápida</div>
+                            <div class="small text-muted">POS para mostrador o para llevar</div>
+                        </div>
+                    </div>
                 </a>
+            </div>
             {% endif %}
+            <div class="col-md-4">
+                <a href="{% url 'gastronomia:pedido' %}" class="card text-decoration-none h-100">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="bi bi-receipt fs-4"></i>
+                        <div>
+                            <div class="fw-medium">Tomar pedido</div>
+                            <div class="small text-muted">Interfaz de pedido visual</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
         </div>
     </section>
     {% endif %}
 
-    <div class="gastro-grid">
-        {% if nav.configurar and not nav.ambulante or nav.recetas %}
-        <section class="card gastro-card">
-            <h2 class="h6">Menú y recetas</h2>
-            <ul class="gastro-links">
-                {% if nav.configurar and not nav.ambulante %}<li><a href="{% url 'gastronomia:menu' %}">Carta · Platos y bebidas</a></li>{% endif %}
-                {% if nav.recetas %}<li><a href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a></li>{% endif %}
-            </ul>
-        </section>
-        {% endif %}
-        {% if nav.lotes or nav.recetas %}
-        <section class="card gastro-card">
-            <h2 class="h6">Inventario</h2>
-            <ul class="gastro-links">
-                {% if nav.lotes %}<li><a href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a></li>{% endif %}
-                {% if nav.recetas %}<li><a href="{% url 'gastronomia:consumo_teorico' %}">Consumo por receta</a></li>{% endif %}
-            </ul>
-        </section>
-        {% endif %}
-        {% if nav.roles or nav.personal or nav.configurar and not nav.ambulante %}
-        <section class="card gastro-card">
-            <h2 class="h6">Equipo y configuración</h2>
-            <ul class="gastro-links">
-                {% if nav.personal %}<li><a href="{% url 'gastronomia:personal' %}">Personal y accesos</a></li>{% endif %}
-                {% if nav.roles %}<li><a href="{% url 'security:roles' %}">Roles y privilegios</a></li>{% endif %}
-                {% if nav.configurar and not nav.ambulante %}<li><a href="{% url 'gastronomia:configurar_salon' %}">Configurar salón</a></li>{% endif %}
-            </ul>
-        </section>
-        {% endif %}
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h6">Menú y recetas</h3>
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-2"><a href="{% url 'gastronomia:menu' %}">Carta · Platos y bebidas</a></li>
+                        {% if nav.recetas %}<li><a href="{% url 'gastronomia:recetas' %}">Recetas e insumos</a></li>{% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h6">Inventario</h3>
+                    <ul class="list-unstyled small mb-0">
+                        {% if nav.lotes %}<li class="mb-2"><a href="{% url 'gastronomia:lotes' %}">Lotes y vencimientos</a></li>{% endif %}
+                        {% if nav.recetas %}<li><a href="{% url 'gastronomia:consumo_teorico' %}">Consumo por receta</a></li>{% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h3 class="h6">Equipo y configuración</h3>
+                    <ul class="list-unstyled small mb-0">
+                        {% if nav.personal %}<li class="mb-2"><a href="{% url 'gastronomia:personal' %}">Personal y accesos</a></li>{% endif %}
+                        <li class="mb-2"><a href="{% url 'gastronomia:configurar_salon' %}">Configurar salón</a></li>
+                        <li><a href="{% url 'gastronomia:configuracion' %}">Modalidades de servicio</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}
