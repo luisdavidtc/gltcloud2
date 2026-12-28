@@ -1,18 +1,301 @@
 .gastro-pedido {
-    font-family: Inter, system-ui, sans-serif;
+  --gastro-touch: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: var(--erp-text);
+  font-family: var(--erp-font-family, Inter, system-ui, sans-serif);
 }
-.gastro-pedido .card {
-    border: 1px solid #e6eaee;
-    border-radius: 12px;
+.gastro-pedido__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
-.gastro-pedido .btn-sm {
-    border-radius: 8px;
+.gastro-pedido__nav {
+  display: flex;
+  gap: .35rem;
+  background: var(--erp-surface-alt);
+  padding: .25rem;
+  border-radius: var(--erp-radius-lg);
 }
-.gastro-pedido .object-fit-cover {
-    object-fit: cover;
+.gastro-pedido__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--gastro-touch);
+  padding: .4rem 1rem;
+  border-radius: var(--erp-radius-md);
+  color: var(--erp-text-muted);
+  font-weight: 600;
+  font-size: .875rem;
 }
-@media (max-width: 991px) {
-    .gastro-pedido .sticky-top {
-        position: static;
-    }
+.gastro-pedido__tab.is-active {
+  background: var(--erp-brand-900);
+  color: #fff;
+}
+.gastro-pedido__layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 320px;
+  gap: 1rem;
+  min-height: calc(100vh - 180px);
+}
+.gastro-pedido__categories {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.gastro-cat {
+  display: flex;
+  align-items: center;
+  min-height: var(--gastro-touch);
+  padding: .6rem 1rem;
+  border: 1.5px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.gastro-cat.is-active {
+  background: var(--erp-brand-900);
+  border-color: var(--erp-brand-900);
+  color: #fff;
+}
+.gastro-pedido__catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.gastro-pedido__search-wrap {
+  position: relative;
+}
+.gastro-pedido__search-wrap > i {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--erp-text-muted);
+  pointer-events: none;
+}
+.gastro-pedido__search-wrap .form-control {
+  min-height: var(--gastro-touch);
+  padding-left: 2.75rem;
+}
+.gastro-pedido__products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: .75rem;
+}
+.gastro-product {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 120px;
+  flex-direction: column;
+  padding: 1rem;
+  border: 1.5px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.gastro-product:hover,
+.gastro-product.is-selected {
+  border-color: var(--erp-brand-accent);
+}
+.gastro-product__body {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+.gastro-product__station {
+  font-size: .8rem;
+  color: var(--erp-text-muted);
+}
+.gastro-product__price {
+  font-weight: 700;
+  margin-top: .35rem;
+}
+.gastro-product__count {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--erp-brand-accent);
+  color: #06211F;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.gastro-pedido__order {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: 1rem;
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg);
+  min-height: 100%;
+}
+.gastro-pedido__order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.gastro-pedido__modalities {
+  display: flex;
+  gap: .35rem;
+  flex-wrap: wrap;
+}
+.gastro-pedido__lines {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 50vh;
+}
+.gastro-order-line {
+  padding: .75rem 0;
+  border-bottom: 1px solid var(--erp-border);
+}
+.gastro-order-line__top {
+  display: flex;
+  gap: .5rem;
+  align-items: flex-start;
+}
+.gastro-order-line__qty {
+  font-weight: 700;
+  min-width: 1.5rem;
+}
+.gastro-order-line__info {
+  flex: 1;
+  min-width: 0;
+}
+.gastro-order-line__info strong {
+  display: block;
+}
+.gastro-order-line__price {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gastro-order-line__note {
+  margin: .25rem 0 0 1.5rem;
+  font-size: .8rem;
+  color: var(--erp-text-muted);
+}
+.gastro-order-line__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: .5rem;
+}
+.gastro-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+.gastro-qty button {
+  min-width: var(--gastro-touch);
+  height: var(--gastro-touch);
+  border: 1.5px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  font-size: 1.1rem;
+}
+.gastro-pedido__totals {
+  margin-top: auto;
+}
+.gastro-pedido__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.1rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--erp-border);
+}
+.gastro-pedido__total strong {
+  font-size: 1.5rem;
+}
+.gastro-pedido__actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.gastro-pedido__actions .btn {
+  flex: 1;
+  min-height: var(--gastro-touch);
+}
+.gastro-pedido__mobile-bar {
+  display: none;
+}
+.gastro-pedido__empty,
+.gastro-pedido__order-empty {
+  display: grid;
+  justify-items: center;
+  gap: .35rem;
+  padding: 2rem 1rem;
+  color: var(--erp-text-muted);
+  text-align: center;
+}
+.gastro-pedido__no-results {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1199px) {
+  .gastro-pedido__layout {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .gastro-pedido__order {
+    grid-column: 1 / -1;
+    max-height: none;
+  }
+}
+@media (max-width: 767px) {
+  .gastro-pedido__layout {
+    display: block;
+  }
+  .gastro-pedido__categories {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: .5rem;
+  }
+  .gastro-cat {
+    flex: 0 0 auto;
+  }
+  .gastro-pedido__order {
+    display: none;
+  }
+  .gastro-pedido__mobile-bar {
+    position: fixed;
+    z-index: 1025;
+    left: 1rem;
+    right: 1rem;
+    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: .75rem 1.25rem;
+    border: 0;
+    border-radius: var(--erp-radius-lg);
+    background: var(--erp-brand-accent);
+    color: #06211F;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(15, 185, 177, .35);
+  }
+  .gastro-pedido {
+    padding-bottom: 5rem;
+  }
+}
+[data-bs-theme="dark"] .gastro-pedido__tab.is-active,
+[data-bs-theme="dark"] .gastro-cat.is-active {
+  background: var(--erp-brand-accent);
+  color: #06211F;
 }
