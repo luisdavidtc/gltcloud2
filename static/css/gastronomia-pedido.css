@@ -8,6 +8,8 @@
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  position: relative;
+  z-index: 1;
 }
 .gastro-pedido__header {
   display: flex;
@@ -267,14 +269,25 @@
 
 /* Móvil */
 @media (max-width: 767px) {
+  body .erp-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .sidebar-backdrop {
+    display: none !important;
+  }
   .gastro-pedido {
     padding-bottom: 5.5rem;
+    width: 100% !important;
+    max-width: 100% !important;
   }
   .gastro-pedido__layout {
-    display: flex;
-    flex-direction: column;
+    display: flex !important;
+    flex-direction: column !important;
     gap: .75rem;
     min-height: 0;
+    width: 100% !important;
   }
   .gastro-pedido__categories {
     flex-direction: row;
@@ -282,12 +295,14 @@
     gap: .5rem;
     padding-bottom: .25rem;
     -webkit-overflow-scrolling: touch;
+    width: 100%;
   }
   .gastro-cat {
     flex: 0 0 auto;
   }
   .gastro-pedido__products {
     grid-template-columns: 1fr;
+    width: 100%;
   }
   .gastro-pedido__order {
     display: none !important;
@@ -314,6 +329,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: .5rem;
+    width: 100%;
   }
   .gastro-pedido__nav {
     width: 100%;
