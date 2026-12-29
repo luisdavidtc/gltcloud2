@@ -2,9 +2,10 @@
 {% block title %}Empresas · GLT ERP Cloud{% endblock %}
 
 {% block content %}
-<header class="summary-line">
+<header class="summary-line flex-wrap">
     <h1>Empresas</h1>
-    <a class="summary-create" href="{% url 'platform_admin:alta_programa' %}">+ Nueva empresa</a>
+    <a href="{% url 'platform_admin:modalidades' %}">Modalidades de GLT Comercial</a>
+    <a class="summary-create"  href="{% url 'platform_admin:alta_programa' %}">+ Nueva empresa</a>
 </header>
 
 <section class="summary-panel">
@@ -48,6 +49,7 @@
                         <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="fw-medium text-dark text-decoration-none">
                             {{ empresa.nombre_comercial }}
                         </a>
+                        <div class="small text-muted">{{ empresa.producto_contratado }}{% if empresa.modalidad_comercial_id %} · {{ empresa.get_programa_display }}{% endif %}</div>
                         {% if empresa.asistente_inicial %}
                         <div class="small text-muted">Asistente · {{ empresa.asistente_inicial.get_estado_display }}</div>
                         {% endif %}

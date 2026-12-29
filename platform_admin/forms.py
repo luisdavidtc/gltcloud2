@@ -96,6 +96,19 @@ class EmpresaForm(forms.ModelForm):
         self.fields['empresa_principal'].queryset = qs
         self.fields['empresa_principal'].required = False
 
+    def clean_empresa_principal(self):
+        matriz = self.cleaned_data['empresa_principal']
+        if not matriz or matriz.pk == self.instance.empresa_principal_id:
+            return matriz
+        if self.instance.pk and self.instance.sucursales.exists():
+            raise forms.ValidationError('No se puede convertir una matriz con sucursales en sucursal.')
+        matriz = Empresa.objects.select_for_update().get(pk=matriz.pk)
+        if matriz.empresa_principal_id:
+            raise forms.ValidationError('Selecciona una matriz válida.')
+        if matriz.limite_sucursales is not None and matriz.sucursales.count() >= matriz.limite_sucursales:
+            raise forms.ValidationError('La matriz alcanzó su límite de sucursales.')
+        return matriz
+
     def clean_nit(self):
         nit = self.cleaned_data['nit']
         existe = Empresa.objects.filter(nit__iexact=nit).exclude(pk=self.instance.pk).exists()
@@ -293,3 +306,31 @@ class MensajePlataformaForm(forms.ModelForm):
             obj.save()
             self.save_m2m()
         return obj
+
+
+class LimitesForm(forms.Form):
+    limite_usuarios = forms.IntegerField(
+        label='Usuarios activos', required=False, min_value=1, max_value=2147483647,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Según contrato'}),
+    )
+    limite_sucursales = forms.IntegerField(
+        label='Sucursales', required=False, min_value=0, max_value=2147483647,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Sin límite'}),
+    )
+
+    def __init__(self, empresa, *args, **kwargs):
+        super().__init__(*args, initial={k: getattr(empresa, k) for k in self.base_fields}, **kwargs)
+        self.empresa = empresa
+
+    def clean(self):
+        datos = super().clean()
+        usados = {
+            'limite_usuarios': CustomUser.objects.filter(empresa=self.empresa, is_active=True, is_superuser=False).count(),
+            'limite_sucursales': self.empresa.sucursales.count(),
+        }
+        for campo, cantidad in usados.items():
+            if campo not in self.data:
+                self.add_error(campo, 'Envía ambos límites.')
+            elif datos.get(campo) is not None and datos[campo] < cantidad:
+                self.add_error(campo, f'Ya hay {cantidad} en uso. El límite debe cubrirlos.')
+        return datos

@@ -53,7 +53,7 @@
                                             <label class="form-label fw-semibold" for="listaPrecios">Lista de precios</label>
                                             <select class="form-select" id="listaPrecios">
                                                 <option value="precio_venta">Precio de venta</option>
-                                                <option value="precio_mayorista">Precio mayorista</option>
+                                                {% if form.precio_mayorista %}<option value="precio_mayorista">Precio mayorista</option>{% endif %}
                                                 <option value="precio_detal">Precio detallista</option>
                                                 <option value="precio_personalizado">Precio personalizado</option>
                                             </select>

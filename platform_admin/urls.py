@@ -13,6 +13,8 @@ from . import views, views_mensajes, views_programas
 app_name = 'platform_admin'
 
 urlpatterns = [
+    path('empresas/<int:pk>/limites/', views.empresa_limites, name='empresa_limites'),
+    path('modalidades/', views_programas.modalidades, name='modalidades'),
     path('empresas/<int:pk>/asistente-glt/', asistente.administrar, name='asistente_glt'),
     path('empresas/<int:pk>/pagos-saas/', saas_pagos.conciliacion, name='saas_pagos'),
     path('empresas/<int:pk>/pagos-saas/<int:pago_pk>/comprobante/', saas_pagos.comprobante, name='saas_comprobante'),

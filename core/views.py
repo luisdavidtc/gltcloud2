@@ -172,6 +172,11 @@ def modulo_en_desarrollo(request, codigo):
     """Pantalla genérica "Módulo en desarrollo" para cualquier ítem del
     sidebar marcado como "🚧 Próximamente". Un 404 si `codigo` no está
     en el catálogo evita URLs inventadas/arbitrarias."""
+    if codigo == 'factura-electronica':
+        from django.core.exceptions import PermissionDenied
+        from core.modulos import empresa_tiene_modulo
+        if not empresa_tiene_modulo(getattr(request, 'empresa', None), 'facturacion'):
+            raise PermissionDenied
     if codigo == 'config-variables':
         return redirect('tenants:saas_variables')
     if codigo == 'config-compras':

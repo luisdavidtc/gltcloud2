@@ -281,7 +281,8 @@ def product_create(request):
             pe.precio_compra = form.cleaned_data['precio_compra']
             pe.precio_venta = form.cleaned_data['precio_venta']
             pe.precio_detal = form.cleaned_data['precio_detal']
-            pe.precio_mayorista = form.cleaned_data['precio_mayorista']
+            if 'precio_mayorista' in form.cleaned_data:
+                pe.precio_mayorista = form.cleaned_data['precio_mayorista']
             pe.precio_personalizado = form.cleaned_data['precio_personalizado']
             pe.costo_promedio = form.cleaned_data['precio_compra']
             _aplicar_visibilidad_tienda(empresa, pe, form)
@@ -361,7 +362,8 @@ def product_update(request, pk):
             pe.precio_compra = form.cleaned_data['precio_compra']
             pe.precio_venta = form.cleaned_data['precio_venta']
             pe.precio_detal = form.cleaned_data['precio_detal']
-            pe.precio_mayorista = form.cleaned_data['precio_mayorista']
+            if 'precio_mayorista' in form.cleaned_data:
+                pe.precio_mayorista = form.cleaned_data['precio_mayorista']
             pe.precio_personalizado = form.cleaned_data['precio_personalizado']
             _aplicar_visibilidad_tienda(empresa, pe, form)
             pe.save()

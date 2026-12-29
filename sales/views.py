@@ -295,6 +295,7 @@ def product_search(request):
         productos = productos[:15]
 
     data = []
+    mayorista = empresa_tiene_modulo(empresa, 'mayorista')
     for p in productos:
         pe = p.disponibilidad_en(empresa)
         data.append({
@@ -307,7 +308,7 @@ def product_search(request):
                 nombre: str(valor) for nombre, valor in (
                     ('detal', pe.precio_detal), ('mayorista', pe.precio_mayorista),
                     ('personalizado', pe.precio_personalizado),
-                ) if valor is not None
+                ) if valor is not None and (nombre != 'mayorista' or mayorista)
             },
             'precio_compra': str(pe.precio_compra),
             'stock': cantidad_json(pe.stock),
@@ -572,6 +573,8 @@ def sale_create(request):
         cantidades = request.POST.getlist('cantidad')
         precios = request.POST.getlist('precio_unitario')
         tipos_precio = request.POST.getlist('tipo_precio')
+        if 'mayorista' in tipos_precio and not empresa_tiene_modulo(empresa, 'mayorista'):
+            raise PermissionDenied('Tarifa mayorista no habilitada para esta empresa.')
         descuentos = request.POST.getlist('descuento_item')
 
         if cuenta_checkout:

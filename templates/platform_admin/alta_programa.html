@@ -20,7 +20,7 @@
             {{ form.non_field_errors }}
             <div class="alta-campos">
                 {% for field in form %}
-                    <div class="alta-campo alta-campo-{{ field.name }}">
+                    <div class="alta-campo alta-campo-{{ field.name }}" {% if field.name == "modalidad" %}data-modalidad{% endif %}>
                         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                         {{ field }}{{ field.errors }}
                     </div>
@@ -31,7 +31,7 @@
                 <p class="mb-0">El <strong>Programa</strong> define los módulos habilitados. Ingresa el <strong>NIT</strong> tal como aparece en el RUT. El <strong>usuario</strong> será el administrador inicial de la empresa.</p>
             </div>
             <div class="alta-acciones">
-                <button class="btn alta-principal" type="submit">Crear empresa</button>
+                <button class="btn alta-principal text-white" type="submit">Crear empresa</button>
                 <a class="btn alta-tradicional" href="{% url 'platform_admin:empresa_create' %}">Alta tradicional</a>
             </div>
         </form>
@@ -48,6 +48,7 @@
 
     <aside class="alta-consejos" aria-labelledby="alta-consejos-titulo">
         <h2 id="alta-consejos-titulo"><i class="bi bi-lightbulb" aria-hidden="true"></i> Consejos</h2>
+        <a href="{% url 'platform_admin:modalidades' %}">Configurar modalidades de GLT Comercial</a>
         <ul>
             <li>Verifica el NIT antes de continuar.</li>
             <li>El correo se usará para el acceso inicial.</li>
@@ -56,3 +57,5 @@
     </aside>
 </div>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/programas-superadmin.js' %}"></script>{% endblock %}

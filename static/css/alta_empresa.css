@@ -32,16 +32,12 @@ body:has(.alta-empresa) .erp-sidebar .nav-link.active { color: #fff; }
 .alta-campos {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "programa usuario" "nit correo" "representante representante";
     gap: 1rem 1.35rem;
 }
 .alta-campo .form-control, .alta-campo .form-select { min-height: 2.6rem; }
 .alta-campo .form-label { font-weight: 600; margin-bottom: .4rem; }
-.alta-campo-programa { grid-area: programa; }
-.alta-campo-admin_username { grid-area: usuario; }
-.alta-campo-nit { grid-area: nit; }
-.alta-campo-admin_email { grid-area: correo; }
-.alta-campo-representante_legal { grid-area: representante; }
+.alta-campo-representante_legal { grid-column: 1 / -1; }
+.alta-campo { min-width: 0; }
 .alta-ayuda { background: #eff6ff; border: 1px solid #d7e5f8; border-radius: .6rem; padding: 1rem; display: flex; align-items: baseline; gap: .65rem; margin-top: 1.4rem; color: #23395b; }
 .alta-acciones { display: flex; flex-wrap: wrap; gap: .65rem; justify-content: center; margin: 1.5rem 0 1rem; }
 .alta-acciones .btn { min-width: min(10rem, 100%); padding: .6rem 1rem; font-weight: 600; }
@@ -56,4 +52,4 @@ body:has(.alta-empresa) .erp-sidebar .nav-link.active { color: #fff; }
 .alta-consejos ul { padding-left: 1.15rem; margin-bottom: 0; }
 .alta-consejos li + li { margin-top: .45rem; }
 @media (max-width: 940px) { .alta-empresa { grid-template-columns: minmax(0, 1fr); } .alta-consejos { margin-top: 0; } }
-@media (max-width: 575px) { .alta-campos { grid-template-columns: minmax(0, 1fr); grid-template-areas: "programa" "nit" "representante" "usuario" "correo"; } }
+@media (max-width: 575px) { .alta-campos { grid-template-columns: minmax(0, 1fr); } }

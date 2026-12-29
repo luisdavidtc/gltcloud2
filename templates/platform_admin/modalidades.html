@@ -1,0 +1,24 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}GLT Comercial · Modalidades{% endblock %}
+{% block content %}
+<header class="summary-line">
+    <h1>GLT Comercial</h1>
+    <a href="{% url 'platform_admin:empresa_list' %}">Volver a empresas</a>
+</header>
+<section class="summary-panel">
+    <h2>Módulos predeterminados</h2>
+    <p>Elige una modalidad. Guardar aquí afecta a nuevas altas y a las empresas que soliciten aplicar la plantilla.</p>
+    <nav class="nav nav-pills gap-2 my-4" aria-label="Modalidades">
+        {% for opcion in opciones %}
+        <a href="?modalidad={{ opcion.value }}" class="btn {% if opcion.value == plantilla.pk %}btn-dark text-white{% else %}btn-outline-secondary{% endif %}"
+           {% if opcion.value == plantilla.pk %}aria-current="page"{% endif %}>{{ opcion.label }}</a>
+        {% endfor %}
+    </nav>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="modalidad" value="{{ plantilla.pk }}">
+        {% include 'platform_admin/_grupos_modulos.html' %}
+        <button type="submit" class="btn btn-dark text-white">Guardar plantilla · {{ plantilla }}</button>
+    </form>
+</section>
+{% endblock %}

@@ -8,8 +8,8 @@ from django.utils import timezone
 from accounts.models import CustomUser
 from platform_admin.models import ConsentimientoAceptado, EmpresaModulo, Modulo, RegistroAuditoria
 
-from .programas import MODULOS_POR_PROGRAMA
-from .models import AsistenteEmpresa, Empresa, Plan, RegistroEmpresaPendiente, Suscripcion
+from .programas import MODALIDADES, MODULOS_POR_PROGRAMA
+from .models import AsistenteEmpresa, Empresa, ModalidadComercial, Plan, RegistroEmpresaPendiente, Suscripcion
 
 MOTIVOS_REGISTRO = (
     ('ventas', 'Ventas'),
@@ -30,6 +30,14 @@ class ProgramaNoDisponible(Exception):
 
 
 def modulos_de_programa(programa):
+    if programa in MODALIDADES:
+        plantilla = ModalidadComercial.objects.filter(pk=programa).first()
+        if not plantilla:
+            raise ProgramaNoDisponible
+        modulos = list(plantilla.modulos.all())
+        if not modulos or any(not m.disponible for m in modulos):
+            raise ProgramaNoDisponible
+        return modulos
     codigos = MODULOS_POR_PROGRAMA.get(programa)
     if codigos is None:
         raise ProgramaNoDisponible
@@ -40,9 +48,11 @@ def modulos_de_programa(programa):
 
 
 @transaction.atomic
-def asignar_programa_empresa(empresa, programa, actor):
+def asignar_programa_empresa(empresa, programa, actor, *, aplicar=True):
     empresa = Empresa.objects.select_for_update().get(pk=empresa.pk)
-    modulos = modulos_de_programa(programa)
+    if programa not in MODALIDADES and programa not in MODULOS_POR_PROGRAMA:
+        raise ProgramaNoDisponible
+    modulos = modulos_de_programa(programa) if aplicar else []
     anterior = empresa.programa
     activados = []
     for modulo in modulos:
@@ -59,8 +69,11 @@ def asignar_programa_empresa(empresa, programa, actor):
     if anterior != programa:
         empresa.programa = programa
         # Una empresa existente ya tiene sus datos comerciales.
-        empresa.configuracion_inicial_completa = True
-        empresa.save(update_fields=['programa', 'configuracion_inicial_completa'])
+        campos = ['programa']
+        if not anterior:
+            empresa.configuracion_inicial_completa = True
+            campos.append('configuracion_inicial_completa')
+        empresa.save(update_fields=campos)
     if anterior != programa or activados:
         RegistroAuditoria.objects.create(
             empresa=empresa, usuario=actor, accion='Asignó un programa a la empresa',
@@ -135,6 +148,11 @@ def crear_empresa_con_prueba(
         EmpresaModulo(empresa=empresa, modulo=modulo, activado_por=actor)
         for modulo in modulos
     )
+    if not publico and empresa.programa in MODALIDADES:
+        # La ausencia de este interruptor conserva las listas de precios previas.
+        mayorista = Modulo.objects.filter(codigo='mayorista').first()
+        if mayorista and mayorista not in modulos:
+            EmpresaModulo.objects.create(empresa=empresa, modulo=mayorista, activo=False, activado_por=actor)
     registro = None
     if publico:
         registro = RegistroEmpresaPendiente.objects.create(

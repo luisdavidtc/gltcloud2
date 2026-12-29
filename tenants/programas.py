@@ -13,12 +13,8 @@ class Programa(models.TextChoices):
     SALUD = 'especialista_salud', 'Especialista de la salud'
 
 
-MODULOS_COMERCIALES = frozenset({'ventas', 'inventario', 'caja', 'clientes', 'compras'})
 MODULOS_POR_PROGRAMA = {
     Programa.GASTRONOMIA: frozenset({'gastronomia', 'ventas', 'inventario', 'caja', 'clientes'}),
-    Programa.TIENDA: MODULOS_COMERCIALES,
-    Programa.SERVICIOS: MODULOS_COMERCIALES | {'reparaciones'},
-    Programa.MAYORISTA: MODULOS_COMERCIALES,
 }
 
 
@@ -28,3 +24,16 @@ def destino_programa(empresa):
     if empresa and empresa.programa == Programa.GASTRONOMIA and empresa_tiene_modulo(empresa, 'gastronomia'):
         return 'gastronomia:inicio'
     return None
+
+
+COMERCIAL = 'comercial'
+MODALIDADES = (Programa.TIENDA, Programa.SERVICIOS, Programa.MAYORISTA)
+PRODUCTOS = {
+    COMERCIAL: 'GLT Comercial',
+    Programa.GASTRONOMIA: 'GLT Gastro',
+    Programa.FARMACIA: 'GLT Farmacia',
+    Programa.MUNICIPAL: 'GLT Municipal',
+    Programa.CLINICA: 'GLT Clínica',
+    Programa.VETERINARIA: 'GLT Veterinaria',
+    Programa.SALUD: 'GLT Salud',
+}
