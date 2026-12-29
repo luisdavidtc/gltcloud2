@@ -1,0 +1,1 @@
+{"framework":null,"buildCommand":"echo GLT","installCommand":"echo GLT","outputDirectory":"public","rewrites":[{"source":"/superadmin/:path*","destination":"/index.html"}]}
