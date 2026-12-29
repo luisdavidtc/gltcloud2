@@ -1,15 +1,29 @@
 {% extends 'platform_admin/base_superadmin.html' %}
+{% load static %}
 {% block title %}Asignar programa · GLT Cloud{% endblock %}
-{% block page_title %}Asignar programa{% endblock %}
 {% block content %}
-<form method="post" class="card card-body col-lg-6">
-    {% csrf_token %}
-    <h2 class="h5">{{ empresa.nombre_comercial }}</h2>
-    <p class="text-body-secondary">Se habilitarán los módulos del programa. Los usuarios, datos, módulos actuales y la suscripción de esta empresa se conservan.</p>
-    {{ form.as_p }}
-    <div class="d-flex gap-3 align-items-center">
-        <button type="submit" class="btn btn-primary">Asignar programa</button>
-        <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}">Cancelar</a>
-    </div>
-</form>
+<section class="summary-panel">
+    <h1>Programa de {{ empresa.nombre_comercial }}</h1>
+    <p>El cambio conserva la empresa, sus datos, sus usuarios y su suscripción. No desactiva módulos.</p>
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">{{ form.programa.label_tag }}{{ form.programa }}{{ form.programa.errors }}</div>
+            <div class="col-md-6" data-modalidad>{{ form.modalidad.label_tag }}{{ form.modalidad }}{{ form.modalidad.errors }}</div>
+        </div>
+        {% if empresa.modalidad_comercial_id %}
+        <label>{{ form.aplicar }} {{ form.aplicar.label }}</label>
+        <p>Si no marcas la casilla, conservarás la selección actual de módulos.</p>
+        {% else %}
+        <p>Al asignar el programa se habilitarán sus módulos predeterminados.</p>
+        {% endif %}
+        <p>GLT Gastro siempre habilita sus módulos básicos.</p>
+        <div class="d-flex gap-3 mt-4">
+            <button class="btn btn-dark text-white">Asignar programa</button>
+            <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}">Cancelar</a>
+        </div>
+    </form>
+</section>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/programas-superadmin.js' %}"></script>{% endblock %}

@@ -39,7 +39,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from .programas import Programa
+from .programas import COMERCIAL, MODALIDADES, PRODUCTOS, Programa
 
 
 class Alcance(models.TextChoices):
@@ -53,6 +53,15 @@ class Alcance(models.TextChoices):
     PROPIO = 'propio', 'Solo esta empresa'
     SELECCIONADAS = 'seleccionadas', 'Empresas seleccionadas'
     TODAS = 'todas', 'Todas las empresas'
+
+
+class ModalidadComercial(models.Model):
+    """Plantilla de altas. Las empresas mantienen sus propias activaciones."""
+    codigo = models.CharField(max_length=24, primary_key=True, choices=[(m.value, m.label) for m in MODALIDADES])
+    modulos = models.ManyToManyField('platform_admin.Modulo', blank=True)
+
+    def __str__(self):
+        return self.get_codigo_display()
 
 
 class Empresa(models.Model):
@@ -74,6 +83,17 @@ class Empresa(models.Model):
     nombre_comercial = models.CharField('Nombre comercial', max_length=150)
     razon_social = models.CharField('Razón social', max_length=200, blank=True)
     programa = models.CharField(max_length=24, choices=Programa.choices, blank=True)
+    modalidad_comercial = models.ForeignKey(
+        ModalidadComercial, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='empresas',
+    )
+    limite_usuarios = models.PositiveIntegerField(null=True, blank=True, verbose_name='Límite de usuarios')
+    limite_sucursales = models.PositiveIntegerField(null=True, blank=True, verbose_name='Límite de sucursales')
+
+    @property
+    def producto_contratado(self):
+        return PRODUCTOS.get(COMERCIAL if self.programa in MODALIDADES else self.programa, 'Sin asignar')
+
     representante_legal = models.CharField(max_length=150, blank=True)
     dias_aviso_licencia = models.PositiveSmallIntegerField(null=True, blank=True)
     configuracion_inicial_completa = models.BooleanField(default=False)
@@ -149,6 +169,12 @@ class Empresa(models.Model):
         return self.nombre_comercial
 
     def save(self, *args, **kwargs):
+        # El código histórico sigue alimentando el asistente y los indicadores.
+        campos = kwargs.get('update_fields')
+        if campos is None or 'programa' in campos:
+            self.modalidad_comercial_id = self.programa if self.programa in MODALIDADES else None
+            if campos is not None:
+                kwargs['update_fields'] = {*campos, 'modalidad_comercial'}
         if not self.slug:
             from django.utils.text import slugify
             base = slugify(self.nombre_comercial)[:50] or 'empresa'

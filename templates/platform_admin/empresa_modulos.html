@@ -4,10 +4,10 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12">
         <div class="card">
             <div class="card-header bg-white fw-semibold">
-                <i class="bi bi-toggles text-primary"></i> Activar / desactivar módulos
+                <i class="bi bi-toggles text-primary"></i> Módulos de {{ empresa.nombre_comercial }}
             </div>
             <div class="card-body">
                 <p class="text-muted small">
@@ -19,28 +19,9 @@
                 </p>
                 <form method="post">
                     {% csrf_token %}
-                    <div class="row g-2">
-                        {% for modulo in catalogo %}
-                        <div class="col-md-6">
-                            <div class="form-check form-switch p-3 border rounded d-flex align-items-center">
-                                <input class="form-check-input me-2" type="checkbox" role="switch"
-                                       name="modulos" value="{{ modulo.id }}" id="modulo-{{ modulo.id }}"
-                                       {% if modulo.id in activos_ids %}checked{% endif %}>
-                                <label class="form-check-label flex-fill" for="modulo-{{ modulo.id }}">
-                                    <i class="bi {{ modulo.icono|default:'bi-app' }}"></i> {{ modulo.nombre }}
-                                    {% if modulo.descripcion %}<div class="small text-muted">{{ modulo.descripcion }}</div>{% endif %}
-                                </label>
-                            </div>
-                        </div>
-                        {% empty %}
-                        <p class="text-muted">
-                            Todavía no hay módulos en el catálogo. Ejecuta
-                            <code>python manage.py seed_modulos</code> para crear el catálogo base.
-                        </p>
-                        {% endfor %}
-                    </div>
+                    {% include 'platform_admin/_grupos_modulos.html' %}
                     <div class="d-flex gap-2 mt-3">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar cambios</button>
+                        <button type="submit" class="btn btn-primary text-white"><i class="bi bi-check-circle"></i> Guardar cambios</button>
                         <a href="{% url 'platform_admin:empresa_detail' empresa.pk %}" class="btn btn-outline-secondary">Cancelar</a>
                     </div>
                 </form>

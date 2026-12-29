@@ -20,6 +20,8 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.core.exceptions import ValidationError
+from django.views.decorators.http import require_http_methods
 from django.db import transaction
 from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
@@ -31,7 +33,9 @@ from tenants.services import IdentidadDuplicada, crear_empresa_con_prueba, modul
 
 from .decorators import superadmin_required
 from .forms import AdminUsuarioForm, AsignarPlanForm, CambiarPlanForm, EmpresaForm, generar_password_temporal
-from core.modulos import DEPENDENCIAS_GASTRONOMIA
+from .comercial import grupos, seleccion
+from .forms import LimitesForm
+from tenants.saas_services import usuarios_locales
 
 from .models import AccesoSoporte, EmpresaModulo, Modulo, RegistroAuditoria
 
@@ -194,6 +198,7 @@ def empresa_list(request):
 
 
 @superadmin_required
+@transaction.atomic
 def empresa_create(request):
     """Crea una empresa nueva junto con su usuario administrador,
     contraseña temporal y (opcionalmente) su plan inicial, todo dentro
@@ -304,11 +309,14 @@ def empresa_detail(request, pk):
     usuarios = CustomUser.objects.filter(empresa=empresa).order_by('-date_joined')
     auditoria = RegistroAuditoria.objects.filter(empresa=empresa).select_related('usuario')[:20]
 
+    usados, limite = usuarios_locales(empresa, suscripcion_actual)
     contexto = {
+        'usuarios_usados': usados, 'limite_efectivo': limite,
         'asistente_consultas': empresa.asistentegltregistro_set.filter(creado__gte=timezone.now() - timedelta(days=30)).count(),
         'empresa': empresa,
         'suscripcion_actual': suscripcion_actual,
         'modulos_activos': modulos_activos,
+        'tarifa_heredada': not empresa.modulos_activos.filter(modulo__codigo='mayorista').exists(),
         'usuarios': usuarios,
         'auditoria': auditoria,
         'seccion_activa': 'empresas',
@@ -357,11 +365,12 @@ def soporte_salir(request):
 
 
 @superadmin_required
+@transaction.atomic
 def empresa_update(request, pk):
     """Edita los datos de una empresa (no su estado ni su plan: eso se
     hace con las acciones dedicadas de suspender/reactivar/cambiar plan,
     para que cada una quede su propio registro de auditoría claro)."""
-    empresa = get_object_or_404(Empresa, pk=pk)
+    empresa = get_object_or_404(Empresa.objects.select_for_update(), pk=pk)
     if request.method == 'POST':
         form = EmpresaForm(request.POST, request.FILES, instance=empresa)
         if form.is_valid():
@@ -429,6 +438,7 @@ def empresa_reactivar(request, pk):
 
 
 @superadmin_required
+@transaction.atomic
 def empresa_cambiar_plan(request, pk):
     """Asigna o cambia el plan de una empresa. Cada cambio crea una fila
     nueva de `Suscripcion` (nunca edita la anterior), para conservar el
@@ -440,7 +450,7 @@ def empresa_cambiar_plan(request, pk):
     podía marcar la suscripción como "Activa" desde este formulario y la
     empresa seguía mostrando "Prueba gratuita" arriba, porque ese campo
     solo lo tocaban las acciones de Suspender/Reactivar."""
-    empresa = get_object_or_404(Empresa, pk=pk)
+    empresa = get_object_or_404(Empresa.objects.select_for_update(), pk=pk)
     suscripcion_actual = _suscripcion_vigente(empresa)
 
     # Suscripcion.Estado -> Empresa.Estado. "Vencida" no tiene un estado
@@ -523,26 +533,34 @@ def empresa_cambiar_plan(request, pk):
 
 
 @superadmin_required
+@transaction.atomic
 def empresa_modulos(request, pk):
     """Activa/desactiva módulos puntuales por empresa, independiente del
     plan contratado (ver `platform_admin.models.EmpresaModulo`)."""
-    empresa = get_object_or_404(Empresa, pk=pk)
+    empresa = get_object_or_404(Empresa.objects.select_for_update(), pk=pk)
     # Instalaciones existentes pueden tener el catálogo incompleto.
     # Registrar la opción global no concede acceso a ninguna empresa.
     Modulo.objects.get_or_create(
         codigo='creditos',
         defaults={'nombre': 'Créditos', 'icono': 'bi-credit-card', 'orden': 6},
     )
-    catalogo = Modulo.objects.filter(disponible=True).order_by('orden')
+    catalogo = list(Modulo.objects.filter(disponible=True).order_by('orden'))
     activos_ids = set(
         EmpresaModulo.objects.filter(empresa=empresa, activo=True).values_list('modulo_id', flat=True)
     )
 
+    # Antes del catálogo mayorista la tarifa estaba disponible por defecto.
+    if not empresa.modulos_activos.filter(modulo__codigo='mayorista').exists():
+        activos_ids.update(m.pk for m in catalogo if m.codigo == 'mayorista')
+
     if request.method == 'POST':
-        seleccionados = {int(x) for x in request.POST.getlist('modulos') if x.isdigit()}
-        codigos = {modulo.codigo for modulo in catalogo if modulo.pk in seleccionados}
-        if 'gastronomia' in codigos and not DEPENDENCIAS_GASTRONOMIA.issubset(codigos):
-            messages.error(request, 'Para activar Gastronomía, selecciona también Inventario, Ventas y Caja.')
+        try:
+            conservados = empresa.modulos_activos.filter(activo=True, modulo__disponible=False)
+            seleccionados = {m.pk for m in seleccion(
+                request.POST, catalogo, conservados.values_list('modulo__codigo', flat=True),
+            )}
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
             return redirect('platform_admin:empresa_modulos', pk=empresa.pk)
         cambios = []
         for modulo in catalogo:
@@ -556,20 +574,22 @@ def empresa_modulos(request, pk):
                 registro.activado_por = request.user
                 registro.save(update_fields=['activo', 'activado_por'])
                 cambios.append(f'{modulo.nombre}: {"activado" if debe_activarse else "desactivado"}')
-            elif creado and debe_activarse:
+            elif creado and modulo.id in activos_ids and not debe_activarse:
+                cambios.append(f'{modulo.nombre}: desactivado')
+            elif creado and debe_activarse and modulo.id not in activos_ids:
                 cambios.append(f'{modulo.nombre}: activado')
 
         if cambios:
             _registrar_auditoria(
-                request, empresa, 'Actualizó módulos activos: ' + '; '.join(cambios),
-                modelo='platform_admin.EmpresaModulo',
+                request, empresa, 'Actualizó módulos activos',
+                modelo='platform_admin.EmpresaModulo', valor_nuevo={'cambios': cambios},
             )
         messages.success(request, 'Módulos de la empresa actualizados correctamente.')
         return redirect('platform_admin:empresa_detail', pk=empresa.pk)
 
     contexto = {
         'empresa': empresa,
-        'catalogo': catalogo,
+        'grupos': grupos(catalogo),
         'activos_ids': activos_ids,
         'seccion_activa': 'empresas',
     }
@@ -658,3 +678,23 @@ def empresa_usuario_password_reseteada(request, pk, user_id):
         'seccion_activa': 'empresas',
     }
     return render(request, 'platform_admin/empresa_usuario_password_reseteada.html', contexto)
+
+
+@superadmin_required
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def empresa_limites(request, pk):
+    empresa = get_object_or_404(Empresa.objects.select_for_update(), pk=pk)
+    form = LimitesForm(empresa, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        if form.has_changed():
+            Empresa.objects.filter(pk=pk).update(**form.cleaned_data)
+            _registrar_auditoria(
+                request, empresa, 'Actualizó límites de empresa', modelo='tenants.Empresa',
+                objeto_id=str(pk), valor_anterior=form.initial, valor_nuevo=form.cleaned_data,
+            )
+        messages.success(request, 'Límites guardados.')
+        return redirect('platform_admin:empresa_detail', pk=pk)
+    return render(request, 'platform_admin/limites.html', {
+        'empresa': empresa, 'form': form, 'seccion_activa': 'empresas',
+    })

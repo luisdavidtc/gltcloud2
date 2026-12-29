@@ -113,7 +113,7 @@ def usuarios_locales(empresa, suscripcion):
     condiciones = suscripcion.condiciones_contratadas if suscripcion else {}
     return (
         get_user_model().objects.filter(empresa=empresa, is_active=True, is_superuser=False).count(),
-        condiciones.get('max_usuarios'),
+        empresa.limite_usuarios if empresa.limite_usuarios is not None else condiciones.get('max_usuarios'),
     )
 
 
@@ -124,7 +124,7 @@ def guardar_usuario_local(usuario):
         usuario.save()
         return
     empresa = Empresa.objects.select_for_update().get(pk=usuario.empresa_id)
-    if usuario.is_active and licencia_de(empresa):
+    if usuario.is_active and (empresa.limite_usuarios is not None or licencia_de(empresa)):
         ya_activo = usuario.pk and type(usuario).objects.filter(pk=usuario.pk, is_active=True).exists()
         if not ya_activo:
             usados, limite = usuarios_locales(empresa, empresa.suscripciones.first())

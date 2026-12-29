@@ -1,0 +1,15 @@
+{% extends 'platform_admin/base_superadmin.html' %}
+{% block title %}Límites · {{ empresa }}{% endblock %}
+{% block content %}
+<section class="summary-panel">
+    <h1>Límites de {{ empresa }}</h1>
+    <p>El límite de usuarios se aplica a las cuentas locales activas. Déjalo vacío para usar las condiciones de la licencia y el plan.</p>
+    <p>Las sucursales se cuentan directamente bajo la matriz. Usa cero para impedir nuevas sucursales o deja el campo vacío para no limitar el número.</p>
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button class="btn btn-dark text-white">Guardar límites</button>
+        <a class="ms-3" href="{% url 'platform_admin:empresa_detail' empresa.pk %}">Cancelar</a>
+    </form>
+</section>
+{% endblock %}

@@ -167,6 +167,9 @@ class ProductForm(forms.ModelForm):
         # limita así; ver sección 9 del plan para el porqué de cada
         # caso).
         from tenants.models import Empresa
+        from core.modulos import empresa_tiene_modulo
+        if self.empresa and not empresa_tiene_modulo(self.empresa, 'mayorista'):
+            self.fields.pop('precio_mayorista')
         self.fields['empresas_seleccionadas'].queryset = (
             empresas_disponibles if empresas_disponibles is not None else Empresa.objects.none()
         )
@@ -181,7 +184,8 @@ class ProductForm(forms.ModelForm):
                 self.fields['precio_compra'].initial = pe.precio_compra
                 self.fields['precio_venta'].initial = pe.precio_venta
                 self.fields['precio_detal'].initial = pe.precio_detal
-                self.fields['precio_mayorista'].initial = pe.precio_mayorista
+                if 'precio_mayorista' in self.fields:
+                    self.fields['precio_mayorista'].initial = pe.precio_mayorista
                 self.fields['precio_personalizado'].initial = pe.precio_personalizado
                 self.fields['visible_en_tienda'].initial = pe.visible_en_tienda
             self.fields['alcance'].initial = self.instance.alcance

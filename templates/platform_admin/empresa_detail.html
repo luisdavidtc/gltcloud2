@@ -57,7 +57,10 @@
             <div class="card-header bg-white fw-semibold"><i class="bi bi-building text-primary"></i> Datos de la empresa</div>
             <div class="card-body">
                 <dl class="row mb-0 small">
-                    <dt class="col-sm-4">Programa</dt><dd class="col-sm-8">{{ empresa.get_programa_display|default:"Sin asignar" }}</dd>
+                    <dt class="col-sm-4">Programa</dt><dd class="col-sm-8">{{ empresa.producto_contratado }}</dd>
+                    {% if empresa.modalidad_comercial_id %}
+                    <dt class="col-sm-4">Modalidad comercial</dt><dd class="col-sm-8">{{ empresa.get_programa_display }}</dd>
+                    {% endif %}
                     <dt class="col-sm-4">Razón social</dt><dd class="col-sm-8">{{ empresa.razon_social|default:"—" }}</dd>
                     <dt class="col-sm-4">Dirección</dt><dd class="col-sm-8">{{ empresa.direccion|default:"—" }}</dd>
                     <dt class="col-sm-4">Ciudad</dt><dd class="col-sm-8">{{ empresa.ciudad|default:"—" }}, {{ empresa.departamento|default:"—" }}, {{ empresa.pais }}</dd>
@@ -95,6 +98,14 @@
                 {% else %}
                 <p class="text-muted mb-0">Esta empresa todavía no tiene un plan asignado.</p>
                 {% endif %}
+                <hr>
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-5">Usuarios locales</dt>
+                    <dd class="col-sm-7">{{ usuarios_usados }} / {{ limite_efectivo|default_if_none:"Sin límite" }}</dd>
+                    <dt class="col-sm-5">Sucursales</dt>
+                    <dd class="col-sm-7">{{ empresa.sucursales.count }} / {{ empresa.limite_sucursales|default_if_none:"Sin límite" }}</dd>
+                </dl>
+                <a href="{% url 'platform_admin:empresa_limites' empresa.pk %}">Editar límites</a>
             </div>
         </div>
     </div>
@@ -108,8 +119,11 @@
                 </a>
             </div>
             <div class="card-body">
-                {% if modulos_activos %}
+                {% if modulos_activos or tarifa_heredada %}
                 <div class="d-flex flex-wrap gap-2">
+                    {% if tarifa_heredada %}
+                    <span class="badge bg-light text-dark border">Precios mayoristas · Configuración anterior</span>
+                    {% endif %}
                     {% for em in modulos_activos %}
                     <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
                         <i class="bi {{ em.modulo.icono|default:'bi-check2' }}"></i> {{ em.modulo.nombre }}

@@ -47,6 +47,9 @@ def empresa_tiene_modulo(empresa, codigo_modulo):
     """
     if empresa is None or not codigo_modulo:
         return False
+    if codigo_modulo == 'mayorista':
+        # Las instalaciones anteriores ofrecían la tarifa sin interruptor.
+        return not empresa.modulos_activos.filter(modulo__codigo='mayorista', activo=False).exists()
     if codigo_modulo == 'gastronomia':
         return (DEPENDENCIAS_GASTRONOMIA | {codigo_modulo}).issubset(_codigos_activos(empresa))
     if codigo_modulo == 'contabilidad' and not cuentas_contables_habilitadas(empresa):
